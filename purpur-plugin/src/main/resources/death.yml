@@ -1,0 +1,710 @@
+# ============================================================
+#  CustomDeathMessages 配置文件
+#  ----------------------------------------------------------
+#  消息格式使用 MiniMessage 语法（Paper 官方推荐的现代格式），
+#  支持颜色、渐变、粗体、斜体、下划线、点击动作等丰富样式。
+#
+#  常用颜色/样式标签：
+#    <red> <gold> <green> <aqua> <blue> <dark_purple> <gray> <white>
+#    <bold> <italic> <underlined> <strikethrough> <obfuscated> <reset>
+#    <gradient:red:gold> 双色渐变
+#    <gradient:#ff0000:#0000ff:red> 多色渐变（十六进制）
+#    <rainbow> 彩虹渐变
+#    <#FF5500> 任意十六进制颜色
+#    <hover:show_text:'...'>...</hover> 悬停文本
+#
+#  可用占位符（在消息模板中直接书写）：
+#    {player}  死亡玩家名（自动套用 player-name-color 颜色）
+#    {killer}  击杀者名（自动套用 killer-name-color 颜色，无击杀者时为空）
+#    {weapon}  击杀武器名（无武器时为空）
+#    {damage}  造成死亡的最后一次伤害数值
+#    {world}   死亡所在世界名
+# ============================================================
+
+settings:
+  # 是否启用插件（false 时完全恢复原版死亡信息）
+  enabled: true
+
+  # 是否注册合成配方（护身卷轴 / 回城卷轴 / 回溯卷轴）
+  # 关闭后配方从配方书中移除（已注册的服务器需重启才生效）
+  recipes:
+    enabled: true
+    # 玩家登录时是否自动解锁配方到配方书
+    # 开启后，玩家无需手动合成即可在配方书看到所有卷轴配方
+    auto-discover: true
+    # 玩家加入游戏后是否在聊天栏展示一次卷轴合成配方
+    # 解决基岩版玩家（经 Geyser 连接）配方书不显示自定义配方的问题；
+    # 开启后每次加入都会提示，玩家也可随时用 /customdeath recipe 查看
+    join-hint-enabled: true
+
+  # ============ 每日签到 ============
+  # 玩家每天可通过 /customdeath checkin 签到，随机获得一种卷轴；
+  # 同一天不可重复签到，跨天后（服务器 0 点）自动重置
+  checkin:
+    # 是否启用每日签到
+    enabled: true
+    # 随机抽取各卷轴的中奖概率（单位：%）
+    # 三项之和不要求恰为 100，实际概率 = 该项数值 ÷ 三项总和；负数按 0 处理
+    chance:
+      protect: 5    # 护身卷轴
+      recall: 20    # 回溯卷轴
+      town: 75      # 回城卷轴
+    # 签到成功提示（MiniMessage）
+    # 占位符：{rewards}=实际获得的卷轴（如「护身卷轴×1」）；{chance}=本次实际中奖概率数值
+    # 默认模板末尾为可点击文本，点击执行 /cdm checkin chance 查看三种卷轴的抽取概率；
+    # 不需要该交互文本时删除模板中的 <click:...>...</click> 片段即可
+    success-message: "<green><bold>✔</bold> 签到成功！你以 <gold>{chance}%</gold> 的概率获得了 {rewards}，明天 0 点后可再次签到</green> <gray><click:run_command:'/customdeath checkin chance'><underlined>[点击查看各卷轴概率]</underlined></click></gray>"
+    # 当天重复签到提示
+    already-message: "<red>你今天已经签到过了，明天 0 点后再来吧</red>"
+    # 玩家进服时，若当天尚未签到，是否在聊天栏提示可领取（点击文本直接签到）
+    join-hint-enabled: true
+    # 进服提示文案（MiniMessage 语法，支持 <click:run_command:'/customdeath checkin'> 点击交互标签）
+    join-hint-message: "<gray>[<yellow>CustomDeathMessage</yellow>]</gray> 今天的卷轴可领取，<gold><click:run_command:'/customdeath checkin'><underlined>点击进行领取</underlined></click></gold>"
+    # 进服提示文案 - 基岩版玩家（经 Geyser 连接）：基岩端不支持聊天点击交互，提示手动输入指令（简写 /cdm checkin）
+    join-hint-message-bedrock: "<gray>[<yellow>CustomDeathMessage</yellow>]</gray> 今天的卷轴可领取，输入 <gold>/cdm checkin</gold> 进行签到"
+
+  # 死亡播报的广播范围：
+  #   global - 全服所有玩家可见
+  #   world  - 仅死亡玩家所在世界的玩家可见
+  #   nearby - 仅死亡地点 nearby-radius 格范围内的玩家可见
+  broadcast-mode: global
+
+  # broadcast-mode 为 nearby 时的生效半径（单位：格）
+  nearby-radius: 64
+
+  # 同一条文案有多条时如何选择：
+  #   random - 每次随机选一条
+  #   cycle  - 按顺序轮流使用（保证所有文案都会被用到）
+  message-selection: random
+
+  # ============ 融合 StarRealm 后新增（原 CustomDeathMessages TODO 补齐） ============
+  # 死亡彩蛋：小概率用 easter-eggs 文案池替换正常播报，制造惊喜。
+  easter-eggs:
+    enabled: true
+    chance: 0.02            # 2% 概率触发
+  # 伪装死因（恶搞模式）：开启后真实死因有概率被伪装成其它分类播报。
+  disguise-cause:
+    enabled: false
+  # 节日/主题文案池：在 messages.theme:<主题>:<分类> 下配置，按日期自动启用或手动切换。
+  themes:
+    active: ""              # 手动指定主题，如 halloween；留空则按下方 by-date 自动匹配
+    by-date: {}             # 形如 '10-31': halloween
+  # 死亡命令钩子：玩家死亡后以控制台权限执行以下命令（占位符 {player} {killer} {world}）。
+  death-commands: []
+
+  # 是否在控制台输出原始英文死亡原因（便于排查与编写对应文案）
+  console-log-reason: false
+
+  # 是否在控制台打印最终播报的死亡消息（纯文本，无颜色标签）
+  # 开启后控制台日志会输出类似：Steve 从高处跌落，摔成了肉饼
+  console-log-death: true
+
+  # 死亡玩家名的颜色样式（MiniMessage 标签）
+  player-name-color: "<yellow>"
+
+  # 击杀者名字的颜色样式
+  killer-name-color: "<red>"
+
+  # 死亡音效设置
+  death-sound:
+    # 是否播放死亡音效
+    enabled: true
+    # 音效类型（Bukkit Sound 枚举名，常见可选值）：
+    #   ENTITY_PLAYER_DEATH        - 原版玩家死亡音
+    #   ENTITY_LIGHTNING_BOLT_THUNDER - 雷声
+    #   ENTITY_WITHER_DEATH        - 凋灵死亡音
+    #   ENTITY_VILLAGER_DEATH      - 村民死亡音
+    #   BLOCK_ANVIL_LAND           - 铁砧落地
+    #   ENTITY_GHAST_SCREAM        - 恶魂尖叫
+    #   完整列表见 Bukkit API 的 org.bukkit.Sound 枚举
+    sound: ENTITY_PLAYER_DEATH
+    # 音量（0.0 ~ 2.0，越大传播越远）
+    volume: 1.0
+    # 音调（0.5 ~ 2.0，1.0 为正常，越大音调越高）
+    pitch: 1.0
+    # 播放对象：
+    #   victim   - 仅死亡玩家本人听到
+    #   nearby   - 死亡地点附近的玩家听到（范围由 volume 决定）
+    #   everyone - 全服所有在线玩家听到
+    target: everyone
+
+  # ============ 击杀特效 ============
+  # 玩家击杀生物后，在被击杀者的死亡地点触发粒子爆发与音效
+  # （击杀者本人与附近玩家可见可听）。仅由玩家造成的击杀才触发。
+  kill-effect:
+    # 是否启用击杀特效
+    enabled: true
+    # 仅对敌对生物生效（true）：一切会攻击玩家的敌对生物（僵尸/骷髅/苦力怕/史莱姆/
+    # 恶魂/幻翼/猪灵/循声守卫等，含凋灵/末影龙等 Boss，均实现 Bukkit 的 Enemy 接口）；
+    # false 则对任意非玩家生物（含牛/羊/铁傀儡等中立与被动生物）生效
+    only-hostile: true
+    # PVP 击杀（玩家被玩家击杀）是否也触发特效（默认关闭，仅怪物生效）
+    include-players: false
+    # 是否播放粒子特效
+    particle-enabled: true
+    # 粒子类型（Bukkit Particle 枚举名，常见可选值）：
+    #   POOF  - 小型爆炸烟雾（默认；MC 1.20.5+ 改名，即旧名 EXPLOSION_NORMAL）
+    #   CRIT  - 暴击星芒（击杀感强）
+    #   ENCHANT - 附魔台魔法粒子
+    #   END_ROD - 末地烛光点（明亮）
+    #   SOUL_FIRE_FLAME - 灵魂火
+    #   WITCH  - 紫色魔法星（MC 1.20.5+ 改名，即旧名 SPELL_WITCH）
+    #   FIREWORK - 烟花粒子
+    #   留空则不发粒子
+    particle: POOF
+    # 粒子数量（中心爆发粒子数，越大越密集；特效还会生成一个冲击波圆环）
+    particle-amount: 40
+    # 粒子初速（0.0 ~ 1.0，越大向四周扩散越猛烈）
+    particle-speed: 0.4
+    # 是否播放击杀音效
+    sound-enabled: true
+    # 音效类型（Bukkit Sound 枚举名，常见可选值）：
+    #   ENTITY_EXPERIENCE_ORB_PICKUP - 经验球拾取（清脆轻快，默认）
+    #   ENTITY_PLAYER_LEVELUP        - 升级音（成就感强）
+    #   ENTITY_GENERIC_EXPLODE       - 爆炸声
+    #   ENTITY_ZOMBIE_DEATH          - 僵尸死亡
+    #   BLOCK_ANVIL_LAND             - 铁砧落地
+    #   留空则不播放
+    sound: ENTITY_EXPERIENCE_ORB_PICKUP
+    # 音量（0.0 ~ 2.0，越大传播越远）与音调（0.5 ~ 2.0，1.0 正常）
+    volume: 1.0
+    pitch: 1.0
+
+  # ============ 击杀者互动 ============
+
+  # 击杀者专属反馈：PVP 击杀时，通过 actionbar 向击杀者本人展示一条确认消息
+  # （对应 messages.killer-feedback 文案池，未配置该分类则不发送）
+  killer-feedback:
+    # 是否开启击杀者反馈
+    enabled: true
+
+  # 连杀称号：击杀者连续击杀达到 2 次及以上时，以 Minecraft 标题（屏幕中央大字）展示称号（广播范围内玩家可见）
+  kill-streak:
+    # 是否开启连杀播报
+    enabled: true
+    # 各连杀等级的称号（参考 MOBA 游戏播报风格）。
+    # key 为连杀数，超过最高档的连杀沿用最高档称号（如 6 连杀仍显示"五连绝世"）。
+    titles:
+      "2": "二连击破"
+      "3": "三连决胜"
+      "4": "四连超凡"
+      "5": "五连绝世"
+    # 播报模板，可用占位符：{player} {killer} {streak} {title}
+    message: " <gold>{killer} <bold><aqua>{title}</aqua></bold>！</gold>"
+    # 是否将连杀称号额外以 Minecraft 标题（屏幕中央大字）展示给广播范围内玩家
+    show-title: true
+    # 主标题（中央大字）模板，可用占位符：{player} {killer} {streak} {title}
+    title-main: "<gold><bold>{title}</bold></gold>"
+    # 副标题（主标题下方小字）模板，可用占位符：{player} {killer} {streak} {title}
+    title-sub: "<red>{killer}</red> <gray>达成 {streak} 连杀</gray>"
+    # 标题时长（单位：刻，20 刻 = 1 秒）
+    title-fade-in: 10
+    title-fade-stay: 70
+    title-fade-out: 20
+
+  # 首杀文案：服务器启动后的第一次玩家死亡使用专属文案
+  # （对应 messages.first-blood 文案池，未配置该分类则回退正常分类）
+  first-blood:
+    # 是否启用首杀文案（每次服务器重启后触发一次）
+    enabled: true
+
+  # ============ 红名机制（罪恶值）============
+  # 玩家 PVP 击杀积累罪恶值，达到阈值后进入红名状态（头顶/Tab 名字变红，可选发光）；
+  # 击杀红名玩家默认不增加罪恶值（除魔卫道）；罪恶值随时间消退（可下线冻结），
+  # 低过阈值即退出红名。数据持久化到 data/sins.yml，重启不丢。
+  sin:
+    # 是否启用红名机制
+    enabled: true
+    # 击杀一名普通玩家增加的罪恶值
+    kill-gain: 10
+    # 红名阈值：罪恶值达到该值即进入红名状态
+    red-threshold: 50
+    # 罪恶值上限（0 = 不设上限）
+    max-sin: 0
+    # 击杀红名玩家是否不增加罪恶值（除魔卫道）
+    no-sin-kill-red: true
+    # 被击杀时减少的罪恶值（0 = 不减少；作为第二条消退渠道）
+    death-reduce: 0
+    # 红名玩家死亡后是否将罪恶值清零（以命赎罪、直接洗白；任意死因均触发）
+    red-death-clear: true
+    # ===== 红名临界预警 =====
+    warning:
+      # 是否启用预警
+      enabled: true
+      # 罪恶值达到红名阈值的该比例时进入临界预警区
+      # （0.8 = 罪恶值达阈值 50 的 80% 即 40 时开始预警）
+      threshold-ratio: 0.8
+      # 预警方式：
+      #   message   - 仅进入临界区时聊天提醒一次
+      #   actionbar - 临界/红名期间周期性 actionbar 提示
+      #   both      - 两者都要（默认）
+      mode: both
+      # actionbar 提示刷新间隔（秒）
+      actionbar-interval-seconds: 10
+    # ===== 罪恶值消退 =====
+    decay:
+      # 是否启用时间消退
+      enabled: true
+      # 消退间隔（秒）：每隔 N 秒按 amount 消退一次
+      interval-seconds: 60
+      # 每个消退间隔减少的罪恶值
+      amount: 1
+      # 仅在线时消退（true = 下线冻结罪恶值，离线/停机时间不计入消退；
+      # false = 离线也随时间消退，停机时间照算）
+      only-online: true
+    # ===== 红名外显 =====
+    red-name:
+      # 是否将红名玩家的头顶名字与玩家列表(Tab)名字显示为红色（经计分板队伍实现）
+      name-tag-red: true
+      # 红名玩家是否散发红光（发光轮廓）
+      glow: false
+    # ===== 罪恶值提示文案（MiniMessage 语法）=====
+    # 可用占位符：
+    #   {sin}       当前罪恶值
+    #   {threshold} 红名阈值
+    #   {amount}    本次变化量（增加/减少/消退）
+    #   {remaining} 距红名还差的罪恶值
+    #   {victim}    受害者玩家名
+    messages:
+      # 击杀普通玩家后的罪恶值提示（留空 = 不提示，避免刷屏）
+      kill-increase: ""
+      # 击杀红名玩家不增加罪恶值的提示
+      kill-red-no-sin: "<green><bold>⚔</bold> 你除掉了红名玩家 <red>{victim}</red>，不增加罪恶值</green>"
+      # 进入红名临界预警区（NORMAL → WARNING）的提示
+      warning-enter: "<red><bold>⚠ 预警</bold></red> 你的罪恶值已达 <yellow>{sin}/{threshold}</yellow>，再增加 <yellow>{remaining}</yellow> 点将进入红名状态！"
+      # 临界/红名期间周期性 actionbar 提示
+      warning-actionbar: "<red>罪恶值 {sin}/{threshold}，红名临界！</red>"
+      # 退出临界预警区（WARNING → NORMAL）的提示（留空 = 不提示）
+      warning-exit: ""
+      # 进入红名状态的提示
+      red-enter: "<dark_red><bold>☠ 红名警告</bold></dark_red> 你的罪恶值已达 <red>{threshold}</red>，你已成为红名玩家！"
+      # 退出红名状态（洗白）的提示
+      red-exit: "<green><bold>✔</bold> 你的罪恶值已消退至 <yellow>{threshold}</yellow> 以下，成功洗白</green>"
+      # 被击杀减少罪恶值的提示
+      death-reduce: "<gray>你被击杀，罪恶值 -{amount}（当前 {sin}）</gray>"
+      # 红名玩家死亡后罪恶值清零（以命赎罪）的提示
+      red-death-clear: "<green><bold>✔</bold> 你以生命赎清了 <red>{amount}</red> 点罪恶值，成功洗白</green>"
+      # 进服时若处于红名/临界状态的提示
+      join-status: "<red>你当前为红名玩家（罪恶值 {sin}/{threshold}），击杀你的玩家不增加罪恶值</red>"
+
+  # ============ 卷轴（护身 / 回城 / 回溯）============
+  # 护身卷轴被动触发（死亡时免掉落），回城/回溯卷轴手持右键使用；物品均以 PDC 标识识别
+  scrolls:
+    # 施法表现（回城/回溯卷轴读条期间的通用效果）
+    cast-effect:
+      # 施法期间是否显示物品栏冷却条（类似末影珍珠的冷却动画，时长 = cast-time）
+      cooldown-enabled: true
+      # 施法期间是否播放传送粒子特效
+      particle-enabled: true
+      # 粒子类型（Bukkit Particle 枚举名，常见可选值）：
+      #   PORTAL              - 传送门紫色粒子（最贴合传送主题）
+      #   END_ROD             - 末地烛粒子（明亮小光点）
+      #   ENCHANT             - 附魔台魔法粒子
+      #   SPELL_WITCH         - 紫色魔法星
+      #   SOUL_FIRE_FLAME     - 灵魂火
+      #   留空则不发粒子
+      particle: PORTAL
+      # 每波粒子数量（环绕玩家一圈的数量，越大越密集）
+      particle-amount: 20
+      # 施法倒计时期间是否播放节拍音效（仅施法者本人可听）
+      cast-sound-enabled: true
+      # 节拍音效类型（Bukkit Sound 枚举名，常见可选值）：
+      #   BLOCK_NOTE_BLOCK_PLING - 音符盒叮声（倒计时感强，默认）
+      #   BLOCK_NOTE_BLOCK_HAT   - 轻敲声
+      #   UI_BUTTON_CLICK        - 界面点击
+      #   ENTITY_EXPERIENCE_ORB_PICKUP - 经验球拾取
+      #   留空则不播放
+      cast-sound: BLOCK_NOTE_BLOCK_PLING
+      # 节拍音效间隔（秒，每隔 N 秒响一次）
+      cast-sound-interval: 1
+      # 节拍音量（0.0 ~ 2.0）与音调（0.5 ~ 2.0，1.0 正常）
+      cast-sound-volume: 1.0
+      cast-sound-pitch: 1.0
+      # 传送完成（回到目标地点）后是否播放音效（仅施法者本人可听）
+      complete-sound-enabled: true
+      # 完成音效类型（Bukkit Sound 枚举名，常见可选值）：
+      #   ENTITY_ENDERMAN_TELEPORT   - 末影人传送声（传送感最强，默认）
+      #   ENTITY_ENDER_EYE_DEATH     - 末影之眼破碎
+      #   BLOCK_PORTAL_TRAVEL        - 传送门穿梭
+      #   ENTITY_PLAYER_LEVELUP      - 升级音
+      #   留空则不播放
+      complete-sound: ENTITY_ENDERMAN_TELEPORT
+      # 完成音量与音调
+      complete-sound-volume: 1.0
+      complete-sound-pitch: 1.0
+      # 传送完成（回到目标地点）后是否播放"白色环绕"到达粒子特效
+      arrive-particle-enabled: true
+      # 到达粒子类型（Bukkit Particle 枚举名，常见可选值）：
+      #   END_ROD              - 末地烛（白色明亮光点，默认，最贴合"白色环绕"）
+      #   WHITE_ASH           - 白色灰烬（柔和飘散感）
+      #   SNOWFLAKE          - 雪花
+      #   ENCHANT            - 附魔台魔法粒子（偏白+字文）
+      #   SPELL_INSTANT      - 白色治疗星爆
+      # 留空则不发粒子
+      arrive-particle: END_ROD
+      # 到达粒子每波数量（环绕一圈的粒子数，越大越密集）
+      arrive-particle-amount: 24
+      # 到达粒子波数（连续几波，一波比一波高形成上升光晕）
+      arrive-particle-waves: 4
+      # 相邻两波到达粒子之间的间隔（单位：刻，20 刻 = 1 秒；越小波越密）
+      arrive-particle-interval-ticks: 3
+    # 护身卷轴：玩家背包（含装备栏与副手）携带时，死亡免于掉落物品与经验，并消耗一张
+    # 发放命令：/customdeath scroll protect <玩家> [数量]（需权限 customdeath.scroll）
+    protect:
+      # 是否启用护身卷轴
+      enabled: true
+      # 卷轴材质（Bukkit Material 枚举名，如 PAPER / GOLD_NUGGET / TOTEM_OF_UNDYING）
+      material: PAPER
+      # 卷轴显示名（支持 MiniMessage）
+      name: "<yellow><bold>护身卷轴</bold></yellow>"
+      # 卷轴描述（每行一条，支持 MiniMessage）
+      lore:
+        - "<gray>携带此卷轴死亡时</gray>"
+        - "<green>免于掉落物品与经验，并消耗一张</green>"
+      # 触发时是否同时保留经验等级
+      keep-level: true
+      # 触发时给玩家的提示消息（支持 MiniMessage，留空则不提示）
+      message: "<green><bold>✔</bold> 护身卷轴生效，你免于死亡掉落</green>"
+    # 回城卷轴：传送到床（重生点）位置；未设置重生点时不可用
+    town:
+      # 是否启用回城卷轴
+      enabled: true
+      # 卷轴材质（Bukkit Material 枚举名）
+      material: PAPER
+      # 卷轴显示名（支持 MiniMessage）
+      name: "<aqua><bold>回城卷轴</bold></aqua>"
+      # 卷轴描述（每行一条，支持 MiniMessage）
+      lore:
+        - "<gray>右键使用</gray>"
+        - "<green>传送到你上次睡觉的位置</green>"
+      # 使用成功后的提示消息（支持 MiniMessage）
+      message: "<aqua>你回到了家中</aqua>"
+      # 施法倒计时（单位：秒；0 表示立即传送，不读条）
+      # 使用后原地开始倒计时，期间移动（cancel-on-move）会被打断且不消耗卷轴
+      cast-time: 5
+      # 施法期间移动是否打断施法（打断不消耗卷轴；false 则移动不影响读条）
+      cancel-on-move: true
+      # 开始施法时的提示（支持 MiniMessage，{time} = 施法总秒数）
+      cast-start-message: "<aqua>开始回城，请勿移动（{time} 秒）...</aqua>"
+      # 施法被打断时的提示（支持 MiniMessage）
+      cast-cancel-message: "<red>移动打断了回城，卷轴未消耗</red>"
+      # 倒计时期间 actionbar 提示（支持 MiniMessage，{time} = 剩余秒数）
+      countdown-actionbar: "<aqua>回城传送中... {time} 秒</aqua>"
+    # 回溯卷轴：传送到最近的死亡点；无死亡点记录时不可用
+    recall:
+      # 是否启用回溯卷轴
+      enabled: true
+      # 卷轴材质（Bukkit Material 枚举名）
+      material: PAPER
+      # 卷轴显示名（支持 MiniMessage）
+      name: "<light_purple><bold>回溯卷轴</bold></light_purple>"
+      # 卷轴描述（每行一条，支持 MiniMessage）
+      lore:
+        - "<gray>右键使用</gray>"
+        - "<green>传送到最近的死亡地点</green>"
+        - "<red>无死亡记录时无法使用</red>"
+      # 使用成功后的提示消息（支持 MiniMessage）
+      message: "<light_purple>你回到了死亡地点</light_purple>"
+      # 施法倒计时（单位：秒；0 表示立即传送，不读条）
+      # 使用后原地开始倒计时，期间移动（cancel-on-move）会被打断且不消耗卷轴
+      cast-time: 5
+      # 施法期间移动是否打断施法（打断不消耗卷轴；false 则移动不影响读条）
+      cancel-on-move: true
+      # 开始施法时的提示（支持 MiniMessage，{time} = 施法总秒数）
+      cast-start-message: "<light_purple>开始回溯，请勿移动（{time} 秒）...</light_purple>"
+      # 施法被打断时的提示（支持 MiniMessage）
+      cast-cancel-message: "<red>移动打断了回溯，卷轴未消耗</red>"
+      # 倒计时期间 actionbar 提示（支持 MiniMessage，{time} = 剩余秒数）
+      countdown-actionbar: "<light_purple>回溯传送中... {time} 秒</light_purple>"
+
+
+# ============================================================
+#  死亡消息模板
+#  ----------------------------------------------------------
+#  每个分类下列出若干条文案，插件会按 message-selection
+#  指定的策略（随机/轮流）从中挑选一条进行播报。
+#  未在下方配置的分类会使用 default 兜底文案。
+# ============================================================
+messages:
+
+  # ---------------- 环境伤害 ----------------
+  fall:
+    - "<red>{player}</red> 从高处跌落，摔成了肉饼"
+    - "<gold><bold>{player}</bold></gold> 体验了一把自由落体运动"
+    - "<gradient:gold:red>{player}</gradient> 坠楼了，场面惨不忍睹"
+    - "<red>{player}</red> 以为自己是猫，结果发现并不会脚着地"
+    - "<gold>{player}</gold> 忘记了重力是存在的，付出了生命的代价"
+    - "<gradient:red:#ff8800>{player}</gradient> 从悬崖上一跃而下，不是飞行，是坠落"
+    - "<red><bold>{player}</bold></red> 玩了一辈子的跑酷，最后一次没跑过去"
+    - "<gold>{player}</gold> 试图模仿鸟儿飞翔，可惜没有翅膀"
+    - "<gradient:gold:yellow>{player}</gradient> 在高空失足，下落速度越来越快……然后就没有然后了"
+    - "<red>{player}</red> 与地面来了个亲密接触，地面赢了"
+
+  fire:
+    - "<red>{player}</red> 在火焰中化为了灰烬"
+    - "<red><bold>{player}</bold></red> 自焚成功，达成成就：火焰化"
+    - "<gradient:#ff0000:#ffaa00>{player}</gradient> 被火烧成了一堆碳"
+    - "<red>{player}</red> 玩火自焚，古人诚不欺我"
+    - "<gold>{player}</gold> 在火海中跳了一支舞，然后跳不动了"
+    - "<red>{player}</red> 以为自己防火，实际上并不防"
+    - "<gradient:#ff4400:#ff0000>{player}</gradient> 的生命如火焰般燃烧殆尽"
+    - "<red><bold>{player}</bold></red> 决定和火焰做朋友，火焰不怎么同意"
+    - "<gold>{player}</gold> 想要温暖，结果一不小心温暖过头了"
+    - "<red>{player}</red> 在烈火中永生——抱歉，是永灭"
+
+  lava:
+    - "<gradient:#ff6600:#ff0000>{player}</gradient> 在岩浆里泡了个澡，然后熟了"
+    - "<red>{player}</red> 跳进了岩浆，选择火葬"
+    - "<gradient:#ff8800:#ff0000>{player}</gradient> 想体验温泉，结果选错了池子"
+    - "<red><bold>{player}</bold></red> 被岩浆热情地拥抱了，再也挣脱不开"
+    - "<gold>{player}</gold> 以为自己能跑过岩浆流，事实证明他错了"
+    - "<red>{player}</red> 在岩浆湖里游了个泳，这是最后一次游泳了"
+    - "<gradient:#ff4400:#ff0000>{player}</gradient> 把岩浆当成了橘子汽水，代价惨重"
+    - "<red>{player}</red> 一脚踩进岩浆，瞬间化为青烟"
+    - "<gold><bold>{player}</bold></gold> 想要岩浆做的雕塑，结果自己变成了雕塑"
+    - "<red>{player}</red> 误判了岩浆的深度，再也没能上来"
+
+  drowning:
+    - "<aqua>{player}</aqua> 在深水中失去了呼吸"
+    - "<blue>{player}</blue> 试图在水下长期生存，失败了"
+    - "<aqua><bold>{player}</bold></aqua> 忘记了自己不是鱼"
+    - "<blue>{player}</blue> 水性太好，好到再也不需要呼吸了"
+    - "<gradient:blue:aqua>{player}</gradient> 沉入了水底，化作了珊瑚的一部分"
+    - "<aqua>{player}</aqua> 在水下数羊，数着数着就没气了"
+    - "<blue><bold>{player}</bold></blue> 想挑战憋气世界纪录，成绩是：永久"
+    - "<aqua>{player}</aqua> 被水温柔地拥抱，再也没有松开"
+    - "<blue>{player}</blue> 的肺部进了水，从此长眠于水底"
+    - "<gradient:aqua:blue>{player}</gradient> 成为了海洋的祭品，安息吧"
+
+  suffocation:
+    - "<gray>{player}</gray> 被挤死在墙里"
+    - "<gray>{player}</gray> 挑战物理学，结果被墙战胜了"
+    - "<dark_gray>{player}</dark_gray> 试图穿墙术，失败了"
+    - "<gray><bold>{player}</bold></gray> 和墙壁来了一场亲密接触，再也没有分开"
+    - "<gray>{player}</gray> 被方块吞没了，连声音都发不出来"
+    - "<dark_gray>{player}</dark_gray> 在墙里安了家，代价是永远住下去"
+    - "<gray>{player}</gray> 以为自己能挤过去，事实证明墙更硬"
+    - "<dark_gray><bold>{player}</bold></dark_gray> 被困在了两堵墙之间，呼吸越来越困难"
+    - "<gray>{player}</gray> 想要个避风港，结果选了个窒息的地方"
+    - "<dark_gray>{player}</dark_gray> 在方块里获得了永生——字面意义上的"
+
+  void:
+    - "<dark_purple>{player}</dark_purple> 坠入了无尽的虚空"
+    - "<dark_purple><bold>{player}</bold></dark_purple> 掉出了世界边缘"
+    - "<gradient:dark_purple:black>{player}</gradient> 消失在了虚空中，连尸体都找不到"
+    - "<dark_purple>{player}</dark_purple> 探索了世界的尽头，再也没回来"
+    - "<light_purple>{player}</light_purple> 被虚空吞噬，无声无息"
+    - "<dark_purple><bold>{player}</bold></dark_purple> 在虚空中迷失了方向，永远地迷失了"
+    - "<dark_purple>{player}</dark_purple> 想看看世界的背面，看到了，也回不来了"
+    - "<gradient:black:dark_purple>{player}</gradient> 的灵魂飘向了虚空深处"
+    - "<dark_purple>{player}</dark_purple> 触碰了世界的边界，被抹除了存在"
+    - "<light_purple><bold>{player}</bold></light_purple> 在虚无中消散，如同从未存在过"
+
+  explosion:
+    - "<gold>{player}</gold> 被炸得四分五裂"
+    - "<gold><bold>{player}</bold></gold> 遭遇了爆炸艺术"
+    - "<gradient:gold:red>{player}</gradient> 化作了烟花，在空中绽放"
+    - "<gold>{player}</gold> 距离爆炸物太近了，近到成为了爆炸的一部分"
+    - "<red><bold>{player}</bold></red> 被炸上了天，再也没有落地"
+    - "<gold>{player}</gold> 以为TNT是装饰品，用生命证明了它不是"
+    - "<gradient:#ffaa00:#ff0000>{player}</gradient> 在爆炸中体验了飞一般的感觉"
+    - "<gold>{player}</gold> 离爆炸现场只有一个方块的距离，差了那一个方块"
+    - "<red><bold>{player}</bold></red> 被冲击波撕碎，场面过于壮观"
+    - "<gold>{player}</gold> 的最后一句话是：这玩意儿应该不会炸吧？"
+
+  lightning:
+    - "<yellow>{player}</yellow> 被天雷劈中，装逼遭雷劈"
+    - "<yellow><bold>{player}</bold></yellow> 化身为避雷针，尽职尽责"
+    - "<gradient:yellow:white>{player}</gradient> 被雷神选中，成为了祭品"
+    - "<yellow>{player}</yellow> 在雷雨天举了根铁棍，后果自负"
+    - "<yellow><bold>{player}</bold></yellow> 被闪电击中，瞬间碳化"
+    - "<yellow>{player}</yellow> 和闪电来了个面对面，闪电赢了"
+    - "<gradient:white:yellow>{player}</gradient> 的身体被电流贯穿，冒出了青烟"
+    - "<yellow>{player}</yellow> 站在了雷暴的最高点，成为了天然的引雷塔"
+    - "<yellow><bold>{player}</bold></yellow> 以为雷不会劈同一处两次，结果他站的就是那处"
+    - "<yellow>{player}</yellow> 在暴雨中发誓，雷神当真了"
+
+  magic:
+    - "<light_purple>{player}</light_purple> 死于神秘的魔法力量"
+    - "<light_purple><bold>{player}</bold></light_purple> 被禁咒击中，灵魂消散"
+    - "<gradient:light_purple:dark_purple>{player}</gradient> 的生命力被魔法抽干"
+    - "<light_purple>{player}</light_purple> 中的不是毒，是诅咒"
+    - "<dark_purple>{player}</dark_purple> 被魔法反噬，付出了生命的代价"
+    - "<light_purple><bold>{player}</bold></light_purple> 的魔法防御为零，被一击毙命"
+    - "<gradient:dark_purple:light_purple>{player}</gradient> 被未知的法术吞噬"
+    - "<light_purple>{player}</light_purple> 感受到了魔法的力量，是在死前最后一秒"
+    - "<dark_purple><bold>{player}</bold></dark_purple> 被奥术能量撕成了碎片"
+    - "<light_purple>{player}</light_purple> 的身体在紫色的光芒中化为虚无"
+
+  poison:
+    - "<green>{player}</green> 中毒身亡，痛苦而漫长"
+    - "<dark_green>{player}</dark_green> 毒发身亡，脸色发青"
+    - "<gradient:green:dark_green>{player}</gradient> 被毒液侵蚀了全身"
+    - "<green><bold>{player}</bold></green> 忘记喝牛奶了，代价是生命"
+    - "<dark_green>{player}</dark_green> 中的毒太深，回天乏术"
+    - "<green>{player}</green> 的血液变成了绿色，然后停止了流动"
+    - "<gradient:dark_green:green>{player}</gradient> 被剧毒慢慢吞噬"
+    - "<green><bold>{player}</bold></green> 以为那瓶药水是补品，其实是毒药"
+    - "<dark_green>{player}</dark_green> 在毒雾中迷失，再也没有走出来"
+    - "<green>{player}</green> 毒性蔓延至心脏，一切都太迟了"
+
+  starvation:
+    - "<gold>{player}</gold> 活活饿死了，旁边可能还有面包"
+    - "<gold><bold>{player}</bold></gold> 的肚子唱完了最后一首歌"
+    - "<gradient:gold:gray>{player}</gradient> 饿得前胸贴后背，然后就没气了"
+    - "<gold>{player}</gold> 忘记了吃饭这件事，永远地忘记了"
+    - "<gold><bold>{player}</bold></gold> 在食物堆旁边饿死了，多么讽刺"
+    - "<gold>{player}</gold> 的饥饿值归零，生命也随之归零"
+    - "<gradient:gray:gold>{player}</gradient> 被饥饿击败，倒在了觅食的路上"
+    - "<gold>{player}</gold> 以为再撑一会儿就好了，没有好了"
+    - "<gold><bold>{player}</bold></gold> 减肥过度，减掉了生命"
+    - "<gold>{player}</gold> 的最后一句话是：好饿啊……"
+
+  fall_block:
+    - "<gray>{player}</gray> 被下落的方块压扁了"
+    - "<dark_gray>{player}</dark_gray> 被铁砧行了个注目礼，以命相许"
+    - "<gray><bold>{player}</bold></gray> 头顶有东西掉下来，没来得及躲"
+    - "<gray>{player}</gray> 被落下的沙子活埋了"
+    - "<dark_gray>{player}</dark_gray> 想挖沙子，沙子也想挖他"
+    - "<gray>{player}</gray> 被坠落的方块砸成了肉泥"
+    - "<dark_gray><bold>{player}</bold></dark_gray> 的安全帽不够厚，挡不住这一下"
+    - "<gray>{player}</gray> 在矿洞里听到了轰隆声，然后就听不到了"
+    - "<dark_gray>{player}</dark_gray> 被头顶的砾石送上了黄泉路"
+    - "<gray><bold>{player}</bold></gray> 头顶悬着的方块终于掉下来了，正好砸中"
+
+  # ---------------- PVP（玩家击杀） ----------------
+  pvp:
+    - "<red>{player}</red> 被 <red><bold>{killer}</bold></red> 用 <gold>{weapon}</gold> 击杀了"
+    - "<red>{player}</red> 倒在了 <red><bold>{killer}</bold></red> 的脚下"
+    - "<gradient:red:gold>{player}</gradient> 死于 <red><bold>{killer}</bold></red> 之手，技不如人"
+    - "<red>{player}</red> 被 <red><bold>{killer}</bold></red> 用 <gold>{weapon}</gold> 上了生动的一课"
+    - "<red><bold>{player}</bold></red> 向 <red><bold>{killer}</bold></red> 发起了挑战，再也没站起来"
+    - "<gradient:red:dark_red>{player}</gradient> 成为了 <red><bold>{killer}</bold></red> 的刀下亡魂"
+    - "<red>{player}</red> 在与 <red><bold>{killer}</bold></red> 的对决中落败"
+    - "<red><bold>{player}</bold></red> 被 <red><bold>{killer}</bold></red> 的 <gold>{weapon}</gold> 终结了一切"
+    - "<gradient:gold:red>{player}</gradient> 不幸遇到了 <red><bold>{killer}</bold></red>，故事结束"
+    - "<red>{player}</red> 被 <red><bold>{killer}</bold></red> 击败，<gold>{weapon}</gold> 上还滴着血"
+
+  # ---------------- 怪物击杀（通用兜底） ----------------
+  monster:
+    - "<red>{player}</red> 被 <dark_red>{killer}</dark_red> 残忍地杀害了"
+    - "<red>{player}</red> 外出觅食，反被 {killer} 吃掉了"
+    - "<dark_red>{player}</dark_red> 低估了 {killer} 的实力，付出了生命"
+    - "<red><bold>{player}</bold></red> 在与 {killer} 的搏斗中落败"
+    - "<gradient:red:dark_red>{player}</gradient> 被 {killer} 送去了另一个世界"
+    - "<red>{player}</red> 惹了不该惹的 {killer}，代价是生命"
+    - "<dark_red><bold>{player}</bold></dark_red> 被 {killer} 的攻击打得毫无还手之力"
+    - "<red>{player}</red> 在 {killer} 面前不堪一击"
+    - "<gradient:dark_red:red>{player}</gradient> 成为了 {killer} 的猎物"
+    - "<red><bold>{player}</bold></red> 被 {killer} 击杀，连遗言都来不及说"
+
+  # ---------------- 特定怪物（可选，未配置则使用 monster） ----------------
+  # key 为怪物英文类型名的小写，例如 zombie / skeleton / creeper / spider
+  # 也可以直接用中文 key，如 "僵尸"
+  zombie:
+    - "<green>{player}</green> 被僵尸啃食殆尽"
+    - "<dark_green>{player}</dark_green> 加入了僵尸的晚宴菜单"
+    - "<gradient:green:dark_green>{player}</gradient> 被僵尸群包围，再也没出来"
+    - "<green><bold>{player}</bold></green> 被僵尸感染，然后就没有然后了"
+    - "<dark_green>{player}</dark_green> 的脑子被僵尸盯上了，据说是难得的美食"
+    - "<green>{player}</green> 想和僵尸交朋友，僵尸表示要先吃顿饭"
+    - "<gradient:dark_green:green>{player}</gradient> 被僵尸的拥抱窒息而亡"
+    - "<green><bold>{player}</bold></green> 在夜晚独行，被僵尸截了胡"
+    - "<dark_green>{player}</dark_green> 和僵尸拼了近战，输了"
+    - "<green>{player}</green> 忘记了关门，僵尸登门拜访"
+
+  skeleton:
+    - "<gray>{player}</gray> 被骷髅的箭矢射穿了心脏"
+    - "<gray><bold>{player}</bold></gray> 被骷髅当成了移动靶"
+    - "<gradient:gray:dark_gray>{player}</gradient> 身中数箭，倒在了骷髅面前"
+    - "<gray>{player}</gray> 被骷髅的精准射击爆了头"
+    - "<dark_gray>{player}</dark_gray> 想冲锋，骷髅表示远程优势更大"
+    - "<gray><bold>{player}</bold></gray> 被骷髅射成了刺猬"
+    - "<gradient:dark_gray:gray>{player}</gradient> 低估了骷髅的箭术"
+    - "<gray>{player}</gray> 被骷髅一箭封喉"
+    - "<dark_gray><bold>{player}</bold></dark_gray> 在骷髅的箭雨中倒下"
+    - "<gray>{player}</gray> 想躲箭，但骷髅的准头太好了"
+
+  creeper:
+    - "<green>{player}</green> 被苦力怕的热情问候炸飞了"
+    - "<green><bold>{player}</bold></green> 和苦力怕来了个亲密接触"
+    - "<gradient:green:dark_green>{player}</gradient> 听到了嘶嘶声，然后就没有然后了"
+    - "<green>{player}</green> 被苦力怕偷袭，连反应的时间都没有"
+    - "<green><bold>{player}</bold></green> 想撸掉苦力怕，结果被撸掉了"
+    - "<gradient:dark_green:green>{player}</gradient> 和苦力怕的距离太近了"
+    - "<green>{player}</green> 忘记了看脚下，苦力怕已经贴脸了"
+    - "<green><bold>{player}</bold></green> 被苦力怕送上了天，免费的飞行体验"
+    - "<dark_green>{player}</dark_green> 听到了身后传来嘶嘶声，回头已经来不及了"
+    - "<green>{player}</green> 的最后记忆是一道绿色的闪光"
+
+  spider:
+    - "<dark_gray>{player}</dark_gray> 成为了蜘蛛的美餐"
+    - "<dark_gray><bold>{player}</bold></dark_gray> 被蜘蛛的毒牙刺穿了"
+    - "<gradient:dark_gray:black>{player}</gradient> 被蜘蛛网缠住，再也挣脱不开"
+    - "<dark_gray>{player}</dark_gray> 想和蜘蛛比爬墙，输了"
+    - "<gray>{player}</gray> 被蜘蛛群的红色眼睛包围了"
+    - "<dark_gray><bold>{player}</bold></dark_gray> 在黑暗中遇到了蜘蛛，再也没走出来"
+    - "<gradient:black:dark_gray>{player}</gradient> 被洞穴蜘蛛的毒液麻痹"
+    - "<dark_gray>{player}</dark_gray> 的脚下突然出现了八条腿"
+    - "<gray><bold>{player}</bold></gray> 被蜘蛛从天而降突袭"
+    - "<dark_gray>{player}</dark_gray> 成为了蛛网中的新藏品"
+
+  enderman:
+    - "<dark_purple>{player}</dark_purple> 惹怒了末影人，被瞬移秒杀"
+    - "<dark_purple><bold>{player}</bold></dark_purple> 盯着末影人看了太久，代价是生命"
+    - "<gradient:dark_purple:black>{player}</gradient> 被末影人追到了天涯海角"
+    - "<dark_purple>{player}</dark_purple> 和末影人对视了一眼，然后世界就黑了"
+    - "<light_purple>{player}</light_purple> 忘记了末影人的禁忌：不要看它的眼睛"
+    - "<dark_purple><bold>{player}</bold></dark_purple> 被末影人瞬移到身后一击毙命"
+    - "<gradient:purple:dark_purple>{player}</gradient> 惹了不该惹的高个子"
+    - "<dark_purple>{player}</dark_purple> 在末地惹了末影人，无处可逃"
+    - "<light_purple><bold>{player}</bold></light_purple> 被末影人的长臂揪住了命运"
+    - "<dark_purple>{player}</dark_purple> 对末影人眨了眨眼，末影人没觉得可爱"
+
+  # ---------------- 兜底（任何未匹配到的情况） ----------------
+  default:
+    - "<red>{player}</red> 死了"
+    - "<gray>{player}</gray> 永远地离开了这个世界"
+    - "<red><bold>{player}</bold></red> 的人生画上了句号"
+    - "<gray>{player}</gray> 倒下了，再也没有站起来"
+    - "<dark_gray>{player}</dark_gray> 的生命之火熄灭了"
+    - "<red>{player}</red> 在 <aqua>{world}</aqua> 中不幸陨落"
+    - "<gray><italic>{player}</italic></gray> 的冒险到此结束"
+    - "<gradient:gray:dark_gray>{player}</gradient> 消失在了时间的长河中"
+    - "<red><bold>{player}</bold></red> 的故事，到此终章"
+    - "<gray>{player}</gray> 安息吧，愿天堂没有方块"
+
+  # ---------------- 击杀者反馈（私聊击杀者，仅 PVP 触发） ----------------
+  killer-feedback:
+    - "<green><bold>✔</bold> 你击杀了 <yellow>{player}</yellow>！</green>"
+    - "<green>你终结了 <yellow>{player}</yellow> 的冒险</green>"
+    - "<aqua>干得漂亮，<yellow>{player}</yellow> 倒在了你的手下</aqua>"
+    - "<green>干净利落，<yellow>{player}</yellow> 根本不是你的对手</green>"
+
+  # ---------------- 首杀（每次服务器启动后的第一次玩家死亡） ----------------
+  first-blood:
+    - "<gold><bold>【首杀】</bold></gold> <red>{player}</red> 成为了本服第一个倒下的人"
+    - "<gradient:gold:red><bold>首杀！</bold></gradient> <red>{player}</red> 首当其冲地倒下了"
+    - "<yellow><bold>第一滴血！</bold></yellow> <red>{player}</red> 贡献了本服的第一次死亡"
+
+  # ---------------- 红名玩家死亡（红名状态下死亡时使用，未配置则回退正常分类） ----------------
+  red-name-death:
+    - "<dark_red><bold>【红名陨落】</bold></dark_red> <red>{player}</red> 被 <red>{killer}</red> 击杀，大快人心！"
+    - "<dark_red><bold>【大快人心】</bold></dark_red> 红名 <red>{player}</red> 被 <red>{killer}</red> 就地正法！"
+    - "<gradient:dark_red:red><bold>红名伏诛！</bold></gradient> <red>{player}</red> 倒在了 <red>{killer}</red> 的脚下"
+    - "<dark_red><bold>【正义降临】</bold></dark_red> 作恶多端的 <red>{player}</red> 被 <red>{killer}</red> 终结"
+    - "<red><bold>{player}</bold></red> 这名红名玩家被 <red>{killer}</red> 消灭，世界清净了"
+
+  # ---------------- 击杀红名玩家反馈（actionbar，仅击杀红名玩家时使用，未配置则回退 killer-feedback） ----------------
+  red-name-killed:
+    - "<gold><bold>⚔ 除魔卫道！</bold></gold> 你消灭了红名玩家 <red>{player}</red>"
+    - "<gold><bold>⚔</bold></gold> 你除掉了红名 <red>{player}</red>，为民除害"
+    - "<aqua>干得漂亮！红名玩家 <red>{player}</red> 被你制裁了</aqua>"
+    - "<gold><bold>正义执行！</bold></gold> 红名玩家 <red>{player}</red> 已被你正法"
+
+  # ---------------- 死亡彩蛋（低概率替换正常播报，制造惊喜） ----------------
+  easter-eggs:
+    - "<rainbow><bold>{player}</bold></rainbow> 触发了隐藏彩蛋，原地升天！"
+    - "<gradient:#ff00ff:#00ffff>{player}</gradient> 的死亡被载入星穹史册，永垂不朽"
+    - "<gold><bold>★ 稀有事件 ★</bold></gold> <yellow>{player}</yellow> 用一种前所未见的方式谢幕了"
+    - "<aqua><bold>彩蛋！</bold></aqua> 据说 <yellow>{player}</yellow> 的这次死亡惊动了整个服务器"

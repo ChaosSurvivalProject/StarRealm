@@ -6,6 +6,7 @@ import com.chaos.nation.core.faction.PowerRules;
 import com.chaos.nation.core.territory.TerritoryClaimService;
 import com.chaos.nation.plugin.chat.ChatBridge;
 import com.chaos.nation.plugin.command.ChatCommand;
+import com.chaos.nation.plugin.death.DeathManager;
 import com.chaos.nation.store.DriverManagerDataSource;
 import com.chaos.nation.store.FactionSnapshot;
 import com.chaos.nation.store.FactionSnapshotRepository;
@@ -38,6 +39,7 @@ public final class NationPlugin extends JavaPlugin {
   private FactionSnapshotRepository factionRepo;
   private volatile boolean factionPersistenceReady;
   private RadioJoinPrompt radioPrompt;
+  private DeathManager deathManager;
   private BukkitTask flushTask;
   private BukkitTask factionRegenTask;
   private final ProtocolCapability capability = new ProtocolCapability();
@@ -65,6 +67,14 @@ public final class NationPlugin extends JavaPlugin {
 
     // 阵营玩法（融合 ImprovedFactions）：与国家/领土共享同一 TerritoryClaimService，服务端权威。
     factions = new FactionService(PowerRules.defaults(), claims.territory());
+
+    // 个性化死亡播报（融合 CustomDeathMessages 并完善）：彩蛋/伪装/主题/统计/卷轴/签到/红名。
+    deathManager = new DeathManager(this);
+    deathManager.setFactionTagProvider(id -> {
+      var member = factions.member(id.toString());
+      return member == null ? "" : "<gray>[#" + member.factionId() + "]</gray> ";
+    });
+    deathManager.enable();
 
     // 跨服聊天（融合 StarChat）：服务端权威净化/限速/频道，代理路由，客户端显示。
     chat = ChatService.defaults(System::currentTimeMillis);
@@ -128,12 +138,14 @@ public final class NationPlugin extends JavaPlugin {
                 if (chat != null) {
                   chat.registerPlayer(event.getPlayer().getUniqueId(), event.getPlayer().getName());
                 }
+                if (deathManager != null) deathManager.onJoin(event.getPlayer());
               }
 
               @EventHandler
               public void onQuit(PlayerQuitEvent event) {
                 radioPrompt.forget(event.getPlayer());
                 if (chat != null) chat.unregisterPlayer(event.getPlayer().getUniqueId());
+                if (deathManager != null) deathManager.onQuit(event.getPlayer());
               }
 
               @EventHandler
@@ -207,6 +219,7 @@ public final class NationPlugin extends JavaPlugin {
 
   @Override
   public void onDisable() {
+    if (deathManager != null) deathManager.disable();
     try {
       getServer().getMessenger().unregisterIncomingPluginChannel(this, ChatBridge.CHANNEL);
       getServer().getMessenger().unregisterOutgoingPluginChannel(this, ChatBridge.CHANNEL);

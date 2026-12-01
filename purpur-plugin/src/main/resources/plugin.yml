@@ -26,6 +26,11 @@ commands:
     usage: /chat [sub]
     aliases: [msg, tell]
     permission: starrealm.use
+  death:
+    description: 个性化死亡播报（签到/卷轴/红名/统计/排行/配方）
+    usage: /death [sub]
+    aliases: [cdm, customdeath]
+    permission: starrealm.use
 permissions:
   starrealm.use:
     description: 使用 /nation 与 /f

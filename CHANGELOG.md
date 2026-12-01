@@ -1,5 +1,20 @@
 # Changelog
 
+All notable changes to this project.
+
+## [1.3.0] - 2026-12-02
+
+### Added
+- 融合 CustomDeathMessages 个性化死亡播报并重写为「纯 Java 领域层 + Bukkit 适配层」，原仓库标记停更。
+- nation-core 新增 `death` 领域包：`DeathCauseResolver`（死因分类优先级）、`TemplatePool`（random/cycle 选文+回退）、`DeathMessageRenderer`（占位符渲染）、`KillStreakTracker`（连杀/称号/首杀）、`SinLedger`（罪恶值状态机）、`CheckinLedger`（注入 Clock 的签到）、`DeathStats`（统计/TOP）、`DeathPoint`、`ScrollKind`、`DeathService`（编排门面），40+ 项单测。
+- 服务端：`/death` 命令族（checkin/stats/top/recipe/reload/scroll/sin/theme/version，兼容 `/cdm`、`/customdeath` 别名），`DeathManager` 统一装配、`DeathPersistence` 统一 4 文件持久化、死亡播报与阵营标签联动。
+- 补齐原插件 TODO 未完成项：死亡彩蛋、伪装死因、节日主题文案、死亡统计 `/death stats`、TOP 排行 `/death top`、`{fall_height}` 摔落高度、死亡命令钩子。
+- 新增 `docs/DEATH.md` 死亡播报文档；`death.yml` 独立于主配置。
+
+### Fixed
+- 修复原插件真实 bug：无击杀者（摔死/淹死等）时播报里 `{killer}` 占位符原样残留——现在所有占位符无条件替换、无值置空。
+- 重写施法/消退状态机，调度任务安全关闭；统一脏标记批量落盘替代分散即时写盘。
+
 ## [1.2.0] - 2026-12-02
 
 ### Added
@@ -31,8 +46,6 @@
 ### Fixed
 - 移除 ViewFrustum 对 MC 类的依赖，使地图核心逻辑可在无 Minecraft 环境单测。
 - 69 项新增测试覆盖融合/3D/跨服/JDBC，总计 129 项自动化测试通过。
-
-All notable changes to this project.
 
 ## [1.0.0] - 2026-12-01
 

@@ -4,9 +4,9 @@
 
 # StarRealm（星穹国度）
 
-**一个插件，统管国家、阵营、领土、外交、经济、NPC 与电台。**
+**一个插件，统管国家、阵营、领土、外交、经济、NPC、电台、跨服聊天、地图与个性化死亡播报。**
 
-StarRealm 是 [nation-realm](https://github.com/ChaosSurvivalProject/nation-realm)（国家领土系统）与 [ImprovedFactions](https://github.com/ChaosSurvivalProject/ImprovedFactions)（阵营插件）**深度融合**后的正式版本：把 ImprovedFactions 的完整阵营玩法（成员/职位/邀请/能量/领地成本/封禁/结盟/敌对/家）用纯 Java 重写进 nation-realm 的领域层，形成单一服务端权威系统，并配套 Fabric 客户端地图增强。
+StarRealm 是 [nation-realm](https://github.com/ChaosSurvivalProject/nation-realm)（国家领土系统）、[ImprovedFactions](https://github.com/ChaosSurvivalProject/ImprovedFactions)（阵营插件）、[simple-minimap](https://github.com/ChaosSurvivalProject/simple-minimap)（2D 小地图）、[StarChat](https://github.com/ChaosSurvivalProject/StarChat)（跨服聊天）与 [CustomDeathMessages](https://github.com/ChaosSurvivalProject/CustomDeathMessage)（个性化死亡播报）**深度融合**后的正式版本：把各项目的成熟玩法用纯 Java 重写进统一领域层，形成单一服务端权威系统，并配套 Fabric 客户端地图增强。上述原仓库均已停更/废弃，功能全部并入本仓库。
 
 > **服务端权威**：所有国家/阵营规则、权限、成本、冷却、范围均由服务端验证；Fabric 客户端只是可选的地图增强，装不装都能正常进服游玩。
 
@@ -43,8 +43,9 @@ StarRealm 取两者之长：**以 nation-realm 的干净架构承载 ImprovedFac
 - ✅ **跨服状态模块已落地**：`starrealm-velocity.jar`（Velocity 3.4 代理桥，版本仲裁 + 幂等转发）
 - ✅ **跨服聊天已融合**（StarChat 停更）：服务端权威 + 代理路由 + 客户端显示三方配合；来源服中文名、私聊/reply、屏蔽、防刷屏、消息净化
 - ✅ **MySQL 仓储已落地**：`JdbcFactionRepository`（参数化查询防注入 + 事务回滚）与内存降级；MySQL 驱动已打入服务端 fat jar
+- ✅ **个性化死亡播报已融合并完善**（CustomDeathMessages 停更）：纯 Java 领域层 + Bukkit 适配层，死因分类/MiniMessage 富文本/广播范围/死亡音效/连杀称号/首杀/红名罪恶值/三种卷轴/每日签到/合成配方全覆盖；补齐原 TODO 的**死亡彩蛋、伪装死因、主题文案、死亡统计/TOP 排行、摔落高度、死亡命令钩子**；修复原插件「无击杀者时 `{killer}` 占位符残留」的真 bug
 - ✅ 三端生成物：服务端 `starrealm.jar`、客户端 `starrealm-fabric-1.0.0.jar`、代理 `starrealm-velocity.jar`
-- ✅ **199 项自动化测试全部通过**（服务端 165 + 客户端 22 + 代理 12）
+- ✅ **自动化测试全部通过**（含新增 40+ 项死亡播报测试）
 
 ## 跨服聊天（服务器 + 客户端配合）
 
@@ -57,6 +58,22 @@ StarChat 原为单一 Velocity 插件（后端与客户端都不参与），Star
 | Fabric 客户端 | `ChatPayload` 接收协议帧，`ChatDisplayStore` 显示来源高亮/频道标签/私聊提醒，按 id 去重；不装也能正常看聊天（服务端已发 Component 文本） |
 
 聊天命令：`/chat msg <玩家> <消息>`（别名 `/msg`）、`/chat reply`（`/r`）、`/chat channel global|local`、`/chat ignore|unignore <玩家>`、`/chat ignorelist`。
+
+## 个性化死亡播报（服务器）
+
+融合 CustomDeathMessages 并重写为「纯 Java 领域层 + Bukkit 适配层」，配置独立于 `death.yml`：
+
+| 功能 | 说明 |
+|---|---|
+| 死因分类播报 | PVP / 怪物（可按实体定制）/ 环境伤害，MiniMessage 富文本 + 武器 hover 详情；random/cycle 选文 |
+| 广播与音效 | 全服/本世界/附近半径；死亡音效可配播放对象（本人/附近/全服） |
+| 击杀互动 | 击杀者 actionbar 反馈、连杀称号 Title、首杀播报 |
+| 红名罪恶值 | 击杀加值、除魔卫道免罪、死亡洗白、时间消退（可下线冻结）、计分板变红 + 发光 |
+| 三种卷轴 | 护身（死亡免掉落）、回城（传送床）、回溯（传送死亡点）；PDC 防伪造、施法倒计时可打断、粒子音效 |
+| 每日签到 | 跨天自动重置、按权重随机发卷轴、基岩版友好提示 |
+| **新增（原 TODO 补齐）** | 死亡彩蛋、伪装死因、节日主题文案、死亡统计 `/death stats`、TOP 排行 `/death top`、`{fall_height}` 摔落高度、死亡命令钩子 |
+
+命令：`/death checkin|stats|top|recipe`（玩家）、`/death reload|scroll|sin|theme|version`（管理，兼容别名 `/cdm`、`/customdeath`）。详见 [死亡播报文档](docs/DEATH.md)。
 
 ## 可下载生成物（Releases）
 
@@ -101,7 +118,7 @@ cd velocity-proxy && ./gradlew build --no-daemon
 
 ## 文档
 
-[架构](docs/ARCHITECTURE.md) · [协议](docs/PROTOCOL.md) · [数据库](docs/DATABASE.md) · [经济](docs/ECONOMY.md) · [领土](docs/TERRITORY.md) · [NPC 与 AI](docs/NPC_AI.md) · [阵营玩法](docs/FACTIONS.md) · [管理](docs/ADMIN.md) · [玩家指南](docs/PLAYER_GUIDE.md)
+[架构](docs/ARCHITECTURE.md) · [协议](docs/PROTOCOL.md) · [数据库](docs/DATABASE.md) · [经济](docs/ECONOMY.md) · [领土](docs/TERRITORY.md) · [NPC 与 AI](docs/NPC_AI.md) · [阵营玩法](docs/FACTIONS.md) · [死亡播报](docs/DEATH.md) · [管理](docs/ADMIN.md) · [玩家指南](docs/PLAYER_GUIDE.md)
 
 ## 许可
 
