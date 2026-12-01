@@ -387,6 +387,115 @@ public final class FactionService {
     }
     public int claimCount(long factionId) { return claimCounts.getOrDefault(factionId, 0); }
 
+    // ---------------------------------------------------------------- 持久化快照支持（只读访问器）
+
+    /** 导出用：所有成员（不可修改视图）。 */
+    public Collection<Member> allMembers() { return Collections.unmodifiableCollection(members.values()); }
+
+    /** 导出用：所有职位，按阵营分组的不可修改视图。 */
+    public Map<Long, Map<Long, Rank>> allRanks() {
+        Map<Long, Map<Long, Rank>> copy = new LinkedHashMap<>();
+        for (Map.Entry<Long, Map<Long, Rank>> e : ranks.entrySet()) {
+            copy.put(e.getKey(), Collections.unmodifiableMap(e.getValue()));
+        }
+        return Collections.unmodifiableMap(copy);
+    }
+
+    /** 导出用：所有邀请。 */
+    public Collection<Invite> allInvites() { return Collections.unmodifiableCollection(invites.values()); }
+
+    /** 导出用：封禁映射（阵营 -> 被封禁玩家 UUID）。 */
+    public Map<Long, java.util.Set<String>> allBans() {
+        Map<Long, java.util.Set<String>> copy = new HashMap<>();
+        for (Map.Entry<Long, Map<String, Long>> e : bans.entrySet()) {
+            copy.put(e.getKey(), Collections.unmodifiableSet(e.getValue().keySet()));
+        }
+        return Collections.unmodifiableMap(copy);
+    }
+
+    /** 导出用：所有非 UNKNOWN 的外交关系（有序对）。 */
+    public Map<String, Diplomacy.Relation> allRelations() {
+        Map<String, Diplomacy.Relation> out = new LinkedHashMap<>();
+        for (Faction a : factions.values()) {
+            for (Faction b : factions.values()) {
+                if (a.id() >= b.id()) continue;
+                Diplomacy.Relation rel = diplomacy.relation(a.id(), b.id());
+                if (rel != Diplomacy.Relation.UNKNOWN) {
+                    out.put(a.id() + ":" + b.id(), rel);
+                }
+            }
+        }
+        return Collections.unmodifiableMap(out);
+    }
+
+    /** 导出用：当前 ID 分配游标。 */
+    public long nextId() { return nextId; }
+
+    /** 导出用：默认职位 ID。 */
+    public long defaultRankId(long factionId) { return defaultRank.getOrDefault(factionId, 0L); }
+
+    /**
+     * 从持久化快照恢复阵营状态。逐项重建内部索引，保持与运行时一致的不变量。
+     * 不覆盖 TerritoryClaimService（领地归属由 claim 服务单独恢复）。
+     */
+    public void restore(java.util.Collection<Faction> restoredFactions,
+                        java.util.Collection<Member> restoredMembers,
+                        Map<Long, Map<Long, Rank>> restoredRanks,
+                        java.util.Collection<Invite> restoredInvites,
+                        Map<Long, java.util.Set<String>> restoredBans,
+                        Map<String, Diplomacy.Relation> restoredRelations,
+                        Map<Long, Integer> restoredClaimCounts,
+                        long restoredNextId) {
+        factions.clear();
+        nameIndex.clear();
+        members.clear();
+        ranks.clear();
+        defaultRank.clear();
+        invites.clear();
+        bans.clear();
+        claimCounts.clear();
+        for (Faction f : restoredFactions) {
+            factions.put(f.id(), f);
+            nameIndex.put(f.name().toLowerCase(), f.id());
+        }
+        for (Member m : restoredMembers) members.put(m.uuid(), m);
+        for (Map.Entry<Long, Map<Long, Rank>> e : restoredRanks.entrySet()) {
+            ranks.put(e.getKey(), new LinkedHashMap<>(e.getValue()));
+        }
+        // 默认职位优先级最低者（priority 最小的非 Owner）作为默认。
+        for (Map.Entry<Long, Map<Long, Rank>> e : ranks.entrySet()) {
+            long best = 0;
+            int bestPriority = Integer.MAX_VALUE;
+            for (Rank r : e.getValue().values()) {
+                if (r.priority() < bestPriority && !r.name().equals("Owner")) {
+                    bestPriority = r.priority();
+                    best = r.id();
+                }
+            }
+            if (best != 0) defaultRank.put(e.getKey(), best);
+        }
+        for (Invite inv : restoredInvites) invites.put(inv.id(), inv);
+        for (Map.Entry<Long, java.util.Set<String>> e : restoredBans.entrySet()) {
+            bans.put(e.getKey(), new HashMap<>());
+            for (String uuid : e.getValue()) bans.get(e.getKey()).put(uuid, 1L);
+        }
+        claimCounts.putAll(restoredClaimCounts);
+        for (Map.Entry<String, Diplomacy.Relation> e : restoredRelations.entrySet()) {
+            String[] parts = e.getKey().split(":");
+            if (parts.length == 2) {
+                try {
+                    long a = Long.parseLong(parts[0]);
+                    long b = Long.parseLong(parts[1]);
+                    // 直接写入关系（跳过转移约束，恢复历史状态）。
+                    diplomacy.restore(a, b, e.getValue());
+                } catch (NumberFormatException ignored) {
+                    // 忽略损坏的键
+                }
+            }
+        }
+        this.nextId = Math.max(1L, restoredNextId);
+    }
+
     // ---------------------------------------------------------------- 工具
 
     private static long parseLong(String s) {

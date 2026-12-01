@@ -21,6 +21,8 @@ public final class MapDataStore {
     private String status = "未连接";
     private boolean colorBlindMode;
     private boolean reducedMotion;
+    private boolean view3d;
+    private int viewVersion;
     private int zoom = 1;
 
     public void setStatus(String status) { this.status = status; }
@@ -62,6 +64,12 @@ public final class MapDataStore {
     public void colorBlindMode(boolean v) { this.colorBlindMode = v; }
     public boolean reducedMotion() { return reducedMotion; }
     public void reducedMotion(boolean v) { this.reducedMotion = v; }
+
+    /** 视图模式（2D/3D）与视图版本：切换会递增版本，驱动渲染层重建缓存。 */
+    public boolean view3d() { return view3d; }
+    public void view3d(boolean v) { if (this.view3d != v) { this.view3d = v; this.viewVersion++; } }
+    public int viewVersion() { return viewVersion; }
+
     public int zoom() { return zoom; }
     public void zoom(int v) { this.zoom = Math.max(1, Math.min(5, v)); }
 }

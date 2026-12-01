@@ -3,6 +3,12 @@ package com.chaos.nation.plugin;
 import com.chaos.nation.core.faction.FactionService;
 import com.chaos.nation.core.faction.PowerRules;
 import com.chaos.nation.core.territory.TerritoryClaimService;
+import com.chaos.nation.store.DriverManagerDataSource;
+import com.chaos.nation.store.FactionSnapshot;
+import com.chaos.nation.store.FactionSnapshotRepository;
+import com.chaos.nation.store.FactionStateAssembler;
+import com.chaos.nation.store.InMemoryFactionRepository;
+import com.chaos.nation.store.JdbcFactionRepository;
 import com.chaos.nation.plugin.command.FactionCommand;
 import com.chaos.nation.plugin.command.NationCommand;
 import com.chaos.nation.plugin.command.RadioCommand;
@@ -24,6 +30,8 @@ public final class NationPlugin extends JavaPlugin {
   private ExplorationService exploration;
   private ClaimService claims;
   private FactionService factions;
+  private FactionSnapshotRepository factionRepo;
+  private volatile boolean factionPersistenceReady;
   private RadioJoinPrompt radioPrompt;
   private BukkitTask flushTask;
   private BukkitTask factionRegenTask;
@@ -52,6 +60,25 @@ public final class NationPlugin extends JavaPlugin {
 
     // 阵营玩法（融合 ImprovedFactions）：与国家/领土共享同一 TerritoryClaimService，服务端权威。
     factions = new FactionService(PowerRules.defaults(), claims.territory());
+
+    // 阵营持久化：优先 MySQL（配置了用户名时），否则内存仓储。加载放异步线程，避免阻塞主线程。
+    factionRepo = createFactionRepository();
+    getServer().getScheduler().runTaskAsynchronously(this, () -> {
+      try {
+        FactionSnapshot loaded = factionRepo.load();
+        if (!loaded.factions().isEmpty()) {
+          FactionStateAssembler.restore(factions, loaded);
+          getLogger().info("[StarRealm] 已从数据库恢复 " + loaded.factions().size() + " 个阵营");
+        }
+        factionPersistenceReady = true;
+      } catch (Exception e) {
+        // 数据库不可用时降级为内存运行，不阻断开服；后续保存也跳过，避免刷屏。
+        factionRepo = new InMemoryFactionRepository();
+        factionPersistenceReady = false;
+        getLogger().log(Level.WARNING, "[StarRealm] 阵营持久化不可用，已降级为内存模式: " + e.getMessage());
+      }
+    });
+
     var factionCommand = getCommand("f");
     if (factionCommand != null) {
       FactionCommand fc = new FactionCommand(factions);
@@ -123,6 +150,10 @@ public final class NationPlugin extends JavaPlugin {
                   try {
                     exploration.flush();
                     claims.flush();
+                    if (factionPersistenceReady && factionRepo != null && factions != null) {
+                      FactionSnapshot snap = FactionStateAssembler.export(factions, System.currentTimeMillis());
+                      factionRepo.save(snap);
+                    }
                   } catch (Exception e) {
                     getLogger().log(Level.WARNING, "异步落库失败，退避重试: " + e.getMessage());
                   }
@@ -147,7 +178,31 @@ public final class NationPlugin extends JavaPlugin {
     if (factionRegenTask != null) factionRegenTask.cancel();
     if (exploration != null) exploration.flush();
     if (claims != null) claims.flush();
+    // 关服前同步落库一次阵营快照（此时异步任务已取消，安全访问领域状态）。
+    if (factionPersistenceReady && factionRepo != null && factions != null) {
+      try {
+        factionRepo.save(FactionStateAssembler.export(factions, System.currentTimeMillis()));
+      } catch (Exception e) {
+        getLogger().log(Level.WARNING, "[StarRealm] 关服保存阵营快照失败: " + e.getMessage());
+      }
+    }
     getLogger().info("[StarRealm] 已安全关闭，任务与连接已释放");
+  }
+
+  /** 根据数据库配置创建阵营仓储：填了用户名走 MySQL，否则内存模式。 */
+  private FactionSnapshotRepository createFactionRepository() {
+    var db = config.db();
+    if (db.user() == null || db.user().isBlank()) {
+      getLogger().info("[StarRealm] 未配置数据库用户名，阵营数据使用内存仓储");
+      return new InMemoryFactionRepository();
+    }
+    try {
+      return new JdbcFactionRepository(
+          new DriverManagerDataSource(db.host(), db.port(), db.name(), db.user(), db.password()));
+    } catch (Exception e) {
+      getLogger().log(Level.WARNING, "[StarRealm] MySQL 仓储初始化失败，降级为内存: " + e.getMessage());
+      return new InMemoryFactionRepository();
+    }
   }
 
   public PluginConfig config() {

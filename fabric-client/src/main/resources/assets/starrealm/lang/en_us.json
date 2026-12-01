@@ -1,0 +1,15 @@
+{
+  "key.starrealm.open_map": "Open Map",
+  "key.starrealm.toggle_3d": "Toggle 2D/3D Map",
+  "key.starrealm.colorblind": "Toggle Colorblind Mode",
+  "key.starrealm.minimap_markers": "Waypoints",
+  "screen.starrealm.markers": "Waypoint Manager",
+  "screen.starrealm.name": "Waypoint name",
+  "screen.starrealm.add": "Add current position",
+  "screen.starrealm.previous": "Previous",
+  "screen.starrealm.next": "Next",
+  "screen.starrealm.rename": "Rename",
+  "screen.starrealm.delete": "Delete",
+  "screen.starrealm.default": "Waypoint",
+  "screen.starrealm.empty": "No waypoints"
+}

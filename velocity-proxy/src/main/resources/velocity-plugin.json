@@ -1,0 +1,8 @@
+{
+  "id": "starrealm",
+  "name": "StarRealm Proxy Bridge",
+  "version": "1.0.0",
+  "description": "StarRealm 跨服国家/阵营状态桥接（代理层只转发状态，规则由后端权威）",
+  "authors": ["ChaosSurvivalProject"],
+  "main": "com.chaos.nation.proxy.StarRealmProxy"
+}

@@ -13,6 +13,8 @@ dependencies {
     implementation(project(":common-protocol"))
     implementation(project(":nation-core"))
     implementation(project(":ai-worker"))
+    // MySQL 持久化适配：JDBC 仓储与内存仓储一并打进 fat jar，部署时按配置选择。
+    implementation(project(":jdbc-store"))
 
     testImplementation(libs.bundles.test)
 }

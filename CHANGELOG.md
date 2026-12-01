@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.1.0] - 2026-12-02
+
+### Added
+- 合并 simple-minimap 极简 2D 小地图：地形色块采样、探索持久化、地点标记 GUI、行游程 HUD 渲染，与阵营归属叠加为一张图（原仓库同步标记停更）。
+- 3D 等距地图：`IsometricProjector` 高度投影、`ViewFrustum` 视锥裁剪、`HeightStore` LRU 有界缓存（默认 2048 区块≈2MB），V 键切换。
+- `TileBlender` 地形/归属颜色融合 + 色盲几何图案（B 键切换），未探索区块保持中性灰。
+- Velocity 跨服代理模块 `starrealm-velocity.jar`：`ProxyStateRegistry` 版本仲裁 + 幂等转发，代理不参与规则判定。
+- MySQL 持久化：`JdbcFactionRepository`（全参数化查询 + 单事务回滚）、`FactionStateAssembler` 快照往返、内存降级，MySQL 驱动打入服务端 fat jar。
+
+### Changed
+- 小地图子系统并入 StarRealm 单一客户端入口，标记键改 G（避免与地图键 M 冲突）；资源命名空间统一为 starrealm。
+- FactionService 新增只读导出访问器与 restore；Diplomacy 新增 restore/allRelations 供快照恢复。
+
+### Fixed
+- 移除 ViewFrustum 对 MC 类的依赖，使地图核心逻辑可在无 Minecraft 环境单测。
+- 69 项新增测试覆盖融合/3D/跨服/JDBC，总计 129 项自动化测试通过。
+
 All notable changes to this project.
 
 ## [1.0.0] - 2026-12-01

@@ -1,0 +1,15 @@
+{
+  "key.starrealm.open_map": "打开地图",
+  "key.starrealm.toggle_3d": "切换 2D/3D 地图",
+  "key.starrealm.colorblind": "切换色盲模式",
+  "key.starrealm.minimap_markers": "地点标记",
+  "screen.starrealm.markers": "地点标记管理",
+  "screen.starrealm.name": "标记名称",
+  "screen.starrealm.add": "添加当前位置",
+  "screen.starrealm.previous": "上一个",
+  "screen.starrealm.next": "下一个",
+  "screen.starrealm.rename": "重命名",
+  "screen.starrealm.delete": "删除",
+  "screen.starrealm.default": "标记",
+  "screen.starrealm.empty": "暂无标记"
+}

@@ -86,6 +86,16 @@ public final class Diplomacy {
     return target;
   }
 
+  /** 从持久化快照恢复历史关系：直接写入，跳过转移约束（历史状态本身是合法的）。 */
+  public void restore(long nationA, long nationB, Relation relation) {
+    relations.put(key(nationA, nationB), relation);
+  }
+
+  /** 导出用：所有已记录的有向关系（键为有序对编码）。 */
+  public java.util.Map<Long, Relation> allRelations() {
+    return java.util.Collections.unmodifiableMap(new java.util.HashMap<>(relations));
+  }
+
   /** 条约需双方确认且未过期才生效。 */
   public boolean isTreatyActive(Treaty t, long nowUtc) {
     return t.confirmedA()

@@ -29,6 +29,7 @@ dependencyResolutionManagement {
 include("common-protocol")
 include("nation-core")
 include("ai-worker")
+include("jdbc-store")
 include("purpur-plugin")
 // fabric-client 使用 Fabric Loom，作为独立构建（见 fabric-client/settings.gradle.kts），
 // 避免 Loom 的 Minecraft 依赖污染服务端公共构建。
