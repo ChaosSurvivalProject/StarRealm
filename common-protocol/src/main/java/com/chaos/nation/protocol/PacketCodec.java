@@ -13,6 +13,7 @@ import com.chaos.nation.protocol.packets.DataPackets.OperationRequest;
 import com.chaos.nation.protocol.packets.DataPackets.RegionSnapshot;
 import com.chaos.nation.protocol.packets.DataPackets.SnapshotRequest;
 import com.chaos.nation.protocol.packets.DataPackets.TerritoryDelta;
+import com.chaos.nation.protocol.packets.ChatPackets;
 import com.chaos.nation.protocol.packets.FactionPackets;
 import com.chaos.nation.protocol.packets.HandshakePackets;
 import com.chaos.nation.protocol.packets.RadioPackets;
@@ -194,6 +195,27 @@ public final class PacketCodec {
       w.writeInt(q.maxPower());
       w.writeString(q.reason() == null ? "" : q.reason());
       w.writeLong(q.version());
+    } else if (packet instanceof ChatPackets.ChatBroadcast q) {
+      w.writeLong(q.messageId());
+      w.writeString(q.senderUuid());
+      w.writeString(q.senderName());
+      w.writeString(q.sourceServerRaw());
+      w.writeString(q.sourceServerDisplay());
+      w.writeVarInt(q.channelOrdinal());
+      w.writeString(q.content());
+      w.writeLong(q.timestampUtc());
+    } else if (packet instanceof ChatPackets.ChatPrivate q) {
+      w.writeLong(q.messageId());
+      w.writeString(q.senderUuid());
+      w.writeString(q.senderName());
+      w.writeString(q.targetUuid());
+      w.writeString(q.targetName());
+      w.writeString(q.content());
+      w.writeLong(q.timestampUtc());
+    } else if (packet instanceof ChatPackets.ChatChannelState q) {
+      w.writeString(q.playerUuid());
+      w.writeVarInt(q.channelOrdinal());
+      w.writeBoolean(q.ignoreSync());
     } else if (packet instanceof OperationRequest q) {
       w.writeString(q.operation());
       w.writeInt(q.targetX());
@@ -369,6 +391,30 @@ public final class PacketCodec {
       case FACTION_POWER ->
           new FactionPackets.FactionPower(
               h, r.readLong(), r.readInt(), r.readInt(), r.readString(), r.readLong());
+      case CHAT_BROADCAST ->
+          new ChatPackets.ChatBroadcast(
+              h,
+              r.readLong(),
+              r.readString(),
+              r.readString(),
+              r.readString(),
+              r.readString(),
+              r.readVarInt(),
+              r.readString(),
+              r.readLong());
+      case CHAT_PRIVATE ->
+          new ChatPackets.ChatPrivate(
+              h,
+              r.readLong(),
+              r.readString(),
+              r.readString(),
+              r.readString(),
+              r.readString(),
+              r.readString(),
+              r.readLong());
+      case CHAT_CHANNEL_STATE ->
+          new ChatPackets.ChatChannelState(
+              h, r.readString(), r.readVarInt(), r.readBoolean());
       case OPERATION_REQUEST ->
           new DataPackets.OperationRequest(
               h, r.readString(), r.readInt(), r.readInt(), r.readBytes());

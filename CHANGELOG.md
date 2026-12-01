@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.2.0] - 2026-12-02
+
+### Added
+- 融合 StarChat 跨服聊天并重写为三方配合系统（服务端权威 + 代理路由 + 客户端显示），原仓库标记停更。
+- nation-core 新增聊天领域层：`ChatService`（频道/私聊/reply/屏蔽）、`ChatMessage`、`RateLimiter`（防刷屏）、`ChatSanitizer`（防伪造/长度钳制），11 项单测。
+- 服务端：`/chat`（msg/reply/ignore/unignore/ignorelist/channel）命令族 + `ChatBridge`（AsyncPlayerChatEvent 权威处理 + plugin message 上报/下发），4 项编解码测试。
+- 协议 0.3：CHAT_BROADCAST / CHAT_PRIVATE / CHAT_CHANNEL_STATE 消息族 + 往返/UTF-8 测试。
+- Velocity 代理：把 StarChat 1358 行单文件重写为 `ChatRouter`/`ServerDisplayNameMapper`/`ChatFormatter`/`VelocityChatBridge`（来源中文名注入、防伪造、幂等去重、跨服广播），8 项单测。
+- Fabric 客户端：`ChatDisplayStore`（来源中文名高亮/频道标签/私聊提醒/环形缓冲去重）+ `ChatPayload`（真实 S2C 网络包，解码协议帧填入显示层），7 项单测。
+
+### Fixed
+- 补齐 StarChat 残缺：私聊/reply、玩家屏蔽、刷屏限速、消息净化、来源中文名防伪造、客户端显示层。
+- 修复 reply 双向目标记录：私聊双方均可 /reply。
+
+
 ## [1.1.0] - 2026-12-02
 
 ### Added

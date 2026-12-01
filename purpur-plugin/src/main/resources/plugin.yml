@@ -21,6 +21,11 @@ commands:
     description: 电台与客户端下载提示（可选功能）
     usage: /radio
     permission: starrealm.use
+  chat:
+    description: 跨服聊天（msg/reply/ignore/channel）
+    usage: /chat [sub]
+    aliases: [msg, tell]
+    permission: starrealm.use
 permissions:
   starrealm.use:
     description: 使用 /nation 与 /f

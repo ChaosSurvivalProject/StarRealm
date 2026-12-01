@@ -32,18 +32,23 @@ public final class StarRealmProxy {
     private final Logger logger;
     private final Path dataDirectory;
     private final ProxyStateRegistry registry = new ProxyStateRegistry();
+    private final VelocityChatBridge chatBridge;
 
     @Inject
     public StarRealmProxy(ProxyServer server, Logger logger, @DataDirectory Path dataDirectory) {
         this.server = server;
         this.logger = logger;
         this.dataDirectory = dataDirectory;
+        this.chatBridge = new VelocityChatBridge(server, logger);
     }
 
     @Subscribe
     public void onProxyInitialize(ProxyInitializeEvent event) {
         server.getChannelRegistrar().register(CHANNEL);
-        logger.info("[StarRealm] 跨服桥已启用，通道={}，数据目录={}", CHANNEL.getId(), dataDirectory);
+        server.getChannelRegistrar().register(VelocityChatBridge.CHAT_CHANNEL);
+        server.getEventManager().register(this, chatBridge);
+        logger.info("[StarRealm] 跨服桥已启用（状态桥 + 跨服聊天），通道={}/{}, 数据目录={}",
+                CHANNEL.getId(), VelocityChatBridge.CHAT_CHANNEL.getId(), dataDirectory);
     }
 
     @Subscribe
@@ -56,7 +61,10 @@ public final class StarRealmProxy {
     @Subscribe
     public void onProxyShutdown(ProxyShutdownEvent event) {
         server.getChannelRegistrar().unregister(CHANNEL);
-        logger.info("[StarRealm] 跨服桥已关闭，累计转发 {} 条状态更新", registry.forwardedCount());
+        server.getChannelRegistrar().unregister(VelocityChatBridge.CHAT_CHANNEL);
+        logger.info("[StarRealm] 跨服桥已关闭，状态更新 {} 条，跨服聊天 {} 条（去重丢弃 {}）",
+                registry.forwardedCount(), chatBridge.router().forwardedCount(),
+                chatBridge.router().droppedDuplicates());
     }
 
     /** 供后端插件消息处理器调用：合并状态并返回是否应继续转发。 */

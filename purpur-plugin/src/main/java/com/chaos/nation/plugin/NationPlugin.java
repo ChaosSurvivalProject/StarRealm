@@ -1,8 +1,11 @@
 package com.chaos.nation.plugin;
 
+import com.chaos.nation.core.chat.ChatService;
 import com.chaos.nation.core.faction.FactionService;
 import com.chaos.nation.core.faction.PowerRules;
 import com.chaos.nation.core.territory.TerritoryClaimService;
+import com.chaos.nation.plugin.chat.ChatBridge;
+import com.chaos.nation.plugin.command.ChatCommand;
 import com.chaos.nation.store.DriverManagerDataSource;
 import com.chaos.nation.store.FactionSnapshot;
 import com.chaos.nation.store.FactionSnapshotRepository;
@@ -30,6 +33,8 @@ public final class NationPlugin extends JavaPlugin {
   private ExplorationService exploration;
   private ClaimService claims;
   private FactionService factions;
+  private ChatService chat;
+  private ChatBridge chatBridge;
   private FactionSnapshotRepository factionRepo;
   private volatile boolean factionPersistenceReady;
   private RadioJoinPrompt radioPrompt;
@@ -60,6 +65,20 @@ public final class NationPlugin extends JavaPlugin {
 
     // 阵营玩法（融合 ImprovedFactions）：与国家/领土共享同一 TerritoryClaimService，服务端权威。
     factions = new FactionService(PowerRules.defaults(), claims.territory());
+
+    // 跨服聊天（融合 StarChat）：服务端权威净化/限速/频道，代理路由，客户端显示。
+    chat = ChatService.defaults(System::currentTimeMillis);
+    String serverId = config.server().serverId();
+    chatBridge = new ChatBridge(chat, serverId, serverId, getLogger());
+    var messenger = getServer().getMessenger();
+    messenger.registerOutgoingPluginChannel(this, ChatBridge.CHANNEL);
+    messenger.registerIncomingPluginChannel(this, ChatBridge.CHANNEL, chatBridge);
+    var chatCommand = getCommand("chat");
+    if (chatCommand != null) {
+      ChatCommand cc = new ChatCommand(chatBridge);
+      chatCommand.setExecutor(cc);
+      chatCommand.setTabCompleter(cc);
+    }
 
     // 阵营持久化：优先 MySQL（配置了用户名时），否则内存仓储。加载放异步线程，避免阻塞主线程。
     factionRepo = createFactionRepository();
@@ -106,16 +125,30 @@ public final class NationPlugin extends JavaPlugin {
               @EventHandler
               public void onJoin(PlayerJoinEvent event) {
                 radioPrompt.onJoin(event.getPlayer());
+                if (chat != null) {
+                  chat.registerPlayer(event.getPlayer().getUniqueId(), event.getPlayer().getName());
+                }
               }
 
               @EventHandler
               public void onQuit(PlayerQuitEvent event) {
                 radioPrompt.forget(event.getPlayer());
+                if (chat != null) chat.unregisterPlayer(event.getPlayer().getUniqueId());
               }
 
               @EventHandler
               public void onDeath(org.bukkit.event.entity.PlayerDeathEvent event) {
                 if (factions != null) factions.death(event.getEntity().getUniqueId().toString());
+              }
+
+              @EventHandler
+              public void onChat(org.bukkit.event.player.AsyncPlayerChatEvent event) {
+                if (chatBridge == null || event.isCancelled()) return;
+                boolean consumed = chatBridge.handlePlayerChat(event.getPlayer(), event.getMessage());
+                if (consumed) {
+                  // 由服务端统一投递（含跨服），移除其它接收者避免本服重复显示。
+                  event.getRecipients().clear();
+                }
               }
             },
             this);
@@ -174,6 +207,12 @@ public final class NationPlugin extends JavaPlugin {
 
   @Override
   public void onDisable() {
+    try {
+      getServer().getMessenger().unregisterIncomingPluginChannel(this, ChatBridge.CHANNEL);
+      getServer().getMessenger().unregisterOutgoingPluginChannel(this, ChatBridge.CHANNEL);
+    } catch (Exception ignored) {
+      // 关闭期注销失败不影响关服。
+    }
     if (flushTask != null) flushTask.cancel();
     if (factionRegenTask != null) factionRegenTask.cancel();
     if (exploration != null) exploration.flush();

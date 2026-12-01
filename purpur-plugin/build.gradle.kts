@@ -3,7 +3,7 @@ plugins {
     alias(libs.plugins.shadow)
 }
 
-// Purpur 1.21.1 插件：使用 Purpur API（Paper/Spigot/Bukkit 兼容 API）。
+// Purpur 1.21.11 插件：使用 Purpur API（Paper/Spigot/Bukkit 兼容 API）。
 // 不修改 Purpur 核心；专有能力做能力检测并降级。
 dependencies {
     compileOnly(libs.purpur.api)

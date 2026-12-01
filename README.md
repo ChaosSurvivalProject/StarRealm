@@ -33,17 +33,30 @@ StarRealm 取两者之长：**以 nation-realm 的干净架构承载 ImprovedFac
 
 核心阵营领域类（新增）：`Faction`/`FactionService`（生命周期/成员/邀请/封禁/转让/家）、`Rank`（14 种权限，priority 决定管理关系）、`PowerRules`（能量公式 + 领地成本指数增长，带溢出钳制）、`Invite`（5 分钟过期）；外交复用 `Diplomacy` 状态机。
 
-## 当前状态（v1.1.0 全部落地）
+## 当前状态（v1.2.0 全部落地）
 
 - ✅ 阶段 0-3、5-8：Gradle 多模块、MySQL 迁移、协议、经济守恒、外交状态机、NPC/AI、CI/CD
 - ✅ 阵营玩法融合：12 项自动测试覆盖
-- ✅ 协议 0.2：阵营摘要/成员/能量消息族，编解码往返测试覆盖
+- ✅ 协议 0.3：阵营摘要/成员/能量 + 跨服聊天消息族，编解码往返测试覆盖
 - ✅ **极简 2D 小地图已合并**（simple-minimap 停更）：地形色块采样 + 探索持久化 + 地点标记 + 阵营归属叠加
 - ✅ **3D 等距地图已落地**：`IsometricProjector` 高度投影 + 视锥裁剪 + LRU 高度缓存（有界内存），V 键切换 2D/3D
-- ✅ **跨服模块已落地**：`starrealm-velocity.jar`（Velocity 3.4 代理桥，版本仲裁 + 幂等转发）
+- ✅ **跨服状态模块已落地**：`starrealm-velocity.jar`（Velocity 3.4 代理桥，版本仲裁 + 幂等转发）
+- ✅ **跨服聊天已融合**（StarChat 停更）：服务端权威 + 代理路由 + 客户端显示三方配合；来源服中文名、私聊/reply、屏蔽、防刷屏、消息净化
 - ✅ **MySQL 仓储已落地**：`JdbcFactionRepository`（参数化查询防注入 + 事务回滚）与内存降级；MySQL 驱动已打入服务端 fat jar
 - ✅ 三端生成物：服务端 `starrealm.jar`、客户端 `starrealm-fabric-1.0.0.jar`、代理 `starrealm-velocity.jar`
-- ✅ **129 项自动化测试全部通过**（服务端 + 客户端 + 代理 + JDBC）
+- ✅ **199 项自动化测试全部通过**（服务端 165 + 客户端 22 + 代理 12）
+
+## 跨服聊天（服务器 + 客户端配合）
+
+StarChat 原为单一 Velocity 插件（后端与客户端都不参与），StarRealm 把它重写为三层协作：
+
+| 层 | 职责 |
+|---|---|
+| 服务端 Purpur 插件 | `/chat` 命令（msg/reply/ignore/channel），`AsyncPlayerChatEvent` 权威净化 + 限速 + 频道判定，生成带 id 的权威消息并上报代理 |
+| Velocity 代理 | 按配置注入来源服中文名（一对多映射/大小写/回退策略）、幂等去重、跨服广播、私聊定向投递；规则判定仍在后端 |
+| Fabric 客户端 | `ChatPayload` 接收协议帧，`ChatDisplayStore` 显示来源高亮/频道标签/私聊提醒，按 id 去重；不装也能正常看聊天（服务端已发 Component 文本） |
+
+聊天命令：`/chat msg <玩家> <消息>`（别名 `/msg`）、`/chat reply`（`/r`）、`/chat channel global|local`、`/chat ignore|unignore <玩家>`、`/chat ignorelist`。
 
 ## 可下载生成物（Releases）
 

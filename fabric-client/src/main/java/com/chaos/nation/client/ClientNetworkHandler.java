@@ -14,12 +14,36 @@ public final class ClientNetworkHandler {
     public static final CustomPayload.Id<CustomPayload> CHANNEL = new CustomPayload.Id<>(CHANNEL_ID);
 
     private final MapDataStore store;
+    private final ChatDisplayStore chat = new ChatDisplayStore();
     private int protocolMajor = 1;
-    private int protocolMinor = 2;
+    private int protocolMinor = 3;
     private boolean highDetailEnabled = false;
 
     public ClientNetworkHandler(MapDataStore store) {
         this.store = store;
+    }
+
+    public ChatDisplayStore chat() {
+        return chat;
+    }
+
+    /**
+     * 处理代理/服务端下发的公开聊天：填入显示存储。客户端只显示，来源中文名由代理注入。
+     */
+    public void onChatBroadcast(
+            long id, String sender, String sourceRaw, String sourceDisplay,
+            int channelOrdinal, String content) {
+        chat.acceptBroadcast(id, sender, sourceRaw, sourceDisplay, channelOrdinal, content);
+    }
+
+    /** 处理定向私聊：targetUuid 由上层按本玩家 UUID 过滤后调用。 */
+    public void onChatPrivate(long id, String sender, String content) {
+        chat.acceptPrivate(id, sender, content);
+    }
+
+    /** 频道状态同步。 */
+    public void onChatChannelState(int channelOrdinal) {
+        chat.channelOrdinal(channelOrdinal);
     }
 
     /**
@@ -59,10 +83,31 @@ public final class ClientNetworkHandler {
     }
 
     public void register() {
-        // 真实 payload 注册见 PROTOCOL.md；此处仅示意通道注册点，避免空壳。
-        // PayloadTypeRegistry.playS2C().register(...)
-        ClientPlayNetworking.registerGlobalReceiver(CHANNEL, (payload, context) -> {
-            // 业务解码与分发在解码器完成后调用本类方法。
+        // 注册跨服聊天 S2C payload（1.21.11 API 由 javap 确认）。
+        net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry.playS2C()
+                .register(ChatPayload.ID, ChatPayload.CODEC);
+        ClientPlayNetworking.registerGlobalReceiver(ChatPayload.ID, (payload, context) -> {
+            byte[] frame = payload.frame();
+            context.client().execute(() -> decodeChatFrame(frame));
         });
+    }
+
+    /** 解码服务端/代理下发的聊天帧，填入显示存储。解码失败静默丢弃，绝不让客户端崩溃。 */
+    private void decodeChatFrame(byte[] frame) {
+        try {
+            com.chaos.nation.protocol.PacketCodec codec =
+                    new com.chaos.nation.protocol.PacketCodec();
+            com.chaos.nation.protocol.Packet packet = codec.decode(frame);
+            if (packet instanceof com.chaos.nation.protocol.packets.ChatPackets.ChatBroadcast b) {
+                onChatBroadcast(b.messageId(), b.senderName(), b.sourceServerRaw(),
+                        b.sourceServerDisplay(), b.channelOrdinal(), b.content());
+            } else if (packet instanceof com.chaos.nation.protocol.packets.ChatPackets.ChatPrivate p) {
+                onChatPrivate(p.messageId(), p.senderName(), p.content());
+            } else if (packet instanceof com.chaos.nation.protocol.packets.ChatPackets.ChatChannelState s) {
+                onChatChannelState(s.channelOrdinal());
+            }
+        } catch (RuntimeException ignored) {
+            // 损坏包或被新版协议不兼容的包直接忽略。
+        }
     }
 }

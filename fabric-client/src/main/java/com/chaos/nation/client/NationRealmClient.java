@@ -94,4 +94,5 @@ public final class NationRealmClient implements ClientModInitializer {
     public MapDataStore store() { return store; }
     public FactionMapStore factions() { return factions; }
     public ClientNetworkHandler network() { return network; }
+    public ChatDisplayStore chatDisplay() { return network.chat(); }
 }

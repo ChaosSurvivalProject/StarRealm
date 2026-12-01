@@ -15,6 +15,10 @@ public enum MessageType {
   FACTION_SUMMARY(0x18),
   FACTION_MEMBERS(0x19),
   FACTION_POWER(0x1A),
+  // 跨服聊天消息族（0x1B-0x1D）：融合 StarChat 后新增，服务端权威生成、代理路由、客户端显示。
+  CHAT_BROADCAST(0x1B),
+  CHAT_PRIVATE(0x1C),
+  CHAT_CHANNEL_STATE(0x1D),
   OPERATION_REQUEST(0x20),
   OPERATION_ACK(0x21),
   CHUNK_CLAIM(0x22),
