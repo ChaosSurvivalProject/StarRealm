@@ -1,0 +1,24 @@
+name: Compatibility Matrix
+
+on:
+  schedule:
+    - cron: '0 3 * * 1'
+  workflow_dispatch:
+
+jobs:
+  protocol-compat:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        pair:
+          - old-client-new-server
+          - new-client-old-server
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Run protocol compatibility tests
+        run: ./gradlew :common-protocol:test --tests '*CompatibilityTest' --no-daemon

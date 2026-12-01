@@ -1,0 +1,39 @@
+[versions]
+java = "21"
+gradle = "8.14.2"
+junit = "6.1.3"
+mockito = "5.14.2"
+assertj = "3.27.7"
+purpur = "1.21.11-R0.1-SNAPSHOT"
+fabric-loader = "0.19.5"
+minecraft = "1.21.11"
+yarn = "1.21.11+build.6"
+fabric-api = "0.141.6+1.21.11"
+loom = "1.19.6"
+jackson = "2.23.0"
+testcontainers = "1.21.4"
+mysql-connector = "8.4.0"
+spotless = "8.11.0"
+shadow = "8.1.1"
+
+[libraries]
+junit-api = { module = "org.junit.jupiter:junit-jupiter-api", version.ref = "junit" }
+junit-engine = { module = "org.junit.jupiter:junit-jupiter-engine", version.ref = "junit" }
+junit-params = { module = "org.junit.jupiter:junit-jupiter-params", version.ref = "junit" }
+junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher", version.ref = "junit" }
+mockito-core = { module = "org.mockito:mockito-core", version.ref = "mockito" }
+assertj-core = { module = "org.assertj:assertj-core", version.ref = "assertj" }
+purpur-api = { module = "org.purpurmc.purpur:purpur-api", version.ref = "purpur" }
+jackson-databind = { module = "com.fasterxml.jackson.core:jackson-databind", version.ref = "jackson" }
+jackson-dataclass = { module = "com.fasterxml.jackson.datatype:jackson-datatype-jsr310", version.ref = "jackson" }
+testcontainers-junit = { module = "org.testcontainers:junit-jupiter", version.ref = "testcontainers" }
+testcontainers-mysql = { module = "org.testcontainers:mysql", version.ref = "testcontainers" }
+mysql-connector = { module = "com.mysql:mysql-connector-j", version.ref = "mysql-connector" }
+
+[bundles]
+test = ["junit-api", "junit-engine", "junit-params", "junit-platform-launcher", "mockito-core", "assertj-core"]
+
+[plugins]
+java-library = { id = "java-library" }
+spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }
+shadow = { id = "com.github.johnrengelman.shadow", version.ref = "shadow" }

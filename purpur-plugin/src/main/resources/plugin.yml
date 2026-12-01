@@ -1,0 +1,36 @@
+name: StarRealm
+main: com.chaos.nation.plugin.NationPlugin
+version: '1.0.0'
+api-version: '1.21'
+folia-supported: false
+load: POSTWORLD
+description: StarRealm 国家/阵营/领土/外交一体化系统（融合 ImprovedFactions，服务端权威，Fabric 客户端可选增强）
+authors: [ChaosSurvivalProject]
+softdepend: [Vault, PlaceholderAPI]
+commands:
+  nation:
+    description: 国家系统主命令
+    usage: /nation [sub]
+    permission: starrealm.use
+  f:
+    description: 阵营系统主命令（create/join/claim/invite/power/rank/ally 等）
+    usage: /f [sub]
+    aliases: [faction, factions, fac]
+    permission: starrealm.use
+  radio:
+    description: 电台与客户端下载提示（可选功能）
+    usage: /radio
+    permission: starrealm.use
+permissions:
+  starrealm.use:
+    description: 使用 /nation 与 /f
+    default: true
+  starrealm.admin:
+    description: 管理员权限
+    default: op
+  starrealm.map:
+    description: 查看地图
+    default: true
+  starrealm.npc:
+    description: NPC 管理
+    default: op
