@@ -21,7 +21,7 @@ dependencies {
     implementation(files("../common-protocol/build/libs/common-protocol-0.1.0-SNAPSHOT.jar"))
     implementation(files("../nation-core/build/libs/nation-core-0.1.0-SNAPSHOT.jar"))
 
-    testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
+    testImplementation("org.junit.jupiter:junit-jupiter:6.1.3")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:1.11.4")
     testImplementation("org.assertj:assertj-core:3.26.3")
 }
