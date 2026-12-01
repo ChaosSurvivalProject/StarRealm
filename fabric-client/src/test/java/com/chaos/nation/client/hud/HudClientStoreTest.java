@@ -1,0 +1,115 @@
+package com.chaos.nation.client.hud;
+
+import com.chaos.nation.core.hud.HudAnchor;
+import com.chaos.nation.core.hud.HudLayout;
+import com.chaos.nation.protocol.ErrorCode;
+import com.chaos.nation.protocol.MessageHeader;
+import com.chaos.nation.protocol.MessageType;
+import com.chaos.nation.protocol.packets.HudPackets;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/** 客户端 HUD 状态存储单测（纯 JVM，无 Minecraft 运行时）。 */
+class HudClientStoreTest {
+
+    private HudPackets.HudState state(long version, String faction, boolean red) {
+        return new HudPackets.HudState(
+                new MessageHeader(MessageType.HUD_STATE, 1, System.currentTimeMillis(), version, ErrorCode.OK),
+                "uuid", faction, "挖矿42", "精英", "生存一服", red, version);
+    }
+
+    @Test
+    void applyStateFillsLinkedData() {
+        HudClientStore store = new HudClientStore();
+        assertTrue(store.applyState(state(1, "#7", true)));
+        assertEquals("#7", store.factionTag());
+        assertEquals("精英", store.achievementRank());
+        assertEquals("生存一服", store.serverName());
+        assertTrue(store.redName());
+    }
+
+    @Test
+    void staleStateVersionRejected() {
+        HudClientStore store = new HudClientStore();
+        assertTrue(store.applyState(state(5, "新", false)));
+        assertFalse(store.applyState(state(3, "旧", true)), "旧版本包应被丢弃");
+        assertEquals("新", store.factionTag());
+    }
+
+    @Test
+    void snapshotIncludesLinkedFields() {
+        HudClientStore store = new HudClientStore();
+        store.applyState(state(1, "#7", true));
+        var snap = store.buildSnapshot(6000, 24000, "plains", 10, 64, 20, 180);
+        assertTrue(snap.lines().stream().anyMatch(l -> l.key().equals("faction")));
+        assertTrue(snap.lines().stream().anyMatch(l -> l.key().equals("ach")));
+        assertTrue(snap.lines().stream().anyMatch(l -> l.key().equals("red")));
+        assertTrue(snap.lines().stream().anyMatch(l -> l.text().contains("12:00")));
+    }
+
+    @Test
+    void toastTriggersExclusiveAnimation() {
+        HudClientStore store = new HudClientStore();
+        store.acceptToast(new HudPackets.HudToast(
+                new MessageHeader(MessageType.HUD_TOAST, 1, System.currentTimeMillis(), 1, ErrorCode.OK),
+                "uuid", "成就解锁", "精英", 2, 100L));
+        assertTrue(store.toastAlpha() >= 0f);
+        assertEquals("成就解锁", store.toastTitle());
+        assertNotNull(store.hud().currentNotification());
+    }
+
+    @Test
+    void toastDedupById() {
+        HudClientStore store = new HudClientStore();
+        var t = new HudPackets.HudToast(
+                new MessageHeader(MessageType.HUD_TOAST, 1, System.currentTimeMillis(), 1, ErrorCode.OK),
+                "uuid", "标题", "内容", 1, 100L);
+        store.acceptToast(t);
+        store.acceptToast(t);
+        // 去重应阻止第二次 play；组内首次无动画可抢占，故抢占次数保持 0。
+        assertEquals(0, store.hud().animations().preemptions());
+        assertEquals("标题", store.toastTitle());
+    }
+
+    @Test
+    void toggleHud() {
+        HudClientStore store = new HudClientStore();
+        assertTrue(store.enabled());
+        assertFalse(store.toggle());   // 关闭
+        assertFalse(store.enabled());
+        assertTrue(store.toggle());    // 再开
+        assertTrue(store.enabled());
+    }
+
+    @Test
+    void disabledComponentsExcludedFromLayout() {
+        HudClientStore store = new HudClientStore();
+        store.showInfo(false);
+        store.showChat(false);
+        HudLayout.Result r = store.hud().arrange(1280, 720, store.layoutSpecs());
+        assertFalse(r.has("info"));
+        assertFalse(r.has("chat"));
+        assertTrue(r.has("minimap"));
+        assertTrue(r.clean());
+    }
+
+    @Test
+    void resetClearsLinkedDataButKeepsPreference() {
+        HudClientStore store = new HudClientStore();
+        store.applyState(state(1, "#7", true));
+        store.showInfo(false);
+        store.reset();
+        assertEquals("", store.factionTag());
+        assertEquals(-1, store.stateVersion());
+        assertFalse(store.showInfo(), "偏好应保留");
+    }
+
+    @Test
+    void reducedMotionFlag() {
+        HudClientStore store = new HudClientStore();
+        assertFalse(store.reducedMotion());
+        store.reducedMotion(true);
+        assertTrue(store.reducedMotion());
+    }
+}

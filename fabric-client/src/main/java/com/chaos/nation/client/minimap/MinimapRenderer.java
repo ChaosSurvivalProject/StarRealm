@@ -17,7 +17,7 @@ import net.minecraft.util.math.ChunkPos;
  * </ul>
  * 缓存键包含探索 revision、高度 revision、归属版本与视图模式，任一变化才重建，避免每帧全量重算。
  */
-final class MinimapRenderer {
+public final class MinimapRenderer {
     private static final int MARGIN = 6;
     private static final int SIZE = 64;
     private static final int HALF = SIZE / 2;
@@ -41,6 +41,14 @@ final class MinimapRenderer {
 
     static void render(DrawContext context, ClientWorldSession session,
                        MapOverlaySource overlay, boolean enabled) {
+        // 旧入口：兼容独立调用，使用默认左上角边距。融合 HUD 后统一改走 renderAt，
+        // 由 HudLayout 分配位置，避免与信息面板/聊天叠压。
+        renderAt(context, session, overlay, enabled, MARGIN, MARGIN);
+    }
+
+    /** 由统一 HUD 渲染器调用：使用布局分配的原点 (originX, originY) 绘制小地图。 */
+    public static void renderAt(DrawContext context, ClientWorldSession session,
+                         MapOverlaySource overlay, boolean enabled, int originX, int originY) {
         MinecraftClient client = MinecraftClient.getInstance();
         if (!enabled || session == null || !session.isActive() || client.options.hudHidden) return;
         ClientPlayerEntity player = client.player;
@@ -73,9 +81,9 @@ final class MinimapRenderer {
         }
 
         if (mode == MapRenderer.ViewMode.THREE_D) {
-            render3D(context, session, overlay, centerX, centerZ);
+            render3D(context, session, overlay, centerX, centerZ, originX, originY);
         } else {
-            render2D(context);
+            render2D(context, originX, originY);
         }
     }
 
@@ -98,7 +106,7 @@ final class MinimapRenderer {
         }
     }
 
-    private static void render2D(DrawContext context) {
+    private static void render2D(DrawContext context, int originX, int originY) {
         for (int pixelZ = 0; pixelZ < SIZE; pixelZ++) {
             int rowBase = pixelZ * SIZE;
             int pixelX = 0;
@@ -107,25 +115,26 @@ final class MinimapRenderer {
                 if ((color >>> 24) == 0) { pixelX++; continue; }
                 int runEnd = pixelX + 1;
                 while (runEnd < SIZE && COLOR_CACHE[rowBase + runEnd] == color) runEnd++;
-                int screenX = MARGIN + pixelX;
-                int screenY = MARGIN + pixelZ;
-                context.fill(screenX, screenY, MARGIN + runEnd, screenY + 1, color);
+                int screenX = originX + pixelX;
+                int screenY = originY + pixelZ;
+                context.fill(screenX, screenY, originX + runEnd, screenY + 1, color);
                 pixelX = runEnd;
             }
         }
-        int cx = MARGIN + HALF;
-        int cy = MARGIN + HALF;
+        int cx = originX + HALF;
+        int cy = originY + HALF;
         context.fill(cx - 2, cy - 2, cx + 3, cy + 3, 0xff101010);
         context.fill(cx - 1, cy - 1, cx + 2, cy + 2, 0xffffffff);
     }
 
     // --------------------------------------------------------------- 3D
     private static void render3D(DrawContext context, ClientWorldSession session,
-                                 MapOverlaySource overlay, int centerX, int centerZ) {
+                                 MapOverlaySource overlay, int centerX, int centerZ,
+                                 int originX, int originY) {
         ExplorationStore colors = session.exploration();
         HeightStore heights = session.heights();
-        int baseX = MARGIN + ISO_RADIUS * ISO_TILE_HALF_W + ISO_TILE_HALF_W;
-        int baseY = MARGIN + 60;
+        int baseX = originX + ISO_RADIUS * ISO_TILE_HALF_W + ISO_TILE_HALF_W;
+        int baseY = originY + 60;
         IsometricProjector projector = new IsometricProjector(
                 ISO_TILE_HALF_W, ISO_TILE_HALF_H, ISO_HEIGHT_SCALE, baseX, baseY);
         int minY = Integer.MAX_VALUE;
@@ -157,8 +166,8 @@ final class MinimapRenderer {
                 drawIsoTile(context, projector, p[0], p[1], topColor);
             }
         }
-        int cx = MARGIN + HALF;
-        int cy = MARGIN + HALF;
+        int cx = originX + HALF;
+        int cy = originY + HALF;
         context.fill(cx - 2, cy - 2, cx + 3, cy + 3, 0xff101010);
         context.fill(cx - 1, cy - 1, cx + 2, cy + 2, 0xffffffff);
     }

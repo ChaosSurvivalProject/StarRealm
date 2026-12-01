@@ -3,6 +3,7 @@
   "key.starrealm.toggle_3d": "Toggle 2D/3D Map",
   "key.starrealm.colorblind": "Toggle Colorblind Mode",
   "key.starrealm.minimap_markers": "Waypoints",
+  "key.starrealm.toggle_hud": "Toggle HUD",
   "screen.starrealm.markers": "Waypoint Manager",
   "screen.starrealm.name": "Waypoint name",
   "screen.starrealm.add": "Add current position",

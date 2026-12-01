@@ -15,6 +15,8 @@ public final class ClientNetworkHandler {
 
     private final MapDataStore store;
     private final ChatDisplayStore chat = new ChatDisplayStore();
+    private final com.chaos.nation.client.hud.HudClientStore hud =
+            new com.chaos.nation.client.hud.HudClientStore();
     private int protocolMajor = 1;
     private int protocolMinor = 3;
     private boolean highDetailEnabled = false;
@@ -25,6 +27,10 @@ public final class ClientNetworkHandler {
 
     public ChatDisplayStore chat() {
         return chat;
+    }
+
+    public com.chaos.nation.client.hud.HudClientStore hud() {
+        return hud;
     }
 
     /**
@@ -90,6 +96,31 @@ public final class ClientNetworkHandler {
             byte[] frame = payload.frame();
             context.client().execute(() -> decodeChatFrame(frame));
         });
+        // 注册 HUD 联动 S2C payload（InfoHUD 融合）。
+        net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry.playS2C()
+                .register(com.chaos.nation.client.hud.HudPayload.ID,
+                        com.chaos.nation.client.hud.HudPayload.CODEC);
+        ClientPlayNetworking.registerGlobalReceiver(
+                com.chaos.nation.client.hud.HudPayload.ID, (payload, context) -> {
+                    byte[] frame = payload.frame();
+                    context.client().execute(() -> decodeHudFrame(frame));
+                });
+    }
+
+    /** 解码 HUD 联动帧：HUD_STATE 填联动数据，HUD_TOAST 触发互斥通知动画。 */
+    private void decodeHudFrame(byte[] frame) {
+        try {
+            com.chaos.nation.protocol.PacketCodec codec =
+                    new com.chaos.nation.protocol.PacketCodec();
+            com.chaos.nation.protocol.Packet packet = codec.decode(frame);
+            if (packet instanceof com.chaos.nation.protocol.packets.HudPackets.HudState s) {
+                hud.applyState(s);
+            } else if (packet instanceof com.chaos.nation.protocol.packets.HudPackets.HudToast t) {
+                hud.acceptToast(t);
+            }
+        } catch (RuntimeException ignored) {
+            // 损坏包/不兼容包忽略，不影响客户端。
+        }
     }
 
     /** 解码服务端/代理下发的聊天帧，填入显示存储。解码失败静默丢弃，绝不让客户端崩溃。 */

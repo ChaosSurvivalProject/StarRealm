@@ -15,6 +15,7 @@ import com.chaos.nation.protocol.packets.DataPackets.SnapshotRequest;
 import com.chaos.nation.protocol.packets.DataPackets.TerritoryDelta;
 import com.chaos.nation.protocol.packets.ChatPackets;
 import com.chaos.nation.protocol.packets.FactionPackets;
+import com.chaos.nation.protocol.packets.HudPackets;
 import com.chaos.nation.protocol.packets.HandshakePackets;
 import com.chaos.nation.protocol.packets.RadioPackets;
 
@@ -216,6 +217,20 @@ public final class PacketCodec {
       w.writeString(q.playerUuid());
       w.writeVarInt(q.channelOrdinal());
       w.writeBoolean(q.ignoreSync());
+    } else if (packet instanceof HudPackets.HudState q) {
+      w.writeString(q.playerUuid());
+      w.writeString(q.factionTag() == null ? "" : q.factionTag());
+      w.writeString(q.skillSummary() == null ? "" : q.skillSummary());
+      w.writeString(q.achievementRank() == null ? "" : q.achievementRank());
+      w.writeString(q.serverName() == null ? "" : q.serverName());
+      w.writeBoolean(q.redName());
+      w.writeLong(q.version());
+    } else if (packet instanceof HudPackets.HudToast q) {
+      w.writeString(q.playerUuid());
+      w.writeString(q.title() == null ? "" : q.title());
+      w.writeString(q.body() == null ? "" : q.body());
+      w.writeVarInt(q.toneOrdinal());
+      w.writeLong(q.notifyId());
     } else if (packet instanceof OperationRequest q) {
       w.writeString(q.operation());
       w.writeInt(q.targetX());
@@ -415,6 +430,19 @@ public final class PacketCodec {
       case CHAT_CHANNEL_STATE ->
           new ChatPackets.ChatChannelState(
               h, r.readString(), r.readVarInt(), r.readBoolean());
+      case HUD_STATE ->
+          new HudPackets.HudState(
+              h,
+              r.readString(),
+              r.readString(),
+              r.readString(),
+              r.readString(),
+              r.readString(),
+              r.readBoolean(),
+              r.readLong());
+      case HUD_TOAST ->
+          new HudPackets.HudToast(
+              h, r.readString(), r.readString(), r.readString(), r.readVarInt(), r.readLong());
       case OPERATION_REQUEST ->
           new DataPackets.OperationRequest(
               h, r.readString(), r.readInt(), r.readInt(), r.readBytes());

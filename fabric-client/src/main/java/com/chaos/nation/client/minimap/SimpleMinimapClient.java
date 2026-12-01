@@ -3,7 +3,6 @@ package com.chaos.nation.client.minimap;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
-import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
@@ -54,9 +53,8 @@ public final class SimpleMinimapClient {
             }
         });
 
-        // HudRenderCallback 在 1.21.11 仍可用（已弃用但签名稳定），不使用 Mixin 伪装。
-        HudRenderCallback.EVENT.register((context, tickCounter) ->
-                MinimapRenderer.render(context, session, overlay, enabled));
+        // 渲染已统一由 NationRealmClient 注册的 StarHudRenderer 完成（含小地图），
+        // 此处不再单独注册 HudRenderCallback，避免小地图被绘制两次或坐标系冲突。
 
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> session.flush());
         LOGGER.info("[StarRealm] 小地图子系统已挂载（地形 + 阵营叠加）");

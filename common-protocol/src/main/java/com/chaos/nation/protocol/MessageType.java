@@ -19,6 +19,9 @@ public enum MessageType {
   CHAT_BROADCAST(0x1B),
   CHAT_PRIVATE(0x1C),
   CHAT_CHANNEL_STATE(0x1D),
+  // HUD 联动消息族（0x1E-0x1F）：融合 InfoHUD 后新增，服务端下发联动数据，客户端渲染信息面板。
+  HUD_STATE(0x1E),
+  HUD_TOAST(0x1F),
   OPERATION_REQUEST(0x20),
   OPERATION_ACK(0x21),
   CHUNK_CLAIM(0x22),

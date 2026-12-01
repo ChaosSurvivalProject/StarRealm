@@ -20,6 +20,7 @@ import com.chaos.nation.plugin.command.FactionCommand;
 import com.chaos.nation.plugin.command.NationCommand;
 import com.chaos.nation.plugin.command.RadioCommand;
 import com.chaos.nation.plugin.config.PluginConfig;
+import com.chaos.nation.plugin.hud.HudBridge;
 import com.chaos.nation.plugin.service.ClaimService;
 import com.chaos.nation.plugin.service.ExplorationService;
 import com.chaos.nation.plugin.service.RadioJoinPrompt;
@@ -44,6 +45,8 @@ public final class NationPlugin extends JavaPlugin {
   private RadioJoinPrompt radioPrompt;
   private DeathManager deathManager;
   private ProgressionManager progression;
+  private HudBridge hudBridge;
+  private BukkitTask hudTask;
   private BukkitTask playtimeTask;
   private BukkitTask flushTask;
   private BukkitTask factionRegenTask;
@@ -88,6 +91,42 @@ public final class NationPlugin extends JavaPlugin {
         org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(progressFile);
     progression = new ProgressionManager(this, new ProgressConfig(progressYaml));
     progression.enable();
+
+    // HUD 联动（融合 InfoHUD 并精修）：服务端权威下发阵营/技能/成就/红名到 Fabric 客户端。
+    var hudMessenger = getServer().getMessenger();
+    hudMessenger.registerOutgoingPluginChannel(this, HudBridge.CHANNEL);
+    hudBridge = new HudBridge(this,
+        p -> {
+          var m = factions.member(p.getUniqueId().toString());
+          return m == null ? "" : "#" + m.factionId();
+        },
+        p -> {
+          var book = progression.skills().book(p.getUniqueId());
+          // 取等级最高的 3 个技能作为摘要。
+          var all = com.chaos.nation.core.skills.SkillType.values();
+          var ranked = java.util.Arrays.stream(all)
+              .sorted(java.util.Comparator.comparingInt((com.chaos.nation.core.skills.SkillType t)
+                  -> book.level(t)).reversed())
+              .limit(3)
+              .toList();
+          StringBuilder sb = new StringBuilder();
+          for (var t : ranked) {
+            int lv = book.level(t);
+            if (lv <= 0) continue;
+            if (sb.length() > 0) sb.append(" ");
+            sb.append(t.displayName()).append(lv);
+          }
+          return sb.toString();
+        },
+        p -> {
+          int pts = progression.achievements().ledger(p.getUniqueId()).points();
+          return com.chaos.nation.core.achievement.AchievementRank.of(pts).title();
+        },
+        p -> deathManager != null && deathManager.sins().isRed(
+            p.getUniqueId(), deathManager.config().sinRules()),
+        config.server().serverId());
+    hudTask = getServer().getScheduler().runTaskTimerAsynchronously(this,
+        () -> hudBridge.broadcastAll(), 20L, 40L); // 每 2 秒下发一次
     // 签到成功 → 成就联动
     if (deathManager != null) {
       deathManager.setCheckinHook(p -> progression.fireAchievement(p,
@@ -197,6 +236,8 @@ public final class NationPlugin extends JavaPlugin {
                   chat.registerPlayer(event.getPlayer().getUniqueId(), event.getPlayer().getName());
                 }
                 if (deathManager != null) deathManager.onJoin(event.getPlayer());
+                // 客户端加入后立即下发一次 HUD 联动状态，避免等待定时任务。
+                if (hudBridge != null) hudBridge.sendTo(event.getPlayer());
               }
 
               @EventHandler
@@ -303,9 +344,11 @@ public final class NationPlugin extends JavaPlugin {
     try {
       getServer().getMessenger().unregisterIncomingPluginChannel(this, ChatBridge.CHANNEL);
       getServer().getMessenger().unregisterOutgoingPluginChannel(this, ChatBridge.CHANNEL);
+      getServer().getMessenger().unregisterOutgoingPluginChannel(this, HudBridge.CHANNEL);
     } catch (Exception ignored) {
       // 关闭期注销失败不影响关服。
     }
+    if (hudTask != null) hudTask.cancel();
     if (flushTask != null) flushTask.cancel();
     if (playtimeTask != null) playtimeTask.cancel();
     if (factionRegenTask != null) factionRegenTask.cancel();

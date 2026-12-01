@@ -4,9 +4,9 @@
 
 # StarRealm（星穹国度）
 
-**一个插件，统管国家、阵营、领土、外交、经济、NPC、电台、跨服聊天、地图、个性化死亡播报与技能/成就成长体系。**
+**一个插件，统管国家、阵营、领土、外交、经济、NPC、电台、跨服聊天、地图、个性化死亡播报、技能/成就成长与精修 HUD 信息面板。**
 
-StarRealm 是 [nation-realm](https://github.com/ChaosSurvivalProject/nation-realm)（国家领土系统）、[ImprovedFactions](https://github.com/ChaosSurvivalProject/ImprovedFactions)（阵营插件）、[simple-minimap](https://github.com/ChaosSurvivalProject/simple-minimap)（2D 小地图）、[StarChat](https://github.com/ChaosSurvivalProject/StarChat)（跨服聊天）、[CustomDeathMessages](https://github.com/ChaosSurvivalProject/CustomDeathMessage)（个性化死亡播报）与 [mcMMO](https://github.com/ChaosSurvivalProject/mcMMO)（RPG 技能）**深度融合**后的正式版本：把各项目的成熟玩法用纯 Java 重写进统一领域层，形成单一服务端权威系统，并配套 Fabric 客户端地图增强。上述原仓库均已停更/废弃，功能全部并入本仓库。
+StarRealm 是 [nation-realm](https://github.com/ChaosSurvivalProject/nation-realm)（国家领土系统）、[ImprovedFactions](https://github.com/ChaosSurvivalProject/ImprovedFactions)（阵营插件）、[simple-minimap](https://github.com/ChaosSurvivalProject/simple-minimap)（2D 小地图）、[StarChat](https://github.com/ChaosSurvivalProject/StarChat)（跨服聊天）、[CustomDeathMessages](https://github.com/ChaosSurvivalProject/CustomDeathMessage)（个性化死亡播报）、[mcMMO](https://github.com/ChaosSurvivalProject/mcMMO)（RPG 技能）与 [InfoHUD](https://github.com/ChaosSurvivalProject/InfoHUD)（实时信息 HUD）**深度融合**后的正式版本：把各项目的成熟玩法用纯 Java 重写进统一领域层，形成单一服务端权威系统，并配套 Fabric 客户端精修 UI。上述原仓库均已停更/废弃，功能全部并入本仓库。
 
 > **服务端权威**：所有国家/阵营规则、权限、成本、冷却、范围均由服务端验证；Fabric 客户端只是可选的地图增强，装不装都能正常进服游玩。
 
@@ -45,8 +45,9 @@ StarRealm 取两者之长：**以 nation-realm 的干净架构承载 ImprovedFac
 - ✅ **MySQL 仓储已落地**：`JdbcFactionRepository`（参数化查询防注入 + 事务回滚）与内存降级；MySQL 驱动已打入服务端 fat jar
 - ✅ **个性化死亡播报已融合并完善**（CustomDeathMessages 停更）：纯 Java 领域层 + Bukkit 适配层，死因分类/MiniMessage 富文本/广播范围/死亡音效/连杀称号/首杀/红名罪恶值/三种卷轴/每日签到/合成配方全覆盖；补齐原 TODO 的**死亡彩蛋、伪装死因、主题文案、死亡统计/TOP 排行、摔落高度、死亡命令钩子**；修复原插件「无击杀者时 `{killer}` 占位符残留」的真 bug
 - ✅ **技能与成就体系已融合并重写**（mcMMO 停更）：把 682 类的庞大 fork 收敛为纯 Java 领域层——14 项技能（线性/指数经验曲线、等级上限、perk 倍率、单次经验上限反刷）+ **70+ 项内置成就**（技能/战斗/采集/阵营/国家/领土/经济/社交/探索/生存/隐藏 11 类，含前置条件、稀有度、成就点与 8 级成就称号）；与签到/私聊/连杀/红名击杀/卷轴/区块探索/阵营领地全联动；`/skill`、`/ach` 面板与排行；YAML 持久化
+- ✅ **精修 HUD 已融合并上屏**（InfoHUD 停更）：把服务端 ActionBar/BossBar 重写为 **Fabric 客户端精修 UI**——统一布局引擎（锚点/优先级/间距/冲突检测，杜绝叠加层打架）、动画仲裁器（同组通知互斥抢占、淡入淡出单一时钟）、半透明信息面板、罗盘、聊天、状态栏与通知；游戏时钟/历法/罗盘/血条算法移植为纯 Java 可测；服务端通过 `starrealm:hud` 通道下发阵营/技能/成就/红名联动数据；`H` 键一键切换、reducedMotion 减动。详见 [HUD 文档](docs/HUD.md)
 - ✅ 三端生成物：服务端 `starrealm.jar`、客户端 `starrealm-fabric-1.0.0.jar`、代理 `starrealm-velocity.jar`
-- ✅ **自动化测试全部通过**（含新增技能与成就测试）
+- ✅ **自动化测试全部通过**（含新增技能/成就/HUD 测试）
 
 ## 跨服聊天（服务器 + 客户端配合）
 
@@ -86,6 +87,15 @@ StarChat 原为单一 Velocity 插件（后端与客户端都不参与），Star
 - **全系统联动**：签到、私聊、连杀、红名击杀、卷轴、区块探索、阵营创建/加入/占领/结盟、国家领土占领、钓鱼/合成/熔炼/击杀 Boss 均会触发对应成就；传奇成就全服广播。
 - **命令**：`/skill [panel|top <技能>]`（别名 `/skills`）、`/ach [panel|list [分类]|top]`（别名 `/achievement`）。
 - **配置**：`progress.yml`（曲线/倍率/各事件经验/广播开关），数据落 `progress.yml` 的 skills/achievements 段。详见 [技能与成就文档](docs/PROGRESSION.md)。
+
+### 精修 HUD（客户端）
+
+原 InfoHUD 只有服务端 ActionBar/BossBar、零客户端联动。StarRealm 把它重写为 Fabric 客户端精修 UI：
+
+- **统一布局引擎**：小地图/罗盘/信息面板/聊天/状态栏各声明锚点+优先级+间距，布局纯函数解析并主动检测重叠，杜绝硬编码坐标互相叠压。
+- **动画仲裁器**：通知/血条/面板动画按互斥组调度，同一区域同时只有一个动画；淡入淡出单一时钟推进，`H` 键一键切换，reducedMotion 减动。
+- **信息面板**：游戏时间/昼夜/历法季节/群系/坐标/朝向，叠加服务端权威下发的阵营/技能/成就/来源服/红名状态。
+- **按键**：`H` 显示/隐藏 HUD、`V` 2D/3D、`B` 色盲、`G` 标记、`M` 地图。详见 [HUD 文档](docs/HUD.md)。
 
 ## 可下载生成物（Releases）
 
@@ -130,7 +140,7 @@ cd velocity-proxy && ./gradlew build --no-daemon
 
 ## 文档
 
-[架构](docs/ARCHITECTURE.md) · [协议](docs/PROTOCOL.md) · [数据库](docs/DATABASE.md) · [经济](docs/ECONOMY.md) · [领土](docs/TERRITORY.md) · [NPC 与 AI](docs/NPC_AI.md) · [阵营玩法](docs/FACTIONS.md) · [死亡播报](docs/DEATH.md) · [技能与成就](docs/PROGRESSION.md) · [管理](docs/ADMIN.md) · [玩家指南](docs/PLAYER_GUIDE.md)
+[架构](docs/ARCHITECTURE.md) · [协议](docs/PROTOCOL.md) · [数据库](docs/DATABASE.md) · [经济](docs/ECONOMY.md) · [领土](docs/TERRITORY.md) · [NPC 与 AI](docs/NPC_AI.md) · [阵营玩法](docs/FACTIONS.md) · [死亡播报](docs/DEATH.md) · [技能与成就](docs/PROGRESSION.md) · [精修 HUD](docs/HUD.md) · [管理](docs/ADMIN.md) · [玩家指南](docs/PLAYER_GUIDE.md)
 
 ## 许可
 

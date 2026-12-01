@@ -2,6 +2,16 @@
 
 All notable changes to this project.
 
+## [1.5.0] - 2026-12-02
+
+### Added — 精修 HUD（融合并重写 InfoHUD）
+- 统一 HUD 布局引擎（`HudAnchor`/`HudElementSpec`/`HudLayout`）：锚点+优先级+间距+冲突检测，所有叠加层不再硬编码坐标，杜绝叠压。
+- 动画仲裁器（`AnimationState`/`AnimationArbiter`）：单一时钟推进 + 同组互斥抢占，通知/血条/面板动画不再打架。
+- Fabric 客户端精修 UI（`StarHudRenderer`）：半透明信息面板、罗盘、聊天、状态栏、通知淡入淡出；小地图纳入统一布局；`H` 键切换、reducedMotion 减动。
+- 信息算法纯 Java 化：`GameClock`/`WorldCalendar`/`CompassReading`/`DamageBar`（移植 InfoHUD 并可单测）。
+- 服务端联动：`HudBridge` 经 `starrealm:hud` 下发阵营/技能/成就/红名/来源服；协议新增 `HUD_STATE`/`HUD_TOAST`（0x1E/0x1F）。
+- 文档 `docs/HUD.md`；新增 25+ 项 HUD 单测。
+
 ## [1.4.0] - 2026-12-02
 
 ### Added
