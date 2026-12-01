@@ -60,6 +60,7 @@ public final class ScrollListener implements Listener {
     event.getDrops().clear();
     event.setDroppedExp(0);
     consumeAt(player, slot);
+    manager.notifyScroll(player); // 联动成就系统（卷轴使用）
     String msg = cfg.scrollProtectMessage();
     if (msg != null && !msg.isBlank()) player.sendMessage(MM.deserialize(msg));
   }
@@ -157,6 +158,7 @@ public final class ScrollListener implements Listener {
     }
     player.teleport(target);
     consumeHand(player);
+    manager.notifyScroll(player); // 联动成就系统（卷轴使用）
     playComplete(player, cfg);
     String msg = cfg.scrollMessage(town ? "town" : "recall");
     if (msg != null && !msg.isBlank()) player.sendMessage(MM.deserialize(msg));

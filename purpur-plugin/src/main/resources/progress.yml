@@ -1,0 +1,48 @@
+# ============================================================
+# StarRealm 技能与成就系统配置（融合并重写 mcMMO）
+# 修改后执行 /progress reload 重启加载（或重启服务器）
+# ============================================================
+enabled: true
+
+skills:
+  # 经验曲线：LINEAR（线性，默认）或 EXPONENTIAL（指数）
+  curve: LINEAR
+  # 线性: 每级所需 = base + multiplier * (level-1)，默认 base=1020 multiplier=20
+  # 指数: 每级所需 = multiplier * level^2 + base，默认 base=2000 multiplier=0.1
+  base: 1020
+  multiplier: 20.0
+  level-cap: 100
+
+perks:
+  # 全局经验倍率（活动/会员加成可在此统一调整）
+  global-multiplier: 1.0
+  # 单次经验上限（反刷）：一次事件最多发放的经验，钳制后再乘倍率
+  max-xp-per-grant: 5000
+  # 按技能独立倍率（覆盖全局之上叠加）
+  skill-multiplier:
+    mining: 1.0
+    woodcutting: 1.0
+    swords: 1.0
+
+# 各游戏行为的基础经验值
+xp:
+  block-break: 5
+  log-break: 5
+  dig: 5
+  herb-break: 5
+  fish: 20
+  craft: 3
+  smelt: 4
+  potion: 8
+  sword-hit: 10
+  axe-hit: 10
+  unarmed-hit: 10
+  bow-hit: 10
+  fall-land: 8
+  tame: 15
+
+achievements:
+  # 传奇成就是否全服广播
+  broadcast-legendary: true
+  # 内置 70+ 成就，覆盖技能/战斗/采集/阵营/国家/领土/经济/社交/探索/生存/隐藏
+  # 成就点决定成就等级：见习→冒险者→老练者→精英→大师→宗师→传奇

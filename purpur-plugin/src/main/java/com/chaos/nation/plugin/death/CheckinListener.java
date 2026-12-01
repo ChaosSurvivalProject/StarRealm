@@ -54,6 +54,7 @@ public final class CheckinListener implements Listener {
     player.getInventory().addItem(reward);
     manager.checkins().mark(player.getUniqueId());
     manager.persistence().markDirty();
+    manager.notifyCheckin(player); // 联动成就系统（签到天数）
 
     double total = cfg.checkin().chanceProtect() + cfg.checkin().chanceRecall() + cfg.checkin().chanceTown();
     double chance = total > 0 ? switch (kind) {

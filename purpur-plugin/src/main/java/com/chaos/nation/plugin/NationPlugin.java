@@ -7,6 +7,9 @@ import com.chaos.nation.core.territory.TerritoryClaimService;
 import com.chaos.nation.plugin.chat.ChatBridge;
 import com.chaos.nation.plugin.command.ChatCommand;
 import com.chaos.nation.plugin.death.DeathManager;
+import com.chaos.nation.plugin.progress.ProgressCommand;
+import com.chaos.nation.plugin.progress.ProgressConfig;
+import com.chaos.nation.plugin.progress.ProgressionManager;
 import com.chaos.nation.store.DriverManagerDataSource;
 import com.chaos.nation.store.FactionSnapshot;
 import com.chaos.nation.store.FactionSnapshotRepository;
@@ -40,6 +43,8 @@ public final class NationPlugin extends JavaPlugin {
   private volatile boolean factionPersistenceReady;
   private RadioJoinPrompt radioPrompt;
   private DeathManager deathManager;
+  private ProgressionManager progression;
+  private BukkitTask playtimeTask;
   private BukkitTask flushTask;
   private BukkitTask factionRegenTask;
   private final ProtocolCapability capability = new ProtocolCapability();
@@ -76,6 +81,37 @@ public final class NationPlugin extends JavaPlugin {
     });
     deathManager.enable();
 
+    // 技能与成就（融合并重写 mcMMO）：服务端权威，事件驱动，与阵营/国家/签到联动。
+    java.io.File progressFile = new java.io.File(getDataFolder(), "progress.yml");
+    if (!progressFile.exists()) saveResource("progress.yml", false);
+    org.bukkit.configuration.file.YamlConfiguration progressYaml =
+        org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(progressFile);
+    progression = new ProgressionManager(this, new ProgressConfig(progressYaml));
+    progression.enable();
+    // 签到成功 → 成就联动
+    if (deathManager != null) {
+      deathManager.setCheckinHook(p -> progression.fireAchievement(p,
+          com.chaos.nation.core.achievement.AchievementEvent.of(
+              com.chaos.nation.core.achievement.AchievementTrigger.CHECKIN)));
+      deathManager.setScrollHook(p -> progression.fireAchievement(p,
+          com.chaos.nation.core.achievement.AchievementEvent.of(
+              com.chaos.nation.core.achievement.AchievementTrigger.SCROLL_USE)));
+      // 红名击杀成就：复用死亡子系统的罪恶值规则判定。
+      progression.setRedNameCheck(id ->
+          deathManager.config() != null && deathManager.sins() != null
+              && deathManager.sins().isRed(id, deathManager.config().sinRules()));
+    }
+    var skillCommand = getCommand("skill");
+    if (skillCommand != null) {
+      skillCommand.setExecutor(ProgressCommand.skill(progression));
+      skillCommand.setTabCompleter(ProgressCommand.skill(progression));
+    }
+    var achCommand = getCommand("ach");
+    if (achCommand != null) {
+      achCommand.setExecutor(ProgressCommand.achievement(progression));
+      achCommand.setTabCompleter(ProgressCommand.achievement(progression));
+    }
+
     // 跨服聊天（融合 StarChat）：服务端权威净化/限速/频道，代理路由，客户端显示。
     chat = ChatService.defaults(System::currentTimeMillis);
     String serverId = config.server().serverId();
@@ -85,7 +121,12 @@ public final class NationPlugin extends JavaPlugin {
     messenger.registerIncomingPluginChannel(this, ChatBridge.CHANNEL, chatBridge);
     var chatCommand = getCommand("chat");
     if (chatCommand != null) {
-      ChatCommand cc = new ChatCommand(chatBridge);
+      ChatCommand cc = new ChatCommand(chatBridge, p -> {
+        if (progression != null) {
+          progression.fireAchievement(p, com.chaos.nation.core.achievement.AchievementEvent.of(
+              com.chaos.nation.core.achievement.AchievementTrigger.PRIVATE_MESSAGE));
+        }
+      });
       chatCommand.setExecutor(cc);
       chatCommand.setTabCompleter(cc);
     }
@@ -110,7 +151,19 @@ public final class NationPlugin extends JavaPlugin {
 
     var factionCommand = getCommand("f");
     if (factionCommand != null) {
-      FactionCommand fc = new FactionCommand(factions);
+      FactionCommand fc = new FactionCommand(factions, (player, sub) -> {
+        if (progression == null) return;
+        var trigger = switch (sub) {
+          case "create" -> com.chaos.nation.core.achievement.AchievementTrigger.FACTION_CREATE;
+          case "join" -> com.chaos.nation.core.achievement.AchievementTrigger.FACTION_JOIN;
+          case "claim" -> com.chaos.nation.core.achievement.AchievementTrigger.FACTION_CLAIM;
+          case "ally" -> com.chaos.nation.core.achievement.AchievementTrigger.DIPLOMACY;
+          default -> null;
+        };
+        if (trigger != null) {
+          progression.fireAchievement(player, com.chaos.nation.core.achievement.AchievementEvent.of(trigger));
+        }
+      });
       factionCommand.setExecutor(fc);
       factionCommand.setTabCompleter(fc);
     }
@@ -118,7 +171,12 @@ public final class NationPlugin extends JavaPlugin {
     // 注册国家主命令（含名称合规校验与单区块占领/查询）。
     var nationCommand = getCommand("nation");
     if (nationCommand != null) {
-      nationCommand.setExecutor(new NationCommand(claims));
+      nationCommand.setExecutor(new NationCommand(claims, p -> {
+        if (progression != null) {
+          progression.fireAchievement(p, com.chaos.nation.core.achievement.AchievementEvent.of(
+              com.chaos.nation.core.achievement.AchievementTrigger.TERRITORY_CLAIM));
+        }
+      }));
     }
 
     // 电台一期骨架：客户端安装提示（一次性可点击 + 冷却）+ /radio 复述。
@@ -151,11 +209,22 @@ public final class NationPlugin extends JavaPlugin {
               @EventHandler
               public void onDeath(org.bukkit.event.entity.PlayerDeathEvent event) {
                 if (factions != null) factions.death(event.getEntity().getUniqueId().toString());
+                if (progression != null) {
+                  progression.fireAchievement(event.getEntity(),
+                      com.chaos.nation.core.achievement.AchievementEvent.of(
+                          com.chaos.nation.core.achievement.AchievementTrigger.DEATH));
+                }
               }
 
               @EventHandler
               public void onChat(org.bukkit.event.player.AsyncPlayerChatEvent event) {
-                if (chatBridge == null || event.isCancelled()) return;
+                if (event.isCancelled()) return;
+                if (progression != null) {
+                  progression.fireAchievement(event.getPlayer(),
+                      com.chaos.nation.core.achievement.AchievementEvent.of(
+                          com.chaos.nation.core.achievement.AchievementTrigger.CHAT_MESSAGE));
+                }
+                if (chatBridge == null) return;
                 boolean consumed = chatBridge.handlePlayerChat(event.getPlayer(), event.getMessage());
                 if (consumed) {
                   // 由服务端统一投递（含跨服），移除其它接收者避免本服重复显示。
@@ -176,6 +245,16 @@ public final class NationPlugin extends JavaPlugin {
                 },
                 20L * 60L,
                 20L * 300L);
+
+    // 在线时长成就：每 60 秒为在线玩家累加 60 秒（服务端权威、低频）。
+    playtimeTask = getServer().getScheduler().runTaskTimerAsynchronously(this, () -> {
+      if (progression == null) return;
+      for (org.bukkit.entity.Player online : getServer().getOnlinePlayers()) {
+        progression.fireAchievement(online.getUniqueId(),
+            com.chaos.nation.core.achievement.AchievementEvent.amount(
+                com.chaos.nation.core.achievement.AchievementTrigger.PLAYTIME_SECONDS, null, 60));
+      }
+    }, 20L * 60L, 20L * 60L);
 
     exploration =
         new ExplorationService(
@@ -219,6 +298,7 @@ public final class NationPlugin extends JavaPlugin {
 
   @Override
   public void onDisable() {
+    if (progression != null) progression.disable();
     if (deathManager != null) deathManager.disable();
     try {
       getServer().getMessenger().unregisterIncomingPluginChannel(this, ChatBridge.CHANNEL);
@@ -227,6 +307,7 @@ public final class NationPlugin extends JavaPlugin {
       // 关闭期注销失败不影响关服。
     }
     if (flushTask != null) flushTask.cancel();
+    if (playtimeTask != null) playtimeTask.cancel();
     if (factionRegenTask != null) factionRegenTask.cancel();
     if (exploration != null) exploration.flush();
     if (claims != null) claims.flush();

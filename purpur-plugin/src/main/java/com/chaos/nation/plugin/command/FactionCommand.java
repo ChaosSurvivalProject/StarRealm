@@ -24,9 +24,20 @@ import org.bukkit.entity.Player;
 public final class FactionCommand implements CommandExecutor, TabCompleter {
     private static final String PREFIX = "§6[StarRealm] §f";
     private final FactionService factions;
+    /** 成功子命令回调（玩家, 子命令），用于触发成就；可为 null。 */
+    private final java.util.function.BiConsumer<Player, String> successHook;
 
     public FactionCommand(FactionService factions) {
+        this(factions, null);
+    }
+
+    public FactionCommand(FactionService factions, java.util.function.BiConsumer<Player, String> successHook) {
         this.factions = factions;
+        this.successHook = successHook;
+    }
+
+    private void fire(Player p, String sub) {
+        if (successHook != null) successHook.accept(p, sub);
     }
 
     @Override
@@ -82,7 +93,9 @@ public final class FactionCommand implements CommandExecutor, TabCompleter {
             return true;
         }
         String name = String.join(" ", tail(args, 1));
-        result(p, factions.createFaction(name, uuid(p)), "阵营「" + name + "」已创建。");
+        var r = factions.createFaction(name, uuid(p));
+        result(p, r, "阵营「" + name + "」已创建。");
+        if (r == FactionService.Result.OK) fire(p, "create");
         return true;
     }
 
@@ -123,7 +136,9 @@ public final class FactionCommand implements CommandExecutor, TabCompleter {
             return true;
         }
         String invId = args.length > 2 ? args[2] : null;
-        result(p, factions.joinFaction(f.id(), uuid(p), invId), "已加入阵营「" + f.name() + "」。");
+        var r = factions.joinFaction(f.id(), uuid(p), invId);
+        result(p, r, "已加入阵营「" + f.name() + "」。");
+        if (r == FactionService.Result.OK) fire(p, "join");
         return true;
     }
 
@@ -229,7 +244,9 @@ public final class FactionCommand implements CommandExecutor, TabCompleter {
     private boolean claim(Player p) {
         int cx = ChunkCoords.chunkOfBlock(p.getLocation().getBlockX());
         int cz = ChunkCoords.chunkOfBlock(p.getLocation().getBlockZ());
-        result(p, factions.claimChunk(uuid(p), cx, cz), "已占领区块 (" + cx + "," + cz + ")。");
+        var r = factions.claimChunk(uuid(p), cx, cz);
+        result(p, r, "已占领区块 (" + cx + "," + cz + ")。");
+        if (r == FactionService.Result.OK) fire(p, "claim");
         return true;
     }
 
@@ -278,7 +295,9 @@ public final class FactionCommand implements CommandExecutor, TabCompleter {
             p.sendMessage(PREFIX + "§c参数非法。");
             return true;
         }
-        result(p, factions.transitionRelation(self, other, target), "已" + label + "。");
+        var r = factions.transitionRelation(self, other, target);
+        result(p, r, "已" + label + "。");
+        if (r == FactionService.Result.OK && target == Diplomacy.Relation.ALLY) fire(p, "ally");
         return true;
     }
 

@@ -2,6 +2,19 @@
 
 All notable changes to this project.
 
+## [1.4.0] - 2026-12-02
+
+### Added
+- 融合 mcMMO RPG 技能并重写为纯 Java 领域层，原仓库标记停更。
+- nation-core 新增 `skills` 包：`SkillType`（14 技能）、`XpCurve`（线性/指数，纯函数）、`CurveConfig`、`PerkRules`（全局/按技能倍率 + 单次经验上限反刷）、`SkillProfile`（经验/等级 + 等级上限钳制）、`SkillBook`（快照/恢复）、`SkillService`（排行门面）。
+- nation-core 新增 `achievement` 包：**70+ 项内置成就**（11 分类、稀有度、前置依赖、COUNTER/ONCE/LEVEL 三种进度语义）、`AchievementLedger`（计数/解锁/成就点）、`AchievementRank`（8 级成就称号）、`AchievementService`（事件驱动门面）、`AchievementCatalog`。
+- 服务端：`/skill`（面板/排行）、`/ach`（面板/列表/排行）命令族；`ProgressionManager` 统一装配、`ProgressListener` 把挖矿/战斗/钓鱼/合成/熔炼/击杀/Boss/连杀/红名/聊天/私聊/签到/卷轴/区块探索翻译为经验与成就事件；`ProgressPersistence` YAML 持久化。
+- 全系统成就联动：签到、私聊、连杀、红名击杀（复用死亡子系统罪恶规则）、卷轴、区块探索、阵营创建/加入/占领/结盟、国家领土占领、在线时长（低频定时）；传奇成就全服广播。
+- 新增 `docs/PROGRESSION.md`、`progress.yml` 配置。
+
+### Fixed
+- 相比原 mcMMO：零测试 → 技能与成就领域层完整单测覆盖；perk 权限堆砌 → 收敛为可配置规则表；无反刷 → 单次经验上限钳制。
+
 ## [1.3.0] - 2026-12-02
 
 ### Added

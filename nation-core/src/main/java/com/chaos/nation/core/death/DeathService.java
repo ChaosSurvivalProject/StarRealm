@@ -231,6 +231,9 @@ public final class DeathService {
     return null;
   }
 
+  /** 当前连杀数（供成就系统联动查询）。 */
+  public int streak(UUID playerId) { return streaks.current(playerId); }
+
   private static String nullToEmpty(String s) {
     return s == null ? "" : s;
   }

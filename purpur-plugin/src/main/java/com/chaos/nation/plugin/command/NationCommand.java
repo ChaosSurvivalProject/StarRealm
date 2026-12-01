@@ -24,9 +24,16 @@ import org.bukkit.entity.Player;
  */
 public final class NationCommand implements CommandExecutor {
   private final ClaimService claims;
+  /** 占领成功回调（用于触发成就），可为 null。 */
+  private final java.util.function.Consumer<Player> claimHook;
 
   public NationCommand(ClaimService claims) {
+    this(claims, null);
+  }
+
+  public NationCommand(ClaimService claims, java.util.function.Consumer<Player> claimHook) {
     this.claims = claims;
+    this.claimHook = claimHook;
   }
 
   @Override
@@ -91,6 +98,7 @@ public final class NationCommand implements CommandExecutor {
       player.sendMessage("§e该区块已归属于国家 " + claims.territory().ownerOf(chunkX, chunkZ));
       return true;
     }
+    if (claimHook != null) claimHook.accept(player);
     player.sendMessage(
         "§a已占领区块 ("
             + chunkX

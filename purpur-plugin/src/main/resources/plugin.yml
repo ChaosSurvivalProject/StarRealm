@@ -31,6 +31,16 @@ commands:
     usage: /death [sub]
     aliases: [cdm, customdeath]
     permission: starrealm.use
+  skill:
+    description: 技能面板与排行（融合 mcMMO 并重写）
+    usage: /skill [panel|top <技能>]
+    aliases: [skills, mmo]
+    permission: starrealm.use
+  ach:
+    description: 成就面板/列表/排行
+    usage: /ach [panel|list [分类]|top]
+    aliases: [achievement, achievements]
+    permission: starrealm.use
 permissions:
   starrealm.use:
     description: 使用 /nation 与 /f

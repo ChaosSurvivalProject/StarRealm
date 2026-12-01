@@ -39,6 +39,27 @@ public final class DeathManager {
   private BukkitTask decayTask;
   private BukkitTask warningTask;
   private final Map<UUID, Double> fallPeak = new HashMap<>();
+  /** 签到成功钩子（由 NationPlugin 注入以触发成就），可为空。 */
+  private java.util.function.Consumer<org.bukkit.entity.Player> checkinHook;
+
+  public void setCheckinHook(java.util.function.Consumer<org.bukkit.entity.Player> hook) {
+    this.checkinHook = hook;
+  }
+
+  public void notifyCheckin(org.bukkit.entity.Player player) {
+    if (checkinHook != null) checkinHook.accept(player);
+  }
+
+  /** 卷轴成功使用钩子（由 NationPlugin 注入以触发成就），可为空。 */
+  private java.util.function.Consumer<org.bukkit.entity.Player> scrollHook;
+
+  public void setScrollHook(java.util.function.Consumer<org.bukkit.entity.Player> hook) {
+    this.scrollHook = hook;
+  }
+
+  public void notifyScroll(org.bukkit.entity.Player player) {
+    if (scrollHook != null) scrollHook.accept(player);
+  }
 
   public DeathManager(JavaPlugin plugin) {
     this.plugin = plugin;

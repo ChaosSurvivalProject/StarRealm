@@ -22,10 +22,17 @@ public final class ChatCommand implements CommandExecutor, TabCompleter {
     private static final String PREFIX = "§6[StarRealm] §f";
     private final ChatBridge bridge;
     private final ChatService chat;
+    /** 私聊成功回调（用于触发成就），可为 null。 */
+    private final java.util.function.Consumer<Player> privateHook;
 
     public ChatCommand(ChatBridge bridge) {
+        this(bridge, null);
+    }
+
+    public ChatCommand(ChatBridge bridge, java.util.function.Consumer<Player> privateHook) {
         this.bridge = bridge;
         this.chat = bridge.chat();
+        this.privateHook = privateHook;
     }
 
     @Override
@@ -66,6 +73,7 @@ public final class ChatCommand implements CommandExecutor, TabCompleter {
         String text = String.join(" ", java.util.Arrays.copyOfRange(args, 2, args.length));
         ChatService.MessageResult r = bridge.handlePrivate(p, target, text);
         report(p, r.result(), "§7私聊已发送。");
+        if (r.result() == ChatService.Result.OK && privateHook != null) privateHook.accept(p);
         return true;
     }
 
@@ -83,6 +91,7 @@ public final class ChatCommand implements CommandExecutor, TabCompleter {
         // 只走 bridge 一条路径：生成权威消息 + 上报代理 + 本地投递，避免重复。
         ChatService.MessageResult r = bridge.handlePrivate(p, chat.displayName(target), text);
         report(p, r.result(), "§7私聊已回复。");
+        if (r.result() == ChatService.Result.OK && privateHook != null) privateHook.accept(p);
         return true;
     }
 
