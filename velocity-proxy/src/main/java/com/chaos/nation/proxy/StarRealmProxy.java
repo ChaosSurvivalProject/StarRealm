@@ -2,6 +2,7 @@ package com.chaos.nation.proxy;
 
 import com.google.inject.Inject;
 import com.velocitypowered.api.event.Subscribe;
+import com.velocitypowered.api.event.connection.DisconnectEvent;
 import com.velocitypowered.api.event.player.ServerConnectedEvent;
 import com.velocitypowered.api.event.proxy.ProxyInitializeEvent;
 import com.velocitypowered.api.event.proxy.ProxyShutdownEvent;
@@ -33,6 +34,7 @@ public final class StarRealmProxy {
     private final Path dataDirectory;
     private final ProxyStateRegistry registry = new ProxyStateRegistry();
     private final VelocityChatBridge chatBridge;
+    private final VelocityModBridge modBridge;
 
     @Inject
     public StarRealmProxy(ProxyServer server, Logger logger, @DataDirectory Path dataDirectory) {
@@ -40,15 +42,19 @@ public final class StarRealmProxy {
         this.logger = logger;
         this.dataDirectory = dataDirectory;
         this.chatBridge = new VelocityChatBridge(server, logger);
+        this.modBridge = new VelocityModBridge(server, logger);
     }
 
     @Subscribe
     public void onProxyInitialize(ProxyInitializeEvent event) {
         server.getChannelRegistrar().register(CHANNEL);
         server.getChannelRegistrar().register(VelocityChatBridge.CHAT_CHANNEL);
+        server.getChannelRegistrar().register(VelocityModBridge.MOD_CHANNEL);
         server.getEventManager().register(this, chatBridge);
-        logger.info("[StarRealm] 跨服桥已启用（状态桥 + 跨服聊天），通道={}/{}, 数据目录={}",
-                CHANNEL.getId(), VelocityChatBridge.CHAT_CHANNEL.getId(), dataDirectory);
+        server.getEventManager().register(this, modBridge);
+        logger.info("[StarRealm] 跨服桥已启用（状态桥 + 跨服聊天 + 模组协商跨服去重），通道={}/{}/{}, 数据目录={}",
+                CHANNEL.getId(), VelocityChatBridge.CHAT_CHANNEL.getId(),
+                VelocityModBridge.MOD_CHANNEL.getId(), dataDirectory);
     }
 
     @Subscribe
@@ -59,12 +65,19 @@ public final class StarRealmProxy {
     }
 
     @Subscribe
+    public void onDisconnect(DisconnectEvent event) {
+        // 玩家离开代理：清理模组跨服 presence，避免长期累积。
+        modBridge.onDisconnect(event.getPlayer().getUniqueId());
+    }
+
+    @Subscribe
     public void onProxyShutdown(ProxyShutdownEvent event) {
         server.getChannelRegistrar().unregister(CHANNEL);
         server.getChannelRegistrar().unregister(VelocityChatBridge.CHAT_CHANNEL);
-        logger.info("[StarRealm] 跨服桥已关闭，状态更新 {} 条，跨服聊天 {} 条（去重丢弃 {}）",
+        server.getChannelRegistrar().unregister(VelocityModBridge.MOD_CHANNEL);
+        logger.info("[StarRealm] 跨服桥已关闭，状态更新 {} 条，跨服聊天 {} 条（去重丢弃 {}），模组跨服转发 {} 条",
                 registry.forwardedCount(), chatBridge.router().forwardedCount(),
-                chatBridge.router().droppedDuplicates());
+                chatBridge.router().droppedDuplicates(), modBridge.registry().relayCount());
     }
 
     /** 供后端插件消息处理器调用：合并状态并返回是否应继续转发。 */

@@ -6,6 +6,7 @@ import com.chaos.nation.protocol.ErrorCode;
 import com.chaos.nation.protocol.MessageHeader;
 import com.chaos.nation.protocol.MessageType;
 import com.chaos.nation.protocol.packets.HudPackets;
+import com.chaos.nation.protocol.packets.ModPackets;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -111,5 +112,50 @@ class HudClientStoreTest {
         assertFalse(store.reducedMotion());
         store.reducedMotion(true);
         assertTrue(store.reducedMotion());
+    }
+
+    private ModPackets.Notice notice(long id, String url) {
+        return new ModPackets.Notice(
+                new MessageHeader(MessageType.MOD_NOTICE, id, System.currentTimeMillis(), 1, ErrorCode.OK),
+                "请安装客户端模组", url, false, "nation-1");
+    }
+
+    @Test
+    void modNoticeSetsUninstalledAndToast() {
+        HudClientStore store = new HudClientStore();
+        assertTrue(store.modInstalled());
+        store.acceptModNotice(notice(10L, "https://github.com/ChaosSurvivalProject/StarRealm/releases"));
+        assertFalse(store.modInstalled());
+        assertEquals("请安装客户端模组", store.modNoticeMessage());
+        assertEquals("https://github.com/ChaosSurvivalProject/StarRealm/releases", store.modNoticeUrl());
+        assertEquals("客户端模组未安装", store.toastTitle());
+    }
+
+    @Test
+    void modWelcomeClearsNotice() {
+        HudClientStore store = new HudClientStore();
+        store.acceptModNotice(notice(10L, "https://x"));
+        assertFalse(store.modInstalled());
+        store.acceptModWelcome(true);
+        assertTrue(store.modInstalled());
+        assertEquals("", store.modNoticeUrl());
+    }
+
+    @Test
+    void modNoticeDedupById() {
+        HudClientStore store = new HudClientStore();
+        store.acceptModNotice(notice(10L, "https://x"));
+        int preemptBefore = store.hud().animations().preemptions();
+        store.acceptModNotice(notice(10L, "https://x")); // 重复 id
+        assertEquals(preemptBefore, store.hud().animations().preemptions(), "重复提醒不应再次抢占动画");
+    }
+
+    @Test
+    void resetClearsModNotice() {
+        HudClientStore store = new HudClientStore();
+        store.acceptModNotice(notice(10L, "https://x"));
+        store.reset();
+        assertTrue(store.modInstalled());
+        assertEquals("", store.modNoticeMessage());
     }
 }

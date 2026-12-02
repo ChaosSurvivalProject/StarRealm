@@ -17,6 +17,7 @@ import com.chaos.nation.protocol.packets.ChatPackets;
 import com.chaos.nation.protocol.packets.FactionPackets;
 import com.chaos.nation.protocol.packets.HudPackets;
 import com.chaos.nation.protocol.packets.HandshakePackets;
+import com.chaos.nation.protocol.packets.ModPackets;
 import com.chaos.nation.protocol.packets.RadioPackets;
 
 /**
@@ -100,6 +101,23 @@ public final class PacketCodec {
       w.writeInt(q.featureFlags());
       w.writeBoolean(q.compressionEnabled());
       w.writeString(q.rejectReason() == null ? "" : q.rejectReason());
+    } else if (packet instanceof ModPackets.Hello q) {
+      w.writeInt(q.major());
+      w.writeInt(q.minor());
+      w.writeString(q.modVersion());
+      w.writeInt(q.featureFlags());
+      w.writeString(q.serverBuildExpected());
+    } else if (packet instanceof ModPackets.Welcome q) {
+      w.writeBoolean(q.accepted());
+      w.writeInt(q.major());
+      w.writeInt(q.minor());
+      w.writeString(q.serverBuild());
+      w.writeInt(q.featureFlags());
+    } else if (packet instanceof ModPackets.Notice q) {
+      w.writeString(q.message());
+      w.writeString(q.downloadUrl());
+      w.writeBoolean(q.required());
+      w.writeString(q.serverId());
     } else if (packet instanceof SnapshotRequest q) {
       w.writeInt(q.regionX());
       w.writeInt(q.regionZ());
@@ -309,6 +327,29 @@ public final class PacketCodec {
               r.readInt(),
               r.readString(),
               r.readInt(),
+              r.readBoolean(),
+              r.readString());
+      case MOD_HELLO ->
+          new ModPackets.Hello(
+              h,
+              r.readInt(),
+              r.readInt(),
+              r.readString(),
+              r.readInt(),
+              r.readString());
+      case MOD_WELCOME ->
+          new ModPackets.Welcome(
+              h,
+              r.readBoolean(),
+              r.readInt(),
+              r.readInt(),
+              r.readString(),
+              r.readInt());
+      case MOD_NOTICE ->
+          new ModPackets.Notice(
+              h,
+              r.readString(),
+              r.readString(),
               r.readBoolean(),
               r.readString());
       case SNAPSHOT_REQUEST ->

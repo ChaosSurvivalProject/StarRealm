@@ -25,6 +25,10 @@ public enum MessageType {
   OPERATION_REQUEST(0x20),
   OPERATION_ACK(0x21),
   CHUNK_CLAIM(0x22),
+  // 客户端模组协商消息族（0x23-0x25）：三端握手检测，未安装客户端时下发安装提醒与下载链接。
+  MOD_HELLO(0x23),
+  MOD_WELCOME(0x24),
+  MOD_NOTICE(0x25),
   // 电台控制面消息族（0x40-0x47）：仅走现有 MC 连接，音频帧绝不进入本协议。
   RADIO_TUNE(0x40),
   RADIO_SUBSCRIBE(0x41),

@@ -88,7 +88,23 @@ public final class ClientNetworkHandler {
         store.applyChunkClaim(chunkX, chunkZ, nationId, regionVersion, claimedAtUtc);
     }
 
+    /** 模组版本：与 fabric.mod.json 保持一致。 */
+    public static final String MOD_VERSION = "1.0.0";
+
     public void register() {
+        // 注册模组协商 C2S（客户端→服务端 Hello）+ S2C（服务端→客户端 Welcome/Notice）。
+        net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry.playC2S()
+                .register(ModPayload.ID, ModPayload.CODEC);
+        net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry.playS2C()
+                .register(ModPayload.ID, ModPayload.CODEC);
+        ClientPlayNetworking.registerGlobalReceiver(ModPayload.ID, (payload, context) -> {
+            byte[] frame = payload.frame();
+            context.client().execute(() -> decodeModFrame(frame));
+        });
+        // 进服主动上报 Hello：证明装了模组，服务端据此跳过"未安装提醒"。
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register(
+                (handler, sender, client) -> sendHello(sender));
+
         // 注册跨服聊天 S2C payload（1.21.11 API 由 javap 确认）。
         net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry.playS2C()
                 .register(ChatPayload.ID, ChatPayload.CODEC);
@@ -120,6 +136,45 @@ public final class ClientNetworkHandler {
             }
         } catch (RuntimeException ignored) {
             // 损坏包/不兼容包忽略，不影响客户端。
+        }
+    }
+
+    /** 构造并发送 C2S Hello：声明协议版本、模组版本与能力位。 */
+    private void sendHello(net.fabricmc.fabric.api.networking.v1.PacketSender sender) {
+        try {
+            var header = new com.chaos.nation.protocol.MessageHeader(
+                    com.chaos.nation.protocol.MessageType.MOD_HELLO,
+                    System.nanoTime(), System.currentTimeMillis(), 0L,
+                    com.chaos.nation.protocol.ErrorCode.OK);
+            var hello = new com.chaos.nation.protocol.packets.ModPackets.Hello(
+                    header, protocolMajor, protocolMinor, MOD_VERSION,
+                    com.chaos.nation.protocol.packets.ModPackets.Flags.ALL, "");
+            byte[] frame = new com.chaos.nation.protocol.PacketCodec().encode(hello);
+            sender.sendPacket(new ModPayload(frame));
+            System.out.println("[StarRealm] 已向服务端上报客户端模组 Hello v" + MOD_VERSION);
+        } catch (RuntimeException e) {
+            // 服务端可能是旧版本/未装插件，发送失败不影响客户端正常游玩。
+            System.out.println("[StarRealm] Hello 上报跳过（服务端无对应通道）: " + e.getMessage());
+        }
+    }
+
+    /** 解码服务端/代理下发的模组协商帧：Welcome 确认 + Notice 提醒。 */
+    private void decodeModFrame(byte[] frame) {
+        try {
+            com.chaos.nation.protocol.PacketCodec codec =
+                    new com.chaos.nation.protocol.PacketCodec();
+            com.chaos.nation.protocol.Packet packet = codec.decode(frame);
+            if (packet instanceof com.chaos.nation.protocol.packets.ModPackets.Welcome w) {
+                hud.acceptModWelcome(w.accepted());
+                if (w.accepted()) {
+                    store.setStatus("已连接（模组已识别 " + protocolMajor + "." + protocolMinor + "）");
+                }
+            } else if (packet instanceof com.chaos.nation.protocol.packets.ModPackets.Notice n) {
+                hud.acceptModNotice(n);
+                store.setStatus("客户端模组未安装：增强功能不可用");
+            }
+        } catch (RuntimeException ignored) {
+            // 损坏包/不兼容包忽略，绝不让客户端崩溃。
         }
     }
 

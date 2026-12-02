@@ -8,6 +8,11 @@ description: StarRealm 国家/阵营/领土/外交一体化系统（融合 Impro
 authors: [ChaosSurvivalProject]
 softdepend: [Vault, PlaceholderAPI]
 commands:
+  starrealm:
+    description: StarRealm 客户端模组检测状态与下载提醒
+    usage: /starrealm [status|download|help]
+    aliases: [sr]
+    permission: starrealm.use
   nation:
     description: 国家系统主命令
     usage: /nation [sub]

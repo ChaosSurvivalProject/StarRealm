@@ -2,6 +2,7 @@ package com.chaos.nation.client.hud;
 
 import com.chaos.nation.core.hud.*;
 import com.chaos.nation.protocol.packets.HudPackets;
+import com.chaos.nation.protocol.packets.ModPackets;
 
 import java.util.List;
 
@@ -33,6 +34,12 @@ public final class HudClientStore {
     private String toastTitle = "";
     private String toastBody = "";
     private long toastNotifyId = -1;
+
+    // 客户端模组协商状态（服务端/代理下发）
+    private boolean modInstalled = true; // 已主动发 Hello 则认为已装；未收到 Welcome 前不擅自改
+    private String modNoticeMessage = "";
+    private String modNoticeUrl = "";
+    private long modNoticeId = -1;
 
     public HudService hud() { return hud; }
 
@@ -85,6 +92,34 @@ public final class HudClientStore {
     public String toastTitle() { return toastTitle; }
     public String toastBody() { return toastBody; }
 
+    // --------------------------------------------------------------- 模组协商
+    /** 收到 Welcome：确认服务端识别到本客户端模组。 */
+    public void acceptModWelcome(boolean accepted) {
+        modInstalled = accepted;
+        modNoticeMessage = "";
+        modNoticeUrl = "";
+    }
+
+    /**
+     * 收到未安装提醒（Notice）：填入提示并交给动画仲裁器播放。
+     * 用 header.requestId 作为去重 id，避免跨服重复包刷屏。
+     */
+    public void acceptModNotice(ModPackets.Notice notice) {
+        long id = notice.header() == null ? 1L : notice.header().requestId();
+        if (id <= modNoticeId) return;
+        modNoticeId = id;
+        modInstalled = false;
+        modNoticeMessage = nullToEmpty(notice.message());
+        modNoticeUrl = nullToEmpty(notice.downloadUrl());
+        toastTitle = "客户端模组未安装";
+        toastBody = modNoticeMessage;
+        hud.notify("mod-notice#" + id, 180, 4200, 320); // 提示停留更久，动画仍走互斥组
+    }
+
+    public boolean modInstalled() { return modInstalled; }
+    public String modNoticeMessage() { return modNoticeMessage; }
+    public String modNoticeUrl() { return modNoticeUrl; }
+
     /** 当前通知动画的不透明度（0 表示不显示）。 */
     public float toastAlpha() {
         AnimationState a = hud.currentNotification();
@@ -125,6 +160,9 @@ public final class HudClientStore {
         stateVersion = -1;
         toastTitle = toastBody = "";
         toastNotifyId = -1;
+        modInstalled = true;
+        modNoticeMessage = modNoticeUrl = "";
+        modNoticeId = -1;
         hud.animations().stopAll();
     }
 

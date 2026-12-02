@@ -45,3 +45,15 @@ radio:
   prompt-cooldown-seconds: 600    # 进服提示防刷屏
   cross-server:
     enabled: false                 # 默认关闭，等阶段 7 多服集成演练完成才开放
+
+# 客户端模组协商（三端分工：客户端主动上报，服务端权威检测，代理跨服去重）
+client-mod:
+  enabled: true
+  # 下载页：默认官方 Releases 聚合页（真实落点，含各版本资产与校验值）。
+  # 可用环境变量 NATION_CLIENT_DOWNLOAD_URL 覆盖为自有镜像/资源中心；绝不编造具体资产直链。
+  download-url: https://github.com/ChaosSurvivalProject/StarRealm/releases
+  grace-seconds: 5          # 进服宽限期，等待客户端 Hello
+  notice-cooldown-seconds: 120  # 提醒冷却，防跨服/重连刷屏
+  kick-if-missing: false    # 默认只提醒不踢出，绝不锁玩法
+  notice-message: "检测到你未安装 StarRealm 客户端模组：地图/HUD/跨服聊天等增强功能不可用，安装后可获得完整体验（不安装不影响进服与基础玩法）。"
+  welcome-message: "已识别 StarRealm 客户端模组，增强功能已启用。"

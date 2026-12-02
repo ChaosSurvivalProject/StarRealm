@@ -8,6 +8,13 @@ public final class ProtocolConstants {
   public static final String CHANNEL_HANDSHAKE = CHANNEL_NAMESPACE + ":handshake";
   public static final String CHANNEL_DATA = CHANNEL_NAMESPACE + ":data";
 
+  /** 客户端模组协商通道：Fabric C2S hello 与服务端/代理 S2C welcome/notice 共用。 */
+  public static final String CHANNEL_MOD = CHANNEL_NAMESPACE + ":mod";
+  /** 未检测到模组后，进服宽限期（毫秒）：超时仍未 hello 才提醒，避免误伤握手慢的玩家。 */
+  public static final int MOD_GRACE_MS = 5_000;
+  /** 模组提醒冷却（毫秒）：同一玩家两次提醒的最小间隔，防跨服/重连刷屏。 */
+  public static final int MOD_NOTICE_COOLDOWN_MS = 120_000;
+
   /** 当前协议主版本：不兼容时拒绝启用高级界面。 */
   public static final int MAJOR_VERSION = 1;
 

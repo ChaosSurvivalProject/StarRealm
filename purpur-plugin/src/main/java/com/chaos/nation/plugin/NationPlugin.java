@@ -21,10 +21,13 @@ import com.chaos.nation.plugin.command.NationCommand;
 import com.chaos.nation.plugin.command.RadioCommand;
 import com.chaos.nation.plugin.config.PluginConfig;
 import com.chaos.nation.plugin.hud.HudBridge;
+import com.chaos.nation.plugin.mod.ClientModGate;
+import com.chaos.nation.plugin.command.StarRealmCommand;
 import com.chaos.nation.plugin.service.ClaimService;
 import com.chaos.nation.plugin.service.ExplorationService;
 import com.chaos.nation.plugin.service.RadioJoinPrompt;
 import java.util.logging.Level;
+import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
@@ -46,6 +49,7 @@ public final class NationPlugin extends JavaPlugin {
   private DeathManager deathManager;
   private ProgressionManager progression;
   private HudBridge hudBridge;
+  private ClientModGate clientModGate;
   private BukkitTask hudTask;
   private BukkitTask playtimeTask;
   private BukkitTask flushTask;
@@ -62,6 +66,22 @@ public final class NationPlugin extends JavaPlugin {
       return;
     }
     saveConfig();
+
+    // 客户端模组协商（三端分工之服务端权威检测 + 提醒）：注册双向通道，进服延迟检测未装模组。
+    clientModGate = new ClientModGate(this, config.clientMod(), config.server().serverId());
+    if (clientModGate.enabled()) {
+      var modMessenger = getServer().getMessenger();
+      modMessenger.registerIncomingPluginChannel(this, ClientModGate.CHANNEL, clientModGate);
+      modMessenger.registerOutgoingPluginChannel(this, ClientModGate.CHANNEL);
+      var starCommand = getCommand("starrealm");
+      if (starCommand != null) {
+        StarRealmCommand cmd = new StarRealmCommand(clientModGate);
+        starCommand.setExecutor(cmd);
+        starCommand.setTabCompleter(cmd);
+      }
+      getLogger().info("[StarRealm] 客户端模组检测已启用：宽限期="
+          + config.clientMod().graceSeconds() + "s，下载页=" + config.clientMod().downloadUrl());
+    }
 
     // 单区块占领服务：内存领域操作同步完成，落库/广播异步批处理。
     claims =
@@ -231,13 +251,25 @@ public final class NationPlugin extends JavaPlugin {
             new Listener() {
               @EventHandler
               public void onJoin(PlayerJoinEvent event) {
-                radioPrompt.onJoin(event.getPlayer());
+                Player player = event.getPlayer();
+                radioPrompt.onJoin(player);
                 if (chat != null) {
-                  chat.registerPlayer(event.getPlayer().getUniqueId(), event.getPlayer().getName());
+                  chat.registerPlayer(player.getUniqueId(), player.getName());
                 }
-                if (deathManager != null) deathManager.onJoin(event.getPlayer());
+                if (deathManager != null) deathManager.onJoin(player);
                 // 客户端加入后立即下发一次 HUD 联动状态，避免等待定时任务。
-                if (hudBridge != null) hudBridge.sendTo(event.getPlayer());
+                if (hudBridge != null) hudBridge.sendTo(player);
+                // 模组检测：登记 presence，宽限期到点后再判定（装着模组会先发 Hello，不会误伤）。
+                if (clientModGate != null && clientModGate.enabled()) {
+                  clientModGate.onJoin(player);
+                  org.bukkit.entity.Player target = player;
+                  getServer()
+                      .getScheduler()
+                      .runTaskLater(
+                          NationPlugin.this,
+                          () -> clientModGate.evaluateNotify(target),
+                          config.clientMod().graceSeconds() * 20L);
+                }
               }
 
               @EventHandler
@@ -245,6 +277,7 @@ public final class NationPlugin extends JavaPlugin {
                 radioPrompt.forget(event.getPlayer());
                 if (chat != null) chat.unregisterPlayer(event.getPlayer().getUniqueId());
                 if (deathManager != null) deathManager.onQuit(event.getPlayer());
+                if (clientModGate != null) clientModGate.onQuit(event.getPlayer());
               }
 
               @EventHandler
@@ -345,6 +378,10 @@ public final class NationPlugin extends JavaPlugin {
       getServer().getMessenger().unregisterIncomingPluginChannel(this, ChatBridge.CHANNEL);
       getServer().getMessenger().unregisterOutgoingPluginChannel(this, ChatBridge.CHANNEL);
       getServer().getMessenger().unregisterOutgoingPluginChannel(this, HudBridge.CHANNEL);
+      if (clientModGate != null && clientModGate.enabled()) {
+        getServer().getMessenger().unregisterIncomingPluginChannel(this, ClientModGate.CHANNEL);
+        getServer().getMessenger().unregisterOutgoingPluginChannel(this, ClientModGate.CHANNEL);
+      }
     } catch (Exception ignored) {
       // 关闭期注销失败不影响关服。
     }

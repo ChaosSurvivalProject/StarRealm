@@ -2,6 +2,16 @@
 
 All notable changes to this project.
 
+## [1.6.0] - 2026-12-02
+
+### Added — 三端分工协作 + 客户端模组安装提醒
+- 协议新增 `MOD_HELLO(0x23)` / `MOD_WELCOME(0x24)` / `MOD_NOTICE(0x25)` 与 `ModPackets`（Hello/Welcome/Notice），三端共用统一通道 `starrealm:mod` 与 `PacketCodec`。
+- **Fabric 客户端**：进服经 `ClientPlayConnectionEvents.JOIN` 主动上报 Hello（模组版本/协议/能力位）；注册 C2S/S2C `ModPayload`；收到 Welcome/Notice 后填入 `HudClientStore`，走既有动画仲裁互斥提示，不新增冲突动画。
+- **Purpur 服务端**：新增 `ModPresenceRegistry`（可注入时钟的状态机：宽限期/确认/冷却/跨服同步）+ `ClientModGate`（PluginMessageListener：接收 Hello、延迟检测、下发可点击下载链接的聊天消息 + 协议 Notice、代理帧收发）；`/starrealm [status|download|help]` 命令；`config.yml` 的 `client-mod` 段。
+- **Velocity 代理**：新增 `ModPresenceRegistry`（跨服确认记录）+ `VelocityModBridge`（确认帧上报、换服转发帧去重）+ 纯 Java `ModRelayCodec`；记录玩家模组确认状态并在换服时转发，避免下游重复提醒。
+- **未安装模组提醒**：5 秒宽限期避免误伤握手慢的玩家；下发 Adventure `ClickEvent.openUrl` 可点击下载链接（默认官方 Releases 聚合页，`NATION_CLIENT_DOWNLOAD_URL` 可覆盖）；120 秒冷却 + 代理跨服去重防刷屏；默认 `kick-if-missing: false` 只提醒不踢出、不锁玩法。
+- 文档 `docs/CLIENT_MOD.md`；新增 20 项模组协商单测（协议往返/服务端状态机/代理去重/客户端提示）。
+
 ## [1.5.0] - 2026-12-02
 
 ### Added — 精修 HUD（融合并重写 InfoHUD）

@@ -21,6 +21,28 @@ public final class PluginConfig {
   public record NpcSettings(int maxPerNation, String aiModelKey, long dailyCostLimitUnits) {}
 
   /**
+   * 客户端模组协商设置（三端分工的服务端部分）。
+   *
+   * <ul>
+   *   <li>{@code downloadUrl} 默认指向官方 Releases 聚合页（真实落点），可用环境变量覆盖；绝不编造具体资产直链。
+   *   <li>{@code kickIfMissing} 默认 false：未安装只提醒、不踢出、不锁玩法。
+   *   <li>{@code graceSeconds} 宽限期：进服后等待 Hello 的时间，避免误伤握手慢的玩家。
+   * </ul>
+   */
+  public record ClientModSettings(
+      boolean enabled,
+      String downloadUrl,
+      int graceSeconds,
+      int noticeCooldownSeconds,
+      boolean kickIfMissing,
+      String noticeMessage,
+      String welcomeMessage) {}
+
+  /** 官方 Releases 聚合页：真实存在的下载落点，运营可改环境变量指向自有镜像/资源中心。 */
+  public static final String DEFAULT_CLIENT_DOWNLOAD_URL =
+      "https://github.com/ChaosSurvivalProject/StarRealm/releases";
+
+  /**
    * 电台设置（一期骨架）。
    *
    * <ul>
@@ -46,6 +68,7 @@ public final class PluginConfig {
   private final MapSettings map;
   private final NpcSettings npc;
   private final RadioSettings radio;
+  private final ClientModSettings clientMod;
 
   public PluginConfig(FileConfiguration c) {
     this.db =
@@ -82,6 +105,19 @@ public final class PluginConfig {
             c.getDouble("radio.loss-per-opaque-chunk-db", 6.0), // 需实测标定
             c.getInt("radio.transmit-session-seconds", 30), // 短时票据建议 30s
             c.getInt("radio.prompt-cooldown-seconds", 600)); // 进服提示防刷屏冷却
+    this.clientMod =
+        new ClientModSettings(
+            c.getBoolean("client-mod.enabled", true),
+            env(
+                "NATION_CLIENT_DOWNLOAD_URL",
+                c.getString("client-mod.download-url", DEFAULT_CLIENT_DOWNLOAD_URL)),
+            c.getInt("client-mod.grace-seconds", 5),
+            c.getInt("client-mod.notice-cooldown-seconds", 120),
+            c.getBoolean("client-mod.kick-if-missing", false), // 默认只提醒不踢出
+            c.getString(
+                "client-mod.notice-message",
+                "检测到你未安装 StarRealm 客户端模组：地图/HUD/跨服聊天等增强功能不可用，安装后可获得完整体验（不安装不影响进服与基础玩法）。"),
+            c.getString("client-mod.welcome-message", "已识别 StarRealm 客户端模组，增强功能已启用。"));
     validate();
   }
 
@@ -121,6 +157,19 @@ public final class PluginConfig {
         throw new IllegalArgumentException("radio.client-download-url 不得为占位链接");
       }
     }
+    // 客户端模组协商校验：宽限期/冷却为正；下载链接为空允许（只发文案），非空必须是合法 http(s)。
+    if (clientMod.graceSeconds() <= 0 || clientMod.noticeCooldownSeconds() <= 0) {
+      throw new IllegalArgumentException("client-mod 宽限期/冷却秒数必须为正");
+    }
+    if (!clientMod.downloadUrl().isBlank()) {
+      String u = clientMod.downloadUrl().trim().toLowerCase();
+      if (!u.startsWith("https://") && !u.startsWith("http://")) {
+        throw new IllegalArgumentException("client-mod.download-url 必须是 http(s) URL");
+      }
+      if (u.contains("example.com") || u.contains("todo") || u.contains("placeholder")) {
+        throw new IllegalArgumentException("client-mod.download-url 不得为占位链接");
+      }
+    }
   }
 
   public DbSettings db() {
@@ -141,5 +190,9 @@ public final class PluginConfig {
 
   public RadioSettings radio() {
     return radio;
+  }
+
+  public ClientModSettings clientMod() {
+    return clientMod;
   }
 }
