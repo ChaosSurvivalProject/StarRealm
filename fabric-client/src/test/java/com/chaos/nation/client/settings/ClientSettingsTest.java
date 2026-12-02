@@ -1,0 +1,127 @@
+package com.chaos.nation.client.settings;
+
+import org.junit.jupiter.api.Test;
+
+import java.util.concurrent.atomic.AtomicLong;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class ClientSettingsTest {
+
+    @Test
+    void qualityCycleAndParams() {
+        assertEquals(ClientQuality.BALANCED, ClientQuality.fromOrdinal(1));
+        assertEquals(ClientQuality.BALANCED, ClientQuality.fromOrdinal(-1));
+        assertEquals(ClientQuality.BALANCED, ClientQuality.fromOrdinal(99));
+        assertEquals(ClientQuality.PERFORMANCE, ClientQuality.ULTRA.next());
+        // 分辨率随档位递增
+        assertTrue(ClientQuality.PERFORMANCE.mapSize() < ClientQuality.ULTRA.mapSize());
+        // 刷新间隔随档位递减
+        assertTrue(ClientQuality.PERFORMANCE.mapRefreshTicks() > ClientQuality.ULTRA.mapRefreshTicks());
+        // 3D 半径随档位递增
+        assertTrue(ClientQuality.PERFORMANCE.isoRadius() < ClientQuality.ULTRA.isoRadius());
+    }
+
+    @Test
+    void layoutPresetsScaleAndSpecs() {
+        assertEquals(LayoutPreset.STANDARD, LayoutPreset.fromOrdinal(-5));
+        assertTrue(LayoutPreset.COMPACT.scale() < LayoutPreset.RICH.scale());
+        var specs = LayoutPreset.STANDARD.specs(true, true, true, true, true, true, true);
+        assertEquals(6, specs.size());
+        assertTrue(specs.stream().allMatch(s -> s.enabled()));
+        // 关闭 perf 后不占位
+        var noPerf = LayoutPreset.STANDARD.specs(true, true, true, true, true, true, false);
+        assertTrue(noPerf.stream().filter(s -> s.id().equals("perf")).noneMatch(s -> s.enabled()));
+        // HUD 关闭时状态栏禁用
+        var hudOff = LayoutPreset.STANDARD.specs(true, true, true, true, true, false, false);
+        assertTrue(hudOff.stream().filter(s -> s.id().equals("status")).noneMatch(s -> s.enabled()));
+    }
+
+    @Test
+    void settingsSerializeRoundTrip() {
+        ClientSettings s = new ClientSettings();
+        s.quality(ClientQuality.HIGH);
+        s.layout(LayoutPreset.COMPACT);
+        s.showPerf(true);
+        s.showCompass(false);
+        s.zoom(5);
+        String text = s.serialize();
+
+        ClientSettings loaded = new ClientSettings();
+        loaded.load(text);
+        assertEquals(ClientQuality.HIGH, loaded.quality());
+        assertEquals(LayoutPreset.COMPACT, loaded.layout());
+        assertTrue(loaded.showPerf());
+        assertFalse(loaded.showCompass());
+        assertEquals(5, loaded.zoom());
+    }
+
+    @Test
+    void settingsLoadIgnoresCorruptLines() {
+        ClientSettings s = new ClientSettings();
+        s.load("# comment\nquality=oops\nshowChat=true\nunknownKey=1\nzoom=999\n");
+        assertEquals(ClientQuality.BALANCED, s.quality(), "非法档位保留默认");
+        assertTrue(s.showChat());
+        assertEquals(5, s.zoom(), "zoom 被钳制到上限");
+    }
+
+    @Test
+    void cycleMethods() {
+        ClientSettings s = new ClientSettings();
+        assertEquals(ClientQuality.HIGH, s.cycleQuality());
+        assertEquals(LayoutPreset.RICH, s.cycleLayout());
+    }
+
+    @Test
+    void frameStatsFpsAndHealth() {
+        AtomicLong clock = new AtomicLong(0);
+        FrameStats f = new FrameStats(clock::get);
+        // 模拟 1 秒内 60 帧
+        for (int i = 0; i < 60; i++) {
+            clock.set(i * 16L);
+            f.onFrame();
+        }
+        assertTrue(f.fps() > 0);
+        assertTrue(f.fpsHealthy());
+        f.ping(150);
+        assertFalse(f.pingHealthy());
+        f.ping(-1);
+        assertTrue(f.pingHealthy(), "单人无连接不告警");
+        assertTrue(f.summary().contains("FPS"));
+    }
+
+    @Test
+    void redrawThrottleRespectsInterval() {
+        AtomicLong clock = new AtomicLong(0);
+        RedrawThrottle t = new RedrawThrottle(clock::get);
+        t.applyQuality(ClientQuality.BALANCED); // info=100ms
+        assertTrue(t.due(RedrawThrottle.INFO), "首次必定重绘");
+        clock.set(50);
+        assertFalse(t.due(RedrawThrottle.INFO), "间隔内跳过");
+        clock.set(100);
+        assertTrue(t.due(RedrawThrottle.INFO), "到点重绘");
+        t.invalidate(RedrawThrottle.INFO);
+        assertTrue(t.due(RedrawThrottle.INFO), "invalidate 后立即允许");
+    }
+
+    @Test
+    void redrawThrottleUltraEveryFrame() {
+        AtomicLong clock = new AtomicLong(0);
+        RedrawThrottle t = new RedrawThrottle(clock::get);
+        t.applyQuality(ClientQuality.ULTRA); // 间隔 0，每帧
+        assertTrue(t.due(RedrawThrottle.INFO));
+        assertTrue(t.due(RedrawThrottle.INFO));
+        assertTrue(t.due(RedrawThrottle.GAMEPLAY));
+    }
+
+    @Test
+    void themeFillDegradesAtLowQuality() {
+        assertEquals(HudTheme.frosted().panelSolid(), HudTheme.fillFor(0));
+        assertEquals(HudTheme.frosted().panelFill(), HudTheme.fillFor(1));
+        assertFalse(HudTheme.drawBorder(0));
+        assertTrue(HudTheme.drawBorder(1));
+        assertTrue(HudTheme.drawDivider(2));
+        assertTrue(HudTheme.drawGlow(3));
+        assertFalse(HudTheme.drawGlow(2));
+    }
+}

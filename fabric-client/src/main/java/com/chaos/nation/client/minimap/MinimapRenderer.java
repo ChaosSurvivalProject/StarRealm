@@ -1,6 +1,7 @@
 package com.chaos.nation.client.minimap;
 
 import com.chaos.nation.client.MapRenderer;
+import com.chaos.nation.client.settings.ClientQuality;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.network.ClientPlayerEntity;
@@ -19,15 +20,13 @@ import net.minecraft.util.math.ChunkPos;
  */
 public final class MinimapRenderer {
     private static final int MARGIN = 6;
-    private static final int SIZE = 64;
-    private static final int HALF = SIZE / 2;
-    private static final int[] COLOR_CACHE = new int[SIZE * SIZE];
+    private static final int MAX_SIZE = 128; // 画质档位上限（ULTRA）
+    private static final int[] COLOR_CACHE = new int[MAX_SIZE * MAX_SIZE];
 
     // 等距 3D 参数
     private static final int ISO_TILE_HALF_W = 6;
     private static final int ISO_TILE_HALF_H = 3;
     private static final int ISO_HEIGHT_SCALE = 3;
-    private static final int ISO_RADIUS = 9; // 视野内格数（约 19×19）
 
     private static long cachedGeneration = Long.MIN_VALUE;
     private static long cachedRevision = Long.MIN_VALUE;
@@ -36,25 +35,40 @@ public final class MinimapRenderer {
     private static int cachedCenterX = Integer.MIN_VALUE;
     private static int cachedCenterZ = Integer.MIN_VALUE;
     private static MapRenderer.ViewMode cachedMode = null;
+    private static int cachedSize = -1;
+    private static int cachedIsoRadius = -1;
+    private static long lastRebuildMs = -1L;
 
     private MinimapRenderer() {}
 
     static void render(DrawContext context, ClientWorldSession session,
                        MapOverlaySource overlay, boolean enabled) {
-        // 旧入口：兼容独立调用，使用默认左上角边距。融合 HUD 后统一改走 renderAt，
-        // 由 HudLayout 分配位置，避免与信息面板/聊天叠压。
-        renderAt(context, session, overlay, enabled, MARGIN, MARGIN);
+        // 旧入口：兼容独立调用，使用默认左上角边距 + 平衡画质。
+        renderAt(context, session, overlay, enabled, MARGIN, MARGIN, 76, ClientQuality.BALANCED);
     }
 
-    /** 由统一 HUD 渲染器调用：使用布局分配的原点 (originX, originY) 绘制小地图。 */
+    /** 旧签名兼容：由统一 HUD 渲染器使用布局分配的原点绘制（平衡画质）。 */
     public static void renderAt(DrawContext context, ClientWorldSession session,
                          MapOverlaySource overlay, boolean enabled, int originX, int originY) {
+        renderAt(context, session, overlay, enabled, originX, originY, 76, ClientQuality.BALANCED);
+    }
+
+    /**
+     * 由统一 HUD 渲染器调用：画质档位控制缓存分辨率、刷新节流与 3D 半径；
+     * 目标绘制尺寸 (targetW/targetH) 用于把方形缓存缩放映射到布局矩形。
+     */
+    public static void renderAt(DrawContext context, ClientWorldSession session,
+                         MapOverlaySource overlay, boolean enabled, int originX, int originY,
+                         int targetSize, ClientQuality quality) {
         MinecraftClient client = MinecraftClient.getInstance();
         if (!enabled || session == null || !session.isActive() || client.options.hudHidden) return;
         ClientPlayerEntity player = client.player;
         ClientWorld world = client.world;
         if (player == null || world == null) return;
 
+        ClientQuality q = quality == null ? ClientQuality.BALANCED : quality;
+        int size = Math.min(MAX_SIZE, Math.max(16, q.mapSize()));
+        int isoRadius = q.isoRadius();
         MapRenderer.ViewMode mode = overlay == null ? MapRenderer.ViewMode.TWO_D : overlay.viewMode();
         int centerX = (int) Math.floor(player.getX());
         int centerZ = (int) Math.floor(player.getZ());
@@ -62,67 +76,89 @@ public final class MinimapRenderer {
         long heightRev = session.heights().revision();
         long overlayRev = overlayRevision(overlay, centerX >> 4, centerZ >> 4);
         long generation = session.generation();
-        boolean dirty = generation != cachedGeneration || revision != cachedRevision
+        boolean stateChanged = generation != cachedGeneration || revision != cachedRevision
                 || heightRev != cachedHeightRevision || overlayRev != cachedOverlayRevision
-                || centerX != cachedCenterX || centerZ != cachedCenterZ || mode != cachedMode;
+                || centerX != cachedCenterX || centerZ != cachedCenterZ || mode != cachedMode
+                || size != cachedSize || isoRadius != cachedIsoRadius;
+
+        // 时间节流：低画质下即便状态变了，也按 tick 间隔降频重建，降低主线程开销。
+        long now = System.currentTimeMillis();
+        long minInterval = q.mapRefreshTicks() * 50L; // 1 tick ≈ 50ms
+        boolean timeDue = q.mapRefreshTicks() <= 1 || lastRebuildMs < 0
+                || now - lastRebuildMs >= minInterval;
+        boolean dirty = stateChanged && timeDue;
+
         if (dirty) {
             if (mode == MapRenderer.ViewMode.THREE_D) {
                 // 3D 直接用投影绘制，不写像素缓存
             } else {
-                rebuild2D(session, overlay, centerX, centerZ);
+                rebuild2D(session, overlay, centerX, centerZ, size);
             }
-            cachedGeneration = session.generation();
+            cachedGeneration = generation;
             cachedRevision = revision;
             cachedHeightRevision = heightRev;
             cachedOverlayRevision = overlayRev;
             cachedCenterX = centerX;
             cachedCenterZ = centerZ;
             cachedMode = mode;
+            cachedSize = size;
+            cachedIsoRadius = isoRadius;
+            lastRebuildMs = now;
         }
 
+        int drawnSize = cachedSize > 0 ? cachedSize : size;
+        // 写入当前小地图屏幕矩形，供游戏内滚轮缩放判断是否命中区域。
+        com.chaos.nation.client.ScrollBridge.updateMapRect(originX, originY, targetSize);
         if (mode == MapRenderer.ViewMode.THREE_D) {
-            render3D(context, session, overlay, centerX, centerZ, originX, originY);
+            render3D(context, session, overlay, centerX, centerZ, originX, originY,
+                    cachedIsoRadius > 0 ? cachedIsoRadius : isoRadius);
         } else {
-            render2D(context, originX, originY);
+            render2D(context, originX, originY, drawnSize, targetSize);
         }
     }
 
     // --------------------------------------------------------------- 2D
     private static void rebuild2D(ClientWorldSession session, MapOverlaySource overlay,
-                                  int centerX, int centerZ) {
+                                  int centerX, int centerZ, int size) {
         ExplorationStore store = session.exploration();
         boolean colorBlind = overlay != null && overlay.colorBlind();
-        for (int pixelZ = 0; pixelZ < SIZE; pixelZ++) {
-            for (int pixelX = 0; pixelX < SIZE; pixelX++) {
-                int worldX = centerX - HALF + pixelX;
-                int worldZ = centerZ - HALF + pixelZ;
+        int half = size / 2;
+        for (int pixelZ = 0; pixelZ < size; pixelZ++) {
+            for (int pixelX = 0; pixelX < size; pixelX++) {
+                int worldX = centerX - half + pixelX;
+                int worldZ = centerZ - half + pixelZ;
                 int terrain = store.colorAt(worldX, worldZ);
                 boolean explored = (terrain >>> 24) != 0;
                 long ownerId = overlay == null ? 0 : overlay.ownerAt(worldX >> 4, worldZ >> 4);
                 int ownerColor = (overlay != null && ownerId != 0) ? overlay.colorOf(ownerId) : 0;
-                COLOR_CACHE[pixelZ * SIZE + pixelX] =
+                COLOR_CACHE[pixelZ * size + pixelX] =
                         TileBlender.blend(terrain, ownerColor, explored, colorBlind);
             }
         }
     }
 
-    private static void render2D(DrawContext context, int originX, int originY) {
-        for (int pixelZ = 0; pixelZ < SIZE; pixelZ++) {
-            int rowBase = pixelZ * SIZE;
+    /** 把 size×size 像素缓存按行游程合并绘制到 targetSize 目标区域（±1px 误差内）。 */
+    private static void render2D(DrawContext context, int originX, int originY,
+                                 int size, int targetSize) {
+        int target = targetSize > 0 ? targetSize : size;
+        for (int pixelZ = 0; pixelZ < size; pixelZ++) {
+            int rowBase = pixelZ * size;
             int pixelX = 0;
-            while (pixelX < SIZE) {
+            while (pixelX < size) {
                 int color = COLOR_CACHE[rowBase + pixelX];
                 if ((color >>> 24) == 0) { pixelX++; continue; }
                 int runEnd = pixelX + 1;
-                while (runEnd < SIZE && COLOR_CACHE[rowBase + runEnd] == color) runEnd++;
-                int screenX = originX + pixelX;
-                int screenY = originY + pixelZ;
-                context.fill(screenX, screenY, originX + runEnd, screenY + 1, color);
+                while (runEnd < size && COLOR_CACHE[rowBase + runEnd] == color) runEnd++;
+                int sx = originX + pixelX * target / size;
+                int ex = originX + runEnd * target / size;
+                int sy = originY + pixelZ * target / size;
+                int ey = originY + (pixelZ + 1) * target / size;
+                context.fill(sx, sy, Math.max(sx + 1, ex), Math.max(sy + 1, ey), color);
                 pixelX = runEnd;
             }
         }
-        int cx = originX + HALF;
-        int cy = originY + HALF;
+        int cx = originX + target / 2;
+        int cy = originY + target / 2;
         context.fill(cx - 2, cy - 2, cx + 3, cy + 3, 0xff101010);
         context.fill(cx - 1, cy - 1, cx + 2, cy + 2, 0xffffffff);
     }
@@ -130,26 +166,27 @@ public final class MinimapRenderer {
     // --------------------------------------------------------------- 3D
     private static void render3D(DrawContext context, ClientWorldSession session,
                                  MapOverlaySource overlay, int centerX, int centerZ,
-                                 int originX, int originY) {
+                                 int originX, int originY, int isoRadius) {
         ExplorationStore colors = session.exploration();
         HeightStore heights = session.heights();
-        int baseX = originX + ISO_RADIUS * ISO_TILE_HALF_W + ISO_TILE_HALF_W;
+        int radius = Math.max(3, Math.min(16, isoRadius));
+        int baseX = originX + radius * ISO_TILE_HALF_W + ISO_TILE_HALF_W;
         int baseY = originY + 60;
         IsometricProjector projector = new IsometricProjector(
                 ISO_TILE_HALF_W, ISO_TILE_HALF_H, ISO_HEIGHT_SCALE, baseX, baseY);
         int minY = Integer.MAX_VALUE;
-        for (int i = -ISO_RADIUS; i <= ISO_RADIUS; i++) {
-            Integer h = heightNear(heights, centerX + i, centerZ - ISO_RADIUS);
+        for (int i = -radius; i <= radius; i++) {
+            Integer h = heightNear(heights, centerX + i, centerZ - radius);
             if (h != null) minY = Math.min(minY, h);
         }
         if (minY == Integer.MAX_VALUE) minY = 0;
         final int groundY = minY;
 
         // 从远到近绘制（dz+dx 小的先画），保证前后遮挡正确。
-        for (int sum = -2 * ISO_RADIUS; sum <= 2 * ISO_RADIUS; sum++) {
-            for (int dx = -ISO_RADIUS; dx <= ISO_RADIUS; dx++) {
+        for (int sum = -2 * radius; sum <= 2 * radius; sum++) {
+            for (int dx = -radius; dx <= radius; dx++) {
                 int dz = sum - dx;
-                if (dz < -ISO_RADIUS || dz > ISO_RADIUS) continue;
+                if (dz < -radius || dz > radius) continue;
                 int worldX = centerX + dx;
                 int worldZ = centerZ + dz;
                 Integer height = heightNear(heights, worldX, worldZ);
@@ -166,8 +203,8 @@ public final class MinimapRenderer {
                 drawIsoTile(context, projector, p[0], p[1], topColor);
             }
         }
-        int cx = originX + HALF;
-        int cy = originY + HALF;
+        int cx = originX + 32;
+        int cy = originY + 32;
         context.fill(cx - 2, cy - 2, cx + 3, cy + 3, 0xff101010);
         context.fill(cx - 1, cy - 1, cx + 2, cy + 2, 0xffffffff);
     }

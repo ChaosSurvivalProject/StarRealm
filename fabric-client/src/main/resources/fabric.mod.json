@@ -10,6 +10,12 @@
   "entrypoints": {
     "client": ["com.chaos.nation.client.NationRealmClient"]
   },
+  "mixins": [
+    {
+      "config": "starrealm.mixins.json",
+      "environment": "client"
+    }
+  ],
   "depends": {
     "minecraft": ">=1.21.11",
     "java": ">=21",

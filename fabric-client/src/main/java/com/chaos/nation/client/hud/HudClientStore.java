@@ -1,5 +1,7 @@
 package com.chaos.nation.client.hud;
 
+import com.chaos.nation.client.settings.ClientSettings;
+import com.chaos.nation.client.settings.LayoutPreset;
 import com.chaos.nation.core.hud.*;
 import com.chaos.nation.protocol.packets.HudPackets;
 import com.chaos.nation.protocol.packets.ModPackets;
@@ -139,15 +141,49 @@ public final class HudClientStore {
         return s;
     }
 
-    /** 按开关生成布局规格（关闭的组件 enabled=false，不参与布局、不会占位冲突）。 */
+    /** 当前绑定的本地偏好（可为空，为空时用内置开关字段）。 */
+    private ClientSettings settings;
+
+    public void bindSettings(ClientSettings s) { this.settings = s; syncFromSettings(); }
+
+    /** 把本地偏好同步到内置开关字段，供渲染器与布局统一读取。 */
+    public void syncFromSettings() {
+        if (settings == null) return;
+        enabled = settings.hudEnabled();
+        showInfo = settings.showInfo();
+        showCompass = settings.showCompass();
+        showChat = settings.showChat();
+        showMinimap = settings.showMinimap();
+        reducedMotion = settings.quality() == com.chaos.nation.client.settings.ClientQuality.PERFORMANCE;
+    }
+
+    /** 当前布局预设；未绑定设置时为 STANDARD。 */
+    public LayoutPreset layoutPreset() {
+        return settings == null ? LayoutPreset.STANDARD : settings.layout();
+    }
+
+    /** 当前画质档位；未绑定设置时为 BALANCED。 */
+    public com.chaos.nation.client.settings.ClientQuality quality() {
+        return settings == null
+                ? com.chaos.nation.client.settings.ClientQuality.BALANCED
+                : settings.quality();
+    }
+
+    /** 是否显示性能监控面板。 */
+    public boolean showPerf() { return settings != null && settings.showPerf(); }
+
+    /**
+     * 按布局预设 + 开关生成布局规格（关闭的组件 enabled=false，不参与布局、不会占位冲突）。
+     * 优先使用绑定偏好里的开关；未绑定时回退到内置字段（保持旧测试行为）。
+     */
     public List<HudElementSpec> layoutSpecs() {
-        return List.of(
-                HudElementSpec.of("minimap", HudAnchor.TOP_LEFT, 76, 76).withEnabled(showMinimap),
-                HudElementSpec.of("compass", HudAnchor.TOP_CENTER, 160, 12).withEnabled(showCompass),
-                HudElementSpec.of("info", HudAnchor.TOP_RIGHT, 150, 116).withEnabled(showInfo),
-                HudElementSpec.of("chat", HudAnchor.BOTTOM_LEFT, 220, 90).withEnabled(showChat),
-                HudElementSpec.of("status", HudAnchor.BOTTOM_CENTER, 200, 24).withEnabled(enabled)
-        );
+        boolean perf = showPerf();
+        if (settings == null) {
+            return LayoutPreset.STANDARD.specs(showMinimap, showCompass, showInfo,
+                    showChat, true, enabled, false);
+        }
+        return settings.layout().specs(settings.showMinimap(), settings.showCompass(),
+                settings.showInfo(), settings.showChat(), true, settings.hudEnabled(), perf);
     }
 
     /** 推进所有动画（渲染器每帧调用一次）。 */
