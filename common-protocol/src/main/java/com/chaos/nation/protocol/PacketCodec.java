@@ -18,6 +18,11 @@ import com.chaos.nation.protocol.packets.FactionPackets;
 import com.chaos.nation.protocol.packets.HudPackets;
 import com.chaos.nation.protocol.packets.HandshakePackets;
 import com.chaos.nation.protocol.packets.ModPackets;
+import com.chaos.nation.protocol.packets.EconomyPackets;
+import com.chaos.nation.protocol.packets.SiegePackets;
+import com.chaos.nation.protocol.packets.QuestPackets;
+import com.chaos.nation.protocol.packets.SeasonPackets;
+import com.chaos.nation.protocol.packets.ExpeditionPackets;
 import com.chaos.nation.protocol.packets.RadioPackets;
 
 /**
@@ -118,6 +123,104 @@ public final class PacketCodec {
       w.writeString(q.downloadUrl());
       w.writeBoolean(q.required());
       w.writeString(q.serverId());
+    } else if (packet instanceof EconomyPackets.SiteState q) {
+      w.writeLong(q.siteId());
+      w.writeVarInt(q.kindOrdinal());
+      w.writeInt(q.chunkX());
+      w.writeInt(q.chunkZ());
+      w.writeLong(q.ownerFactionId());
+      w.writeInt(q.remaining());
+      w.writeInt(q.capacity());
+      w.writeLong(q.version());
+    } else if (packet instanceof EconomyPackets.Treasury q) {
+      w.writeLong(q.factionId());
+      w.writeLong(q.balanceUnits());
+      w.writeLong(q.version());
+    } else if (packet instanceof EconomyPackets.HarvestAck q) {
+      w.writeLong(q.siteId());
+      w.writeVarInt(q.resultOrdinal());
+      w.writeLong(q.amountUnits());
+      w.writeInt(q.remaining());
+      w.writeLong(q.treasuryUnits());
+    } else if (packet instanceof SiegePackets.Declare q) {
+      w.writeLong(q.siegeId());
+      w.writeLong(q.attackerFactionId());
+      w.writeLong(q.defenderFactionId());
+      w.writeInt(q.chunkX());
+      w.writeInt(q.chunkZ());
+      w.writeLong(q.scheduledStartUtc());
+      w.writeLong(q.durationMs());
+    } else if (packet instanceof SiegePackets.State q) {
+      w.writeLong(q.siegeId());
+      w.writeVarInt(q.phaseOrdinal());
+      w.writeVarInt(q.progressPermille());
+      w.writeLong(q.remainingMs());
+      w.writeInt(q.attackerScore());
+      w.writeInt(q.defenderScore());
+      w.writeLong(q.version());
+    } else if (packet instanceof SiegePackets.Result q) {
+      w.writeLong(q.siegeId());
+      w.writeLong(q.winnerFactionId());
+      w.writeBoolean(q.ownershipChanged());
+      w.writeInt(q.attackerScore());
+      w.writeInt(q.defenderScore());
+      w.writeString(q.reason());
+    } else if (packet instanceof QuestPackets.List q) {
+      w.writeVarInt(q.questIds().length);
+      for (int i = 0; i < q.questIds().length; i++) {
+        w.writeLong(q.questIds()[i]);
+        w.writeVarInt(q.kindOrdinals()[i]);
+        w.writeString(q.titles()[i]);
+        w.writeInt(q.targets()[i]);
+        w.writeInt(q.rewardUnits()[i]);
+        w.writeVarInt(q.periodOrdinals()[i]);
+      }
+    } else if (packet instanceof QuestPackets.Progress q) {
+      w.writeLong(q.questId());
+      w.writeInt(q.current());
+      w.writeInt(q.target());
+      w.writeBoolean(q.claimable());
+      w.writeLong(q.version());
+    } else if (packet instanceof QuestPackets.Claim q) {
+      w.writeLong(q.questId());
+      w.writeString(q.playerUuid());
+    } else if (packet instanceof SeasonPackets.State q) {
+      w.writeInt(q.seasonNumber());
+      w.writeLong(q.remainingMs());
+      w.writeLong(q.myScore());
+      w.writeInt(q.myRank());
+      w.writeLong(q.version());
+    } else if (packet instanceof SeasonPackets.Board q) {
+      w.writeVarInt(q.playerNames().length);
+      for (int i = 0; i < q.playerNames().length; i++) {
+        w.writeString(q.playerNames()[i]);
+        w.writeLong(q.scores()[i]);
+        w.writeInt(q.ranks()[i]);
+      }
+      w.writeLong(q.version());
+    } else if (packet instanceof SeasonPackets.Reward q) {
+      w.writeInt(q.seasonNumber());
+      w.writeInt(q.finalRank());
+      w.writeString(q.title());
+      w.writeLong(q.rewardUnits());
+    } else if (packet instanceof ExpeditionPackets.Signup q) {
+      w.writeLong(q.expeditionId());
+      w.writeLong(q.factionId());
+      w.writeString(q.targetServer());
+      w.writeBoolean(q.accepted());
+    } else if (packet instanceof ExpeditionPackets.Match q) {
+      w.writeLong(q.expeditionId());
+      w.writeLong(q.attackerFactionId());
+      w.writeLong(q.defenderFactionId());
+      w.writeString(q.battlefieldServer());
+      w.writeLong(q.scheduledStartUtc());
+    } else if (packet instanceof ExpeditionPackets.State q) {
+      w.writeLong(q.expeditionId());
+      w.writeVarInt(q.phaseOrdinal());
+      w.writeInt(q.attackerScore());
+      w.writeInt(q.defenderScore());
+      w.writeLong(q.remainingMs());
+      w.writeLong(q.version());
     } else if (packet instanceof SnapshotRequest q) {
       w.writeInt(q.regionX());
       w.writeInt(q.regionZ());
@@ -352,6 +455,72 @@ public final class PacketCodec {
               r.readString(),
               r.readBoolean(),
               r.readString());
+      case ECON_SITE ->
+          new EconomyPackets.SiteState(
+              h, r.readLong(), r.readVarInt(), r.readInt(), r.readInt(), r.readLong(),
+              r.readInt(), r.readInt(), r.readLong());
+      case ECON_TREASURY ->
+          new EconomyPackets.Treasury(h, r.readLong(), r.readLong(), r.readLong());
+      case ECON_HARVEST_ACK ->
+          new EconomyPackets.HarvestAck(
+              h, r.readLong(), r.readVarInt(), r.readLong(), r.readInt(), r.readLong());
+      case SIEGE_DECLARE ->
+          new SiegePackets.Declare(
+              h, r.readLong(), r.readLong(), r.readLong(), r.readInt(), r.readInt(),
+              r.readLong(), r.readLong());
+      case SIEGE_STATE ->
+          new SiegePackets.State(
+              h, r.readLong(), r.readVarInt(), r.readVarInt(), r.readLong(),
+              r.readInt(), r.readInt(), r.readLong());
+      case SIEGE_RESULT ->
+          new SiegePackets.Result(
+              h, r.readLong(), r.readLong(), r.readBoolean(), r.readInt(), r.readInt(),
+              r.readString());
+      case QUEST_LIST -> {
+        int n = r.readVarInt();
+        long[] ids = new long[n];
+        int[] kinds = new int[n], targets = new int[n], rewards = new int[n], periods = new int[n];
+        String[] titles = new String[n];
+        for (int i = 0; i < n; i++) {
+          ids[i] = r.readLong();
+          kinds[i] = r.readVarInt();
+          titles[i] = r.readString();
+          targets[i] = r.readInt();
+          rewards[i] = r.readInt();
+          periods[i] = r.readVarInt();
+        }
+        yield new QuestPackets.List(h, ids, kinds, titles, targets, rewards, periods);
+      }
+      case QUEST_PROGRESS ->
+          new QuestPackets.Progress(
+              h, r.readLong(), r.readInt(), r.readInt(), r.readBoolean(), r.readLong());
+      case QUEST_CLAIM -> new QuestPackets.Claim(h, r.readLong(), r.readString());
+      case SEASON_STATE ->
+          new SeasonPackets.State(
+              h, r.readInt(), r.readLong(), r.readLong(), r.readInt(), r.readLong());
+      case SEASON_BOARD -> {
+        int n = r.readVarInt();
+        String[] names = new String[n];
+        long[] scores = new long[n];
+        int[] ranks = new int[n];
+        for (int i = 0; i < n; i++) {
+          names[i] = r.readString();
+          scores[i] = r.readLong();
+          ranks[i] = r.readInt();
+        }
+        yield new SeasonPackets.Board(h, names, scores, ranks, r.readLong());
+      }
+      case SEASON_REWARD ->
+          new SeasonPackets.Reward(h, r.readInt(), r.readInt(), r.readString(), r.readLong());
+      case EXPEDITION_SIGNUP ->
+          new ExpeditionPackets.Signup(
+              h, r.readLong(), r.readLong(), r.readString(), r.readBoolean());
+      case EXPEDITION_MATCH ->
+          new ExpeditionPackets.Match(
+              h, r.readLong(), r.readLong(), r.readLong(), r.readString(), r.readLong());
+      case EXPEDITION_STATE ->
+          new ExpeditionPackets.State(
+              h, r.readLong(), r.readVarInt(), r.readInt(), r.readInt(), r.readLong(), r.readLong());
       case SNAPSHOT_REQUEST ->
           new DataPackets.SnapshotRequest(h, r.readInt(), r.readInt(), r.readInt(), r.readLong());
       case NATION_SUMMARY ->

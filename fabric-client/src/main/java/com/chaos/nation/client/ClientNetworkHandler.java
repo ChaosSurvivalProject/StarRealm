@@ -17,6 +17,8 @@ public final class ClientNetworkHandler {
     private final ChatDisplayStore chat = new ChatDisplayStore();
     private final com.chaos.nation.client.hud.HudClientStore hud =
             new com.chaos.nation.client.hud.HudClientStore();
+    private final com.chaos.nation.client.gameplay.GameplayClientStore gameplay =
+            new com.chaos.nation.client.gameplay.GameplayClientStore();
     private int protocolMajor = 1;
     private int protocolMinor = 3;
     private boolean highDetailEnabled = false;
@@ -31,6 +33,10 @@ public final class ClientNetworkHandler {
 
     public com.chaos.nation.client.hud.HudClientStore hud() {
         return hud;
+    }
+
+    public com.chaos.nation.client.gameplay.GameplayClientStore gameplay() {
+        return gameplay;
     }
 
     /**
@@ -121,6 +127,53 @@ public final class ClientNetworkHandler {
                     byte[] frame = payload.frame();
                     context.client().execute(() -> decodeHudFrame(frame));
                 });
+        // 注册五套玩法 S2C payload，按消息类型分发到 GameplayClientStore。
+        net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry.playS2C()
+                .register(GameplayPayload.ID, GameplayPayload.CODEC);
+        ClientPlayNetworking.registerGlobalReceiver(GameplayPayload.ID, (payload, context) -> {
+            byte[] frame = payload.frame();
+            context.client().execute(() -> decodeGameplayFrame(frame));
+        });
+    }
+
+    /** 解码五套玩法帧，按消息类型分发到对应存储。 */
+    private void decodeGameplayFrame(byte[] frame) {
+        try {
+            com.chaos.nation.protocol.PacketCodec codec =
+                    new com.chaos.nation.protocol.PacketCodec();
+            com.chaos.nation.protocol.Packet packet = codec.decode(frame);
+            if (packet instanceof com.chaos.nation.protocol.packets.EconomyPackets.SiteState s) {
+                gameplay.applySite(s);
+            } else if (packet instanceof com.chaos.nation.protocol.packets.EconomyPackets.Treasury t) {
+                gameplay.applyTreasury(t);
+            } else if (packet instanceof com.chaos.nation.protocol.packets.EconomyPackets.HarvestAck a) {
+                gameplay.applyHarvestAck(a);
+            } else if (packet instanceof com.chaos.nation.protocol.packets.SiegePackets.Declare d) {
+                gameplay.applySiegeDeclare(d);
+            } else if (packet instanceof com.chaos.nation.protocol.packets.SiegePackets.State s) {
+                gameplay.applySiegeState(s);
+            } else if (packet instanceof com.chaos.nation.protocol.packets.SiegePackets.Result r) {
+                gameplay.applySiegeResult(r);
+            } else if (packet instanceof com.chaos.nation.protocol.packets.QuestPackets.List l) {
+                gameplay.applyQuestList(l);
+            } else if (packet instanceof com.chaos.nation.protocol.packets.QuestPackets.Progress p) {
+                gameplay.applyQuestProgress(p);
+            } else if (packet instanceof com.chaos.nation.protocol.packets.SeasonPackets.State s) {
+                gameplay.applySeasonState(s);
+            } else if (packet instanceof com.chaos.nation.protocol.packets.SeasonPackets.Board b) {
+                gameplay.applySeasonBoard(b);
+            } else if (packet instanceof com.chaos.nation.protocol.packets.SeasonPackets.Reward r) {
+                gameplay.applySeasonReward(r);
+            } else if (packet instanceof com.chaos.nation.protocol.packets.ExpeditionPackets.Signup s) {
+                gameplay.applyExpeditionSignup(s);
+            } else if (packet instanceof com.chaos.nation.protocol.packets.ExpeditionPackets.Match m) {
+                gameplay.applyExpeditionMatch(m);
+            } else if (packet instanceof com.chaos.nation.protocol.packets.ExpeditionPackets.State s) {
+                gameplay.applyExpeditionState(s);
+            }
+        } catch (RuntimeException ignored) {
+            // 损坏包/不兼容包忽略，绝不让客户端崩溃。
+        }
     }
 
     /** 解码 HUD 联动帧：HUD_STATE 填联动数据，HUD_TOAST 触发互斥通知动画。 */

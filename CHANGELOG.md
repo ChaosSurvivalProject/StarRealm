@@ -2,6 +2,22 @@
 
 All notable changes to this project.
 
+## [2.0.0] - 2026-12-03
+
+### Added — 五套核心玩法（大版本）
+- 协议新增 15 条玩法消息（0x60-0x6E）：ECON/SIEGE/QUEST/SEASON/EXPEDITION 三端共用 PacketCodec；`GameplayProtocolTest` 覆盖往返。
+- **① 资源经济**：`nation-core/economy` 新增 `ResourceSite`（储量/再生冷却）、`EconomyService`（复式记账金库、采集守恒、反刷、分红、外部收入）；服务端 `EconomyManager` + `/econ` + 右键采集监听 + 再生任务；客户端资源点/金库展示。
+- **② 据点攻防**：`nation-core/siege` 新增 `SiegeService`（宣战/阶段状态机/占领进度千分比/击杀幂等/结算归属）；服务端 `SiegeManager` + `/siege` + 击杀监听 + 每秒 tick；据点易主自动改领土与转交资源点。
+- **③ 阵营任务**：`nation-core/quest` 新增 `QuestService`（共享任务池/日常周常/进度上限/领奖一次性/贡献排行）；服务端 `QuestManager` + `/quest` + 事件进度监听；领奖入金库。
+- **④ 赛季荣耀**：`nation-core/season` 新增 `SeasonService`（赛季号时钟推导/六类积分聚合/排行榜/周期结算/8 级称号）；服务端 `SeasonManager` + `/season` + 结算任务 + 玩法积分联动钩子。
+- **⑤ 跨服远征**：`nation-core/expedition` 新增 `ExpeditionService`（报名/代理撮合/战场计分/结算）；服务端 `ExpeditionManager` + `/expedition`；Velocity `VelocityExpeditionBridge`（报名队列撮合，纯 Java `ExpeditionRelayCodec`）；胜方积分计入赛季。
+- **客户端**：通用 `GameplayPayload` + `GameplayClientStore`（五套玩法状态聚合、版本去重、纯 Java 可测）；`StarHudRenderer` 统一绘制玩法摘要，走既有布局与动画仲裁不冲突。
+- 文档 `docs/GAMEPLAY.md`；新增 40+ 项玩法单测（经济/据点/任务/赛季/远征/协议/代理帧/客户端聚合）。
+
+### Design
+- 五套玩法相互咬合：经济供给金库与战争动机 → 据点战改归属 → 任务驱动日常 → 四者产出赛季积分 → 远征扩展到全服并反哺赛季。
+- 全部服务端权威、纯 Java 领域层、可注入时钟；不装客户端模组的玩家照样参与核心玩法，客户端仅增强展示。
+
 ## [1.6.0] - 2026-12-02
 
 ### Added — 三端分工协作 + 客户端模组安装提醒

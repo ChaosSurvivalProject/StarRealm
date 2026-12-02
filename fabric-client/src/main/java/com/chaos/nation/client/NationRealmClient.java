@@ -73,7 +73,7 @@ public final class NationRealmClient implements ClientModInitializer {
             lastFrameMs[0] = now;
             com.chaos.nation.client.hud.StarHudRenderer.render(
                     context, hudStore, SimpleMinimapClient.session(), overlay,
-                    network.chat(), deltaMs);
+                    network.chat(), network.gameplay(), deltaMs);
         });
 
         // 视图切换：V 切 2D/3D，B 切色盲模式，H 切整套 HUD。切换后递增版本触发缓存重建。

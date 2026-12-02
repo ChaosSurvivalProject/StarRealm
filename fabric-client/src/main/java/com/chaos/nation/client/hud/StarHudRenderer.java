@@ -1,6 +1,7 @@
 package com.chaos.nation.client.hud;
 
 import com.chaos.nation.client.ChatDisplayStore;
+import com.chaos.nation.client.gameplay.GameplayClientStore;
 import com.chaos.nation.client.minimap.MapOverlaySource;
 import com.chaos.nation.client.minimap.ClientWorldSession;
 import com.chaos.nation.client.minimap.MinimapRenderer;
@@ -55,6 +56,13 @@ public final class StarHudRenderer {
     public static void render(DrawContext context, HudClientStore store,
                               ClientWorldSession session, MapOverlaySource overlay,
                               ChatDisplayStore chat, long deltaMs) {
+        render(context, store, session, overlay, chat, null, deltaMs);
+    }
+
+    /** 带五套玩法状态聚合的渲染入口。gameplay 可为 null（未接入时退化为原 HUD）。 */
+    public static void render(DrawContext context, HudClientStore store,
+                              ClientWorldSession session, MapOverlaySource overlay,
+                              ChatDisplayStore chat, GameplayClientStore gameplay, long deltaMs) {
         MinecraftClient client = MinecraftClient.getInstance();
         if (client.options.hudHidden) return;
         ClientPlayerEntity player = client.player;
@@ -112,10 +120,51 @@ public final class StarHudRenderer {
             drawStatus(context, statusRect, store, client);
         }
 
-        // 8. 通知动画（屏幕中上方，走互斥动画，带淡入淡出与轻微上浮）。
+        // 8. 五套玩法摘要（信息面板下方，只读服务端权威状态）。
+        if (gameplay != null) {
+            drawGameplaySummary(context, gameplay);
+        }
+
+        // 9. 通知动画（屏幕中上方，走互斥动画，带淡入淡出与轻微上浮）。
         float toastAlpha = store.toastAlpha();
         if (toastAlpha > 0.01f && !store.toastTitle().isEmpty()) {
             drawToast(context, store, toastAlpha);
+        }
+    }
+
+    /** 玩法摘要：金库、据点战进度、赛季积分/排名、远征战况，按存在性紧凑绘制。 */
+    private static void drawGameplaySummary(DrawContext context, GameplayClientStore g) {
+        java.util.List<String> lines = new java.util.ArrayList<>();
+        if (g.treasuryUnits() != 0) {
+            lines.add("§6金库 §f" + (g.treasuryUnits() / 100) + "." + Math.abs(g.treasuryUnits() % 100) + " 元");
+        }
+        if (!g.sites().isEmpty()) {
+            int total = 0;
+            for (var s : g.sites()) total += s.remaining();
+            lines.add("§a资源点 §f" + g.sites().size() + " 处 / 储量 " + total);
+        }
+        if (g.siegeState() != null) {
+            var s = g.siegeState();
+            lines.add("§c据点战 §f进度 " + (s.progressPermille() / 10) + "%");
+        }
+        if (g.seasonState() != null) {
+            var s = g.seasonState();
+            lines.add("§e赛季 §f#" + s.seasonNumber() + " 积分 " + s.myScore() + " 排名 " + s.myRank());
+        }
+        if (g.expeditionState() != null) {
+            var e = g.expeditionState();
+            lines.add("§b远征 §f" + e.attackerScore() + " : " + e.defenderScore());
+        }
+        if (lines.isEmpty()) return;
+        int w = 168, h = 6 + lines.size() * 10;
+        int x = 4, y = 84; // 小地图（TOP_LEFT 76x76）下方，避免叠压
+        context.fill(x, y, x + w, y + h, BG);
+        context.fill(x, y, x + w, y + 1, BORDER);
+        int ty = y + 4;
+        for (String line : lines) {
+            context.drawTextWithShadow(MinecraftClient.getInstance().textRenderer,
+                    Text.literal(stripColors(line)), x + 4, ty, TEXT);
+            ty += 10;
         }
     }
 

@@ -35,6 +35,7 @@ public final class StarRealmProxy {
     private final ProxyStateRegistry registry = new ProxyStateRegistry();
     private final VelocityChatBridge chatBridge;
     private final VelocityModBridge modBridge;
+    private final VelocityExpeditionBridge expeditionBridge;
 
     @Inject
     public StarRealmProxy(ProxyServer server, Logger logger, @DataDirectory Path dataDirectory) {
@@ -43,6 +44,7 @@ public final class StarRealmProxy {
         this.dataDirectory = dataDirectory;
         this.chatBridge = new VelocityChatBridge(server, logger);
         this.modBridge = new VelocityModBridge(server, logger);
+        this.expeditionBridge = new VelocityExpeditionBridge(server, logger);
     }
 
     @Subscribe
@@ -50,11 +52,13 @@ public final class StarRealmProxy {
         server.getChannelRegistrar().register(CHANNEL);
         server.getChannelRegistrar().register(VelocityChatBridge.CHAT_CHANNEL);
         server.getChannelRegistrar().register(VelocityModBridge.MOD_CHANNEL);
+        server.getChannelRegistrar().register(VelocityExpeditionBridge.CHANNEL);
         server.getEventManager().register(this, chatBridge);
         server.getEventManager().register(this, modBridge);
-        logger.info("[StarRealm] 跨服桥已启用（状态桥 + 跨服聊天 + 模组协商跨服去重），通道={}/{}/{}, 数据目录={}",
+        server.getEventManager().register(this, expeditionBridge);
+        logger.info("[StarRealm] 跨服桥已启用（状态桥 + 聊天 + 模组去重 + 远征撮合），通道={}/{}/{}/{}, 数据目录={}",
                 CHANNEL.getId(), VelocityChatBridge.CHAT_CHANNEL.getId(),
-                VelocityModBridge.MOD_CHANNEL.getId(), dataDirectory);
+                VelocityModBridge.MOD_CHANNEL.getId(), VelocityExpeditionBridge.CHANNEL.getId(), dataDirectory);
     }
 
     @Subscribe
@@ -75,9 +79,11 @@ public final class StarRealmProxy {
         server.getChannelRegistrar().unregister(CHANNEL);
         server.getChannelRegistrar().unregister(VelocityChatBridge.CHAT_CHANNEL);
         server.getChannelRegistrar().unregister(VelocityModBridge.MOD_CHANNEL);
-        logger.info("[StarRealm] 跨服桥已关闭，状态更新 {} 条，跨服聊天 {} 条（去重丢弃 {}），模组跨服转发 {} 条",
+        server.getChannelRegistrar().unregister(VelocityExpeditionBridge.CHANNEL);
+        logger.info("[StarRealm] 跨服桥已关闭，状态 {} 条，聊天 {} 条（去重 {}），模组转发 {} 条，远征撮合 {} 场",
                 registry.forwardedCount(), chatBridge.router().forwardedCount(),
-                chatBridge.router().droppedDuplicates(), modBridge.registry().relayCount());
+                chatBridge.router().droppedDuplicates(), modBridge.registry().relayCount(),
+                expeditionBridge.matchesMade());
     }
 
     /** 供后端插件消息处理器调用：合并状态并返回是否应继续转发。 */

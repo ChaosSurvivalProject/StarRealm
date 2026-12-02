@@ -1,0 +1,104 @@
+package com.chaos.nation.plugin.season;
+
+import com.chaos.nation.core.domain.Money;
+import com.chaos.nation.core.season.SeasonService;
+import com.chaos.nation.plugin.economy.EconomyManager;
+import com.chaos.nation.protocol.*;
+import com.chaos.nation.protocol.packets.SeasonPackets;
+import java.util.concurrent.atomic.AtomicLong;
+import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
+import org.bukkit.plugin.java.JavaPlugin;
+
+/** 赛季服务端适配层：积分联动、排行榜下发、周期结算发奖。 */
+public final class SeasonManager {
+  public static final String CHANNEL = ProtocolConstants.CHANNEL_NAMESPACE + ":gameplay";
+
+  private final JavaPlugin plugin;
+  private final SeasonService seasons;
+  private final EconomyManager economy;
+  private final PacketCodec codec = new PacketCodec();
+  private final AtomicLong seq = new AtomicLong();
+  private final AtomicLong version = new AtomicLong(1);
+
+  public SeasonManager(JavaPlugin plugin, EconomyManager economy) {
+    this.plugin = plugin;
+    this.economy = economy;
+    this.seasons = SeasonService.defaults();
+  }
+
+  public SeasonService seasons() {
+    return seasons;
+  }
+
+  /** 积分联动入口：各玩法事件调用。 */
+  public void award(String playerUuid, SeasonService.ScoreSource source, long points) {
+    seasons.addScore(playerUuid, source, points);
+  }
+
+  /** 进服下发赛季状态 + 排行榜。 */
+  public void sendTo(Player player) {
+    try {
+      var h = new MessageHeader(MessageType.SEASON_STATE, seq.incrementAndGet(),
+          System.currentTimeMillis(), version.get(), ErrorCode.OK);
+      player.sendPluginMessage(plugin, CHANNEL, codec.encode(new SeasonPackets.State(h,
+          seasons.currentSeason(), seasons.remainingMs(), seasons.totalScore(player.getUniqueId().toString()),
+          seasons.rankOf(player.getUniqueId().toString()), version.get())));
+      sendBoard(player);
+    } catch (Exception ignored) {
+    }
+  }
+
+  private void sendBoard(Player player) {
+    var board = seasons.leaderboard(10);
+    int n = board.size();
+    String[] names = new String[n];
+    long[] scores = new long[n];
+    int[] ranks = new int[n];
+    for (int i = 0; i < n; i++) {
+      names[i] = Bukkit.getOfflinePlayer(java.util.UUID.fromString(board.get(i).playerUuid())).getName();
+      if (names[i] == null) names[i] = board.get(i).playerUuid().substring(0, 8);
+      scores[i] = board.get(i).total();
+      ranks[i] = i + 1;
+    }
+    try {
+      var h = new MessageHeader(MessageType.SEASON_BOARD, seq.incrementAndGet(),
+          System.currentTimeMillis(), version.get(), ErrorCode.OK);
+      player.sendPluginMessage(plugin, CHANNEL,
+          codec.encode(new SeasonPackets.Board(h, names, scores, ranks, version.get())));
+    } catch (Exception ignored) {
+    }
+  }
+
+  /** 周期结算：每期一次，发奖入金库 + 协议 Reward + 称号广播。返回结算数。 */
+  public int settleIfNeeded() {
+    var settlements = seasons.settleIfNeeded();
+    if (settlements.isEmpty()) return 0;
+    version.incrementAndGet();
+    for (var s : settlements) {
+      // 奖励入玩家所在阵营金库（若已加入阵营），否则跳过金额仅给称号。
+      var player = Bukkit.getPlayer(java.util.UUID.fromString(s.playerUuid()));
+      if (player != null) {
+        long factionId = economy.factionIdOf(player);
+        if (factionId != 0 && s.rewardUnits() > 0) {
+          economy.economy().creditExternal(factionId, Money.of(s.rewardUnits()), "赛季奖励");
+        }
+        try {
+          var h = new MessageHeader(MessageType.SEASON_REWARD, seq.incrementAndGet(),
+              System.currentTimeMillis(), 0L, ErrorCode.OK);
+          player.sendPluginMessage(plugin, CHANNEL,
+              codec.encode(new SeasonPackets.Reward(h, s.seasonNumber(), s.rank(), s.title(), s.rewardUnits())));
+        } catch (Exception ignored) {
+        }
+        player.sendMessage("§6[赛季结算] §f第 " + s.seasonNumber() + " 赛季 第 " + s.rank()
+            + " 名 — 称号「" + s.title() + "」");
+      }
+    }
+    return settlements.size();
+  }
+
+  /** 广播赛季状态给所有在线玩家（供排名变化刷新）。 */
+  public void broadcastAll() {
+    for (Player p : Bukkit.getOnlinePlayers()) sendTo(p);
+  }
+}

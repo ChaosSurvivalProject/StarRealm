@@ -13,6 +13,31 @@ commands:
     usage: /starrealm [status|download|help]
     aliases: [sr]
     permission: starrealm.use
+  expedition:
+    description: 跨服远征（报名/战场/结算）
+    usage: /expedition [signup|status|help]
+    aliases: [exp, expeditionwar]
+    permission: starrealm.use
+  season:
+    description: 赛季荣耀（积分/排行/结算）
+    usage: /season [info|board|help]
+    aliases: [rank, leaderboard]
+    permission: starrealm.use
+  quest:
+    description: 阵营任务（列表/领奖/贡献）
+    usage: /quest [list|claim|contribution|help]
+    aliases: [quests, task]
+    permission: starrealm.use
+  siege:
+    description: 据点攻防战（宣战/战况/归属）
+    usage: /siege [declare|status|help]
+    aliases: [war, siegewar]
+    permission: starrealm.use
+  econ:
+    description: 阵营经济（金库/分红/资源点）
+    usage: /econ [balance|dividend|site|sites|help]
+    aliases: [economy, treasury]
+    permission: starrealm.use
   nation:
     description: 国家系统主命令
     usage: /nation [sub]

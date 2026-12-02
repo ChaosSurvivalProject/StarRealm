@@ -29,6 +29,26 @@ public enum MessageType {
   MOD_HELLO(0x23),
   MOD_WELCOME(0x24),
   MOD_NOTICE(0x25),
+  // 资源经济消息族（0x60-0x62）：资源点状态/金库余额/采集回执。
+  ECON_SITE(0x60),
+  ECON_TREASURY(0x61),
+  ECON_HARVEST_ACK(0x62),
+  // 据点攻防消息族（0x63-0x65）：宣战/战况/结算。
+  SIEGE_DECLARE(0x63),
+  SIEGE_STATE(0x64),
+  SIEGE_RESULT(0x65),
+  // 阵营任务消息族（0x66-0x68）：任务列表/进度/领奖。
+  QUEST_LIST(0x66),
+  QUEST_PROGRESS(0x67),
+  QUEST_CLAIM(0x68),
+  // 赛季荣耀消息族（0x69-0x6B）：赛季状态/排行榜/结算奖励。
+  SEASON_STATE(0x69),
+  SEASON_BOARD(0x6A),
+  SEASON_REWARD(0x6B),
+  // 跨服远征消息族（0x6C-0x6E）：报名/匹配结果/战场状态。
+  EXPEDITION_SIGNUP(0x6C),
+  EXPEDITION_MATCH(0x6D),
+  EXPEDITION_STATE(0x6E),
   // 电台控制面消息族（0x40-0x47）：仅走现有 MC 连接，音频帧绝不进入本协议。
   RADIO_TUNE(0x40),
   RADIO_SUBSCRIBE(0x41),

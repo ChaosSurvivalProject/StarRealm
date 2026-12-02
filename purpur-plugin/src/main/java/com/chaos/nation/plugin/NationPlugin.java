@@ -22,6 +22,23 @@ import com.chaos.nation.plugin.command.RadioCommand;
 import com.chaos.nation.plugin.config.PluginConfig;
 import com.chaos.nation.plugin.hud.HudBridge;
 import com.chaos.nation.plugin.mod.ClientModGate;
+import com.chaos.nation.plugin.economy.EconomyManager;
+import com.chaos.nation.plugin.economy.ResourceHarvestListener;
+import com.chaos.nation.core.economy.EconomyService;
+import com.chaos.nation.core.siege.SiegeService;
+import com.chaos.nation.core.season.SeasonService;
+import com.chaos.nation.plugin.siege.SiegeManager;
+import com.chaos.nation.plugin.siege.SiegeKillListener;
+import com.chaos.nation.plugin.command.SiegeCommand;
+import com.chaos.nation.plugin.quest.QuestManager;
+import com.chaos.nation.plugin.quest.QuestProgressListener;
+import com.chaos.nation.plugin.season.SeasonManager;
+import com.chaos.nation.plugin.expedition.ExpeditionManager;
+import com.chaos.nation.plugin.expedition.ExpeditionProxyListener;
+import com.chaos.nation.plugin.command.ExpeditionCommand;
+import com.chaos.nation.plugin.command.SeasonCommand;
+import com.chaos.nation.plugin.command.QuestCommand;
+import com.chaos.nation.plugin.command.EconomyCommand;
 import com.chaos.nation.plugin.command.StarRealmCommand;
 import com.chaos.nation.plugin.service.ClaimService;
 import com.chaos.nation.plugin.service.ExplorationService;
@@ -50,6 +67,15 @@ public final class NationPlugin extends JavaPlugin {
   private ProgressionManager progression;
   private HudBridge hudBridge;
   private ClientModGate clientModGate;
+  private EconomyManager economy;
+  private BukkitTask economyTask;
+  private SiegeManager siege;
+  private BukkitTask siegeTask;
+  private QuestManager quests;
+  private SeasonManager season;
+  private BukkitTask seasonTask;
+  private ExpeditionManager expedition;
+  private BukkitTask expeditionTask;
   private BukkitTask hudTask;
   private BukkitTask playtimeTask;
   private BukkitTask flushTask;
@@ -95,6 +121,69 @@ public final class NationPlugin extends JavaPlugin {
 
     // 阵营玩法（融合 ImprovedFactions）：与国家/领土共享同一 TerritoryClaimService，服务端权威。
     factions = new FactionService(PowerRules.defaults(), claims.territory());
+
+    // 资源经济（玩法①）：复式记账金库 + 资源点产出守恒 + 反刷 + 分红。
+    economy = new EconomyManager(this, factions, EconomyService.defaults());
+    getServer().getMessenger().registerOutgoingPluginChannel(this, EconomyManager.CHANNEL);
+    getServer().getPluginManager().registerEvents(new ResourceHarvestListener(economy), this);
+    var econCommand = getCommand("econ");
+    if (econCommand != null) {
+      EconomyCommand ec = new EconomyCommand(economy);
+      econCommand.setExecutor(ec);
+      econCommand.setTabCompleter(ec);
+    }
+    // 资源点再生：每 30 秒推进一次（领域层内建 30s 冷却，低频任务足够）。
+    economyTask = getServer().getScheduler().runTaskTimerAsynchronously(this,
+        () -> economy.tickRegeneration(), 20L * 30L, 20L * 30L);
+
+    // 据点攻防（玩法②）：宣战/计时/击杀计分/结算归属。
+    siege = new SiegeManager(this, factions, economy, SiegeService.defaults());
+    siege.setTerritoryService(claims.territory());
+    getServer().getPluginManager().registerEvents(new SiegeKillListener(siege), this);
+    var siegeCommand = getCommand("siege");
+    if (siegeCommand != null) {
+      SiegeCommand sc = new SiegeCommand(siege);
+      siegeCommand.setExecutor(sc);
+      siegeCommand.setTabCompleter(sc);
+    }
+    // 战况每秒推进（阶段切换 + 战况下发 + 结算）。
+    siegeTask = getServer().getScheduler().runTaskTimer(this, () -> siege.tick(), 20L, 20L);
+
+    // 阵营任务（玩法③）：共享任务池 + 日常/周常 + 贡献度，领奖入阵营金库。
+    quests = new QuestManager(this, factions, economy);
+    getServer().getPluginManager().registerEvents(new QuestProgressListener(quests), this);
+    var questCommand = getCommand("quest");
+    if (questCommand != null) {
+      QuestCommand qc = new QuestCommand(quests);
+      questCommand.setExecutor(qc);
+      questCommand.setTabCompleter(qc);
+    }
+
+    // 赛季荣耀（玩法④）：积分聚合 + 排行榜 + 周期结算发奖。
+    season = new SeasonManager(this, economy);
+    var seasonCommand = getCommand("season");
+    if (seasonCommand != null) {
+      SeasonCommand scd = new SeasonCommand(season);
+      seasonCommand.setExecutor(scd);
+      seasonCommand.setTabCompleter(scd);
+    }
+    // 赛季结算检查：每 5 分钟一次（结算本身每赛季仅触发一次）。
+    seasonTask = getServer().getScheduler().runTaskTimer(this, () -> season.settleIfNeeded(),
+        20L * 60L, 20L * 300L);
+
+    // 跨服远征（玩法⑤）：本服报名 + 代理撮合 + 战场结算 + 赛季积分。
+    expedition = new ExpeditionManager(this, factions, season);
+    var expMessenger = getServer().getMessenger();
+    expMessenger.registerIncomingPluginChannel(this, ExpeditionManager.PROXY_CHANNEL,
+        new ExpeditionProxyListener(expedition));
+    expMessenger.registerOutgoingPluginChannel(this, ExpeditionManager.PROXY_CHANNEL);
+    var expCommand = getCommand("expedition");
+    if (expCommand != null) {
+      ExpeditionCommand ec = new ExpeditionCommand(expedition);
+      expCommand.setExecutor(ec);
+      expCommand.setTabCompleter(ec);
+    }
+    expeditionTask = getServer().getScheduler().runTaskTimer(this, () -> expedition.tick(), 20L, 20L);
 
     // 个性化死亡播报（融合 CustomDeathMessages 并完善）：彩蛋/伪装/主题/统计/卷轴/签到/红名。
     deathManager = new DeathManager(this);
@@ -235,6 +324,10 @@ public final class NationPlugin extends JavaPlugin {
           progression.fireAchievement(p, com.chaos.nation.core.achievement.AchievementEvent.of(
               com.chaos.nation.core.achievement.AchievementTrigger.TERRITORY_CLAIM));
         }
+        if (season != null) {
+          season.award(p.getUniqueId().toString(),
+              com.chaos.nation.core.season.SeasonService.ScoreSource.TERRITORY, 5);
+        }
       }));
     }
 
@@ -259,6 +352,12 @@ public final class NationPlugin extends JavaPlugin {
                 if (deathManager != null) deathManager.onJoin(player);
                 // 客户端加入后立即下发一次 HUD 联动状态，避免等待定时任务。
                 if (hudBridge != null) hudBridge.sendTo(player);
+                // 经济：下发阵营金库与资源点状态给客户端。
+                if (economy != null) economy.sendStateTo(player);
+                // 任务：下发任务列表。
+                if (quests != null) quests.sendListTo(player);
+                // 赛季：下发赛季状态与荣耀榜。
+                if (season != null) season.sendTo(player);
                 // 模组检测：登记 presence，宽限期到点后再判定（装着模组会先发 Hello，不会误伤）。
                 if (clientModGate != null && clientModGate.enabled()) {
                   clientModGate.onJoin(player);
@@ -282,11 +381,18 @@ public final class NationPlugin extends JavaPlugin {
 
               @EventHandler
               public void onDeath(org.bukkit.event.entity.PlayerDeathEvent event) {
-                if (factions != null) factions.death(event.getEntity().getUniqueId().toString());
+                String uuid = event.getEntity().getUniqueId().toString();
+                if (factions != null) factions.death(uuid);
                 if (progression != null) {
                   progression.fireAchievement(event.getEntity(),
                       com.chaos.nation.core.achievement.AchievementEvent.of(
                           com.chaos.nation.core.achievement.AchievementTrigger.DEATH));
+                }
+                // 赛季积分：击杀者 +据点战分（由 SiegeManager 处理），阵亡者无额外分。
+                var killer = event.getEntity().getKiller();
+                if (killer != null && season != null) {
+                  season.award(killer.getUniqueId().toString(),
+                      com.chaos.nation.core.season.SeasonService.ScoreSource.SIEGE, 10);
                 }
               }
 
@@ -378,6 +484,9 @@ public final class NationPlugin extends JavaPlugin {
       getServer().getMessenger().unregisterIncomingPluginChannel(this, ChatBridge.CHANNEL);
       getServer().getMessenger().unregisterOutgoingPluginChannel(this, ChatBridge.CHANNEL);
       getServer().getMessenger().unregisterOutgoingPluginChannel(this, HudBridge.CHANNEL);
+      getServer().getMessenger().unregisterOutgoingPluginChannel(this, EconomyManager.CHANNEL);
+      getServer().getMessenger().unregisterIncomingPluginChannel(this, ExpeditionManager.PROXY_CHANNEL);
+      getServer().getMessenger().unregisterOutgoingPluginChannel(this, ExpeditionManager.PROXY_CHANNEL);
       if (clientModGate != null && clientModGate.enabled()) {
         getServer().getMessenger().unregisterIncomingPluginChannel(this, ClientModGate.CHANNEL);
         getServer().getMessenger().unregisterOutgoingPluginChannel(this, ClientModGate.CHANNEL);
@@ -386,6 +495,10 @@ public final class NationPlugin extends JavaPlugin {
       // 关闭期注销失败不影响关服。
     }
     if (hudTask != null) hudTask.cancel();
+    if (economyTask != null) economyTask.cancel();
+    if (siegeTask != null) siegeTask.cancel();
+    if (seasonTask != null) seasonTask.cancel();
+    if (expeditionTask != null) expeditionTask.cancel();
     if (flushTask != null) flushTask.cancel();
     if (playtimeTask != null) playtimeTask.cancel();
     if (factionRegenTask != null) factionRegenTask.cancel();
