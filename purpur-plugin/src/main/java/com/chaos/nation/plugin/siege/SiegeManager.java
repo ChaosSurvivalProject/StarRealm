@@ -22,8 +22,8 @@ public final class SiegeManager {
   private final PacketCodec codec = new PacketCodec();
   private final AtomicLong seq = new AtomicLong();
 
-  public SiegeManager(JavaPlugin plugin, FactionService factions, EconomyManager economy,
-                      SiegeService sieges) {
+  public SiegeManager(
+      JavaPlugin plugin, FactionService factions, EconomyManager economy, SiegeService sieges) {
     this.plugin = plugin;
     this.factions = factions;
     this.economy = economy;
@@ -31,8 +31,8 @@ public final class SiegeManager {
   }
 
   /** 宣战：攻方必须是队长权限成员、守方须持有该区块（简化：由命令层校验阵营存在）。 */
-  public SiegeService.Result declare(long attackerFactionId, long defenderFactionId,
-                                     int chunkX, int chunkZ) {
+  public SiegeService.Result declare(
+      long attackerFactionId, long defenderFactionId, int chunkX, int chunkZ) {
     var result = sieges.declare(attackerFactionId, defenderFactionId, chunkX, chunkZ);
     if (result == SiegeService.Result.OK) {
       var s = sieges.siege(sieges.activeSiegeAt(chunkX, chunkZ));
@@ -68,11 +68,22 @@ public final class SiegeManager {
     }
     // 广播结算
     try {
-      var header = new MessageHeader(MessageType.SIEGE_RESULT, seq.incrementAndGet(),
-          System.currentTimeMillis(), 0L, ErrorCode.OK);
-      var r = new SiegePackets.Result(header, c.siegeId(), c.winnerFactionId(),
-          c.ownershipChanged(), c.attackerScore(), c.defenderScore(),
-          c.ownershipChanged() ? "据点已易主" : "防守成功");
+      var header =
+          new MessageHeader(
+              MessageType.SIEGE_RESULT,
+              seq.incrementAndGet(),
+              System.currentTimeMillis(),
+              0L,
+              ErrorCode.OK);
+      var r =
+          new SiegePackets.Result(
+              header,
+              c.siegeId(),
+              c.winnerFactionId(),
+              c.ownershipChanged(),
+              c.attackerScore(),
+              c.defenderScore(),
+              c.ownershipChanged() ? "据点已易主" : "防守成功");
       sendAll(codec.encode(r));
     } catch (Exception ignored) {
     }
@@ -86,12 +97,16 @@ public final class SiegeManager {
     // 找到与这两阵营相关、且发生在击杀点附近的进行中战斗（简化：任一方参与的 ACTIVE 战斗）
     for (SiegeService.Siege s : sieges.all()) {
       if (s.phase() != SiegeService.Phase.ACTIVE) continue;
-      boolean involved = (s.attackerFactionId() == kF && s.defenderFactionId() == vF)
-          || (s.attackerFactionId() == vF && s.defenderFactionId() == kF);
+      boolean involved =
+          (s.attackerFactionId() == kF && s.defenderFactionId() == vF)
+              || (s.attackerFactionId() == vF && s.defenderFactionId() == kF);
       if (!involved) continue;
       boolean attackerIsKiller = s.attackerFactionId() == kF;
-      sieges.recordKill(s.id(), killer.getUniqueId().toString(),
-          victim.getUniqueId().toString(), attackerIsKiller);
+      sieges.recordKill(
+          s.id(),
+          killer.getUniqueId().toString(),
+          victim.getUniqueId().toString(),
+          attackerIsKiller);
       broadcastState(s);
       return;
     }
@@ -100,11 +115,23 @@ public final class SiegeManager {
   private void broadcastDeclare(SiegeService.Siege s) {
     if (s == null) return;
     try {
-      var header = new MessageHeader(MessageType.SIEGE_DECLARE, seq.incrementAndGet(),
-          System.currentTimeMillis(), 0L, ErrorCode.OK);
-      var d = new SiegePackets.Declare(header, s.id(), s.attackerFactionId(),
-          s.defenderFactionId(), s.chunkX(), s.chunkZ(), s.scheduledStartUtc(),
-          s.endUtc() - s.scheduledStartUtc());
+      var header =
+          new MessageHeader(
+              MessageType.SIEGE_DECLARE,
+              seq.incrementAndGet(),
+              System.currentTimeMillis(),
+              0L,
+              ErrorCode.OK);
+      var d =
+          new SiegePackets.Declare(
+              header,
+              s.id(),
+              s.attackerFactionId(),
+              s.defenderFactionId(),
+              s.chunkX(),
+              s.chunkZ(),
+              s.scheduledStartUtc(),
+              s.endUtc() - s.scheduledStartUtc());
       sendAll(codec.encode(d));
     } catch (Exception ignored) {
     }
@@ -112,11 +139,23 @@ public final class SiegeManager {
 
   private void broadcastState(SiegeService.Siege s) {
     try {
-      var header = new MessageHeader(MessageType.SIEGE_STATE, seq.incrementAndGet(),
-          System.currentTimeMillis(), s.version(), ErrorCode.OK);
-      var st = new SiegePackets.State(header, s.id(), s.phase().ordinal(),
-          s.progressPermille(), Math.max(0, s.endUtc() - System.currentTimeMillis()),
-          s.attackerScore(), s.defenderScore(), s.version());
+      var header =
+          new MessageHeader(
+              MessageType.SIEGE_STATE,
+              seq.incrementAndGet(),
+              System.currentTimeMillis(),
+              s.version(),
+              ErrorCode.OK);
+      var st =
+          new SiegePackets.State(
+              header,
+              s.id(),
+              s.phase().ordinal(),
+              s.progressPermille(),
+              Math.max(0, s.endUtc() - System.currentTimeMillis()),
+              s.attackerScore(),
+              s.defenderScore(),
+              s.version());
       sendAll(codec.encode(st));
     } catch (Exception ignored) {
     }

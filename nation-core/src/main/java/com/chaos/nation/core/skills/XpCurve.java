@@ -1,10 +1,9 @@
 package com.chaos.nation.core.skills;
 
 /**
- * 经验曲线：纯函数，参考 mcMMO 的 LINEAR / EXPONENTIAL 公式。
- * LINEAR:    xpForLevel(L) = base + multiplier * (L - 1)
- * EXPONENTIAL: xpForLevel(L) = multiplier * L^2 + base
- * 累计曲线 totalForLevel(L) 为 1..L 之和；等级由二分反查，无需外部依赖。
+ * 经验曲线：纯函数，参考 mcMMO 的 LINEAR / EXPONENTIAL 公式。 LINEAR: xpForLevel(L) = base + multiplier * (L - 1)
+ * EXPONENTIAL: xpForLevel(L) = multiplier * L^2 + base 累计曲线 totalForLevel(L) 为 1..L
+ * 之和；等级由二分反查，无需外部依赖。
  */
 public enum XpCurve {
   LINEAR {
@@ -37,6 +36,7 @@ public enum XpCurve {
   };
 
   public abstract long xpForLevel(int level, double multiplier, long base);
+
   public abstract long totalForLevel(int level, double multiplier, long base);
 
   /** 由累计经验反查等级（0..cap），纯函数。 */

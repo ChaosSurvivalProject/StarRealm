@@ -6,19 +6,27 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * 成就门面服务：服务端权威，事件驱动，纯 Java、可单测。
- * handle() 接收一次行为，更新账本，返回本次新解锁的成就（供适配层发公告/奖励）。
- */
+/** 成就门面服务：服务端权威，事件驱动，纯 Java、可单测。 handle() 接收一次行为，更新账本，返回本次新解锁的成就（供适配层发公告/奖励）。 */
 public final class AchievementService {
   private final AchievementCatalog catalog;
   private final Map<UUID, AchievementLedger> ledgers = new ConcurrentHashMap<>();
 
-  public AchievementService() { this(new AchievementCatalog()); }
-  public AchievementService(AchievementCatalog catalog) { this.catalog = catalog; }
+  public AchievementService() {
+    this(new AchievementCatalog());
+  }
 
-  public AchievementCatalog catalog() { return catalog; }
-  public java.util.Set<UUID> ledgerIds() { return java.util.Set.copyOf(ledgers.keySet()); }
+  public AchievementService(AchievementCatalog catalog) {
+    this.catalog = catalog;
+  }
+
+  public AchievementCatalog catalog() {
+    return catalog;
+  }
+
+  public java.util.Set<UUID> ledgerIds() {
+    return java.util.Set.copyOf(ledgers.keySet());
+  }
+
   public AchievementLedger ledger(UUID playerId) {
     return ledgers.computeIfAbsent(playerId, k -> new AchievementLedger());
   }
@@ -65,7 +73,9 @@ public final class AchievementService {
   }
 
   /** 已解锁数量 / 总数。 */
-  public int unlockedCount(UUID playerId) { return ledger(playerId).unlocked().size(); }
+  public int unlockedCount(UUID playerId) {
+    return ledger(playerId).unlocked().size();
+  }
 
   /** 成就点排行。 */
   public List<Rank> top(int limit) {

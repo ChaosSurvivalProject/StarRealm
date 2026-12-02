@@ -79,9 +79,23 @@ public final class DeathService {
 
   public static Settings defaultSettings() {
     return new Settings(
-        true, true, true, true, true, false, 0.02, false, 3,
-        "<yellow>", "<gold>", "<gold>{killer}</gold>", "<gray>连杀 {streak} · {title}</gray>",
-        "", Map.of(), false, false);
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+        0.02,
+        false,
+        3,
+        "<yellow>",
+        "<gold>",
+        "<gold>{killer}</gold>",
+        "<gray>连杀 {streak} · {title}</gray>",
+        "",
+        Map.of(),
+        false,
+        false);
   }
 
   private final TemplatePool templates;
@@ -113,7 +127,8 @@ public final class DeathService {
     this.renderer = new DeathMessageRenderer();
     this.settings = settings == null ? defaultSettings() : settings;
     this.random = random == null ? new Random() : random;
-    this.resolver = new DeathCauseResolver(templates == null ? java.util.Set.of() : templates.categories());
+    this.resolver =
+        new DeathCauseResolver(templates == null ? java.util.Set.of() : templates.categories());
     streaks.setFirstBloodEnabled(this.settings.firstBloodEnabled());
   }
 
@@ -126,20 +141,31 @@ public final class DeathService {
   public Outcome handleDeath(Input in) {
     if (!settings.enabled()) return null;
 
-    String category = resolver.resolve(
-        in.pvpByPlayer() ? in.killerName() : null,
-        in.damagerTypeKey(),
-        in.damagerCnName(),
-        in.damageCauseName());
+    String category =
+        resolver.resolve(
+            in.pvpByPlayer() ? in.killerName() : null,
+            in.damagerTypeKey(),
+            in.damagerCnName(),
+            in.damageCauseName());
 
     // 快照死亡时的红名状态（罪恶变化前）。
     boolean victimWasRed = sins.isRed(in.victimId(), sinRules);
 
     // 记录死亡点与统计。
-    deathPoints.record(in.victimId(), new DeathPoint(in.world(), in.x(), in.y(), in.z(), in.yaw(), in.pitch()));
-    stats.record(new DeathStats.Record(
-        in.nowMs(), in.victimId(), in.victimName(), category,
-        in.killerId(), in.killerName(), in.world(), in.x(), in.y(), in.z()));
+    deathPoints.record(
+        in.victimId(), new DeathPoint(in.world(), in.x(), in.y(), in.z(), in.yaw(), in.pitch()));
+    stats.record(
+        new DeathStats.Record(
+            in.nowMs(),
+            in.victimId(),
+            in.victimName(),
+            category,
+            in.killerId(),
+            in.killerName(),
+            in.world(),
+            in.x(),
+            in.y(),
+            in.z()));
 
     // 罪恶值变化。
     sins.recordDeath(in.victimId(), sinRules);
@@ -149,7 +175,8 @@ public final class DeathService {
     // 连杀统计（仅 PVP）。
     int streak = pvp ? streaks.recordKill(in.killerId()) : 0;
     streaks.clear(in.victimId());
-    String title = pvp && settings.killStreakEnabled() && streak >= 2 ? streaks.title(streak) : null;
+    String title =
+        pvp && settings.killStreakEnabled() && streak >= 2 ? streaks.title(streak) : null;
 
     // 首杀。
     boolean firstBlood = streaks.consumeFirstBlood() && hasCategory(DeathCause.FIRST_BLOOD.key());
@@ -178,41 +205,70 @@ public final class DeathService {
       template = templates.pick(themed != null ? themed : effectiveCategory);
     }
 
-    DeathMessageRenderer.Context ctx = new DeathMessageRenderer.Context(
-        in.victimName(), settings.playerColor(),
-        in.killerName(), settings.killerColor(),
-        in.weapon(), in.weaponDetail(), in.damage(), in.world(),
-        in.location(), in.fallHeight(), in.factionTag());
+    DeathMessageRenderer.Context ctx =
+        new DeathMessageRenderer.Context(
+            in.victimName(),
+            settings.playerColor(),
+            in.killerName(),
+            settings.killerColor(),
+            in.weapon(),
+            in.weaponDetail(),
+            in.damage(),
+            in.world(),
+            in.location(),
+            in.fallHeight(),
+            in.factionTag());
     String rendered = renderer.render(template, ctx);
 
     String main = null;
     String sub = null;
     if (title != null && settings.killStreakTitleEnabled()) {
-      Map<String, String> ph = Map.of(
-          "player", in.victimName(), "killer", nullToEmpty(in.killerName()),
-          "streak", String.valueOf(streak), "title", title);
+      Map<String, String> ph =
+          Map.of(
+              "player",
+              in.victimName(),
+              "killer",
+              nullToEmpty(in.killerName()),
+              "streak",
+              String.valueOf(streak),
+              "title",
+              title);
       main = renderer.renderWith(settings.titleMainTemplate(), ph);
       sub = renderer.renderWith(settings.titleSubTemplate(), ph);
     }
 
     String feedback = null;
     if (pvp && settings.killerFeedbackEnabled()) {
-      String feedbackKey = victimWasRed && hasCategory(DeathCause.RED_NAME_KILLED.key())
-          ? DeathCause.RED_NAME_KILLED.key()
-          : DeathCause.KILLER_FEEDBACK.key();
+      String feedbackKey =
+          victimWasRed && hasCategory(DeathCause.RED_NAME_KILLED.key())
+              ? DeathCause.RED_NAME_KILLED.key()
+              : DeathCause.KILLER_FEEDBACK.key();
       if (hasCategory(feedbackKey)) {
         feedback = renderer.render(templates.pick(feedbackKey), ctx);
       }
     }
 
     return new Outcome(
-        effectiveCategory, rendered, main, sub, firstBlood, victimWasRed, streak, feedback, resolver);
+        effectiveCategory,
+        rendered,
+        main,
+        sub,
+        firstBlood,
+        victimWasRed,
+        streak,
+        feedback,
+        resolver);
   }
 
   private String randomDisguise() {
-    List<String> keys = List.of(
-        DeathCause.FALL.key(), DeathCause.FIRE.key(), DeathCause.EXPLOSION.key(),
-        DeathCause.DROWNING.key(), DeathCause.LIGHTNING.key(), DeathCause.MONSTER.key());
+    List<String> keys =
+        List.of(
+            DeathCause.FALL.key(),
+            DeathCause.FIRE.key(),
+            DeathCause.EXPLOSION.key(),
+            DeathCause.DROWNING.key(),
+            DeathCause.LIGHTNING.key(),
+            DeathCause.MONSTER.key());
     return keys.get(random.nextInt(keys.size()));
   }
 
@@ -232,7 +288,9 @@ public final class DeathService {
   }
 
   /** 当前连杀数（供成就系统联动查询）。 */
-  public int streak(UUID playerId) { return streaks.current(playerId); }
+  public int streak(UUID playerId) {
+    return streaks.current(playerId);
+  }
 
   private static String nullToEmpty(String s) {
     return s == null ? "" : s;

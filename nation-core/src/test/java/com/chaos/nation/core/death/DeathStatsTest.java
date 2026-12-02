@@ -7,8 +7,8 @@ import org.junit.jupiter.api.Test;
 
 class DeathStatsTest {
   private DeathStats.Record rec(UUID victim, String cat, long t) {
-    return new DeathStats.Record(t, victim, victim.toString().substring(0, 5), cat,
-        null, null, "world", 0, 0, 0);
+    return new DeathStats.Record(
+        t, victim, victim.toString().substring(0, 5), cat, null, null, "world", 0, 0, 0);
   }
 
   @Test
@@ -54,8 +54,8 @@ class DeathStatsTest {
     UUID p = UUID.randomUUID();
     stats.record(rec(p, "fall", 1));
     var restored = new DeathStats();
-    restored.restore(stats.snapshotRecent(),
-        java.util.Map.of(p.toString(), 1), java.util.Map.of("fall", 1), 1);
+    restored.restore(
+        stats.snapshotRecent(), java.util.Map.of(p.toString(), 1), java.util.Map.of("fall", 1), 1);
     assertEquals(1, restored.totalDeaths());
     assertEquals(1, restored.deathsOf(p));
   }

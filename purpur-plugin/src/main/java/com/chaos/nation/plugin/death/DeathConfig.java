@@ -16,7 +16,8 @@ import org.bukkit.configuration.file.YamlConfiguration;
 
 /** 死亡播报配置读取器：把 death.yml 的结构读取为领域层不可变配置 + Bukkit 音效/物品参数。 */
 public final class DeathConfig {
-  public record SoundSettings(boolean enabled, Sound sound, float volume, float pitch, String target) {}
+  public record SoundSettings(
+      boolean enabled, Sound sound, float volume, float pitch, String target) {}
 
   public record KillEffectSettings(
       boolean enabled,
@@ -33,9 +34,16 @@ public final class DeathConfig {
 
   public record ScrollDisplay(String name, List<String> lore, String material) {}
 
-  public record CheckinSettings(boolean enabled, double chanceProtect, double chanceRecall,
-      double chanceTown, String successMessage, String alreadyMessage,
-      boolean joinHint, String joinHintMessage, String joinHintBedrock) {}
+  public record CheckinSettings(
+      boolean enabled,
+      double chanceProtect,
+      double chanceRecall,
+      double chanceTown,
+      String successMessage,
+      String alreadyMessage,
+      boolean joinHint,
+      String joinHintMessage,
+      String joinHintBedrock) {}
 
   public record RecipeSettings(boolean enabled, boolean autoDiscover, boolean joinHint) {}
 
@@ -75,12 +83,14 @@ public final class DeathConfig {
     Map<Integer, String> titleMap = new TreeMap<>();
     var titleSection = cfg.getConfigurationSection(s + "kill-streak.titles");
     if (titleSection != null) {
-      titleSection.getKeys(false).forEach(k -> {
-        try {
-          titleMap.put(Integer.parseInt(k), titleSection.getString(k, ""));
-        } catch (NumberFormatException ignored) {
-        }
-      });
+      titleSection
+          .getKeys(false)
+          .forEach(k -> {
+            try {
+              titleMap.put(Integer.parseInt(k), titleSection.getString(k, ""));
+            } catch (NumberFormatException ignored) {
+            }
+          });
     }
     streaks.setTitles(titleMap);
 
@@ -89,7 +99,9 @@ public final class DeathConfig {
     var themeDate = cfg.getConfigurationSection(s + "themes.by-date");
     String thisYear = String.valueOf(java.time.Year.now().getValue());
     if (themeDate != null) {
-      themeDate.getKeys(false).forEach(k -> themeByDate.put(thisYear + "-" + k, themeDate.getString(k, "")));
+      themeDate
+          .getKeys(false)
+          .forEach(k -> themeByDate.put(thisYear + "-" + k, themeDate.getString(k, "")));
     }
 
     this.settings =
@@ -106,7 +118,8 @@ public final class DeathConfig {
             cfg.getString(s + "player-name-color", "<yellow>"),
             cfg.getString(s + "killer-name-color", "<red>"),
             cfg.getString(s + "kill-streak.title-main", "<gold><bold>{title}</bold></gold>"),
-            cfg.getString(s + "kill-streak.title-sub", "<red>{killer}</red> <gray>达成 {streak} 连杀</gray>"),
+            cfg.getString(
+                s + "kill-streak.title-sub", "<red>{killer}</red> <gray>达成 {streak} 连杀</gray>"),
             cfg.getString(s + "themes.active", ""),
             Map.copyOf(themeByDate),
             cfg.getBoolean(s + "console-log-reason", false),
@@ -251,15 +264,47 @@ public final class DeathConfig {
     return cfg;
   }
 
-  public DeathService.Settings settings() { return settings; }
-  public SinLedger.Rules sinRules() { return sinRules; }
-  public TemplatePool templates() { return templates; }
-  public KillStreakTracker streaks() { return streaks; }
-  public SoundSettings deathSound() { return deathSound; }
-  public KillEffectSettings killEffect() { return killEffect; }
-  public CheckinSettings checkin() { return checkin; }
-  public RecipeSettings recipes() { return recipes; }
-  public String broadcastMode() { return broadcastMode; }
-  public double nearbyRadius() { return nearbyRadius; }
-  public List<String> deathCommands() { return deathCommands; }
+  public DeathService.Settings settings() {
+    return settings;
+  }
+
+  public SinLedger.Rules sinRules() {
+    return sinRules;
+  }
+
+  public TemplatePool templates() {
+    return templates;
+  }
+
+  public KillStreakTracker streaks() {
+    return streaks;
+  }
+
+  public SoundSettings deathSound() {
+    return deathSound;
+  }
+
+  public KillEffectSettings killEffect() {
+    return killEffect;
+  }
+
+  public CheckinSettings checkin() {
+    return checkin;
+  }
+
+  public RecipeSettings recipes() {
+    return recipes;
+  }
+
+  public String broadcastMode() {
+    return broadcastMode;
+  }
+
+  public double nearbyRadius() {
+    return nearbyRadius;
+  }
+
+  public List<String> deathCommands() {
+    return deathCommands;
+  }
 }

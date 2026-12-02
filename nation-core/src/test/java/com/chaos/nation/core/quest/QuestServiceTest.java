@@ -58,7 +58,8 @@ class QuestServiceTest {
 
   @Test
   void weeklyPeriod_independentOfDaily() {
-    long weekly = quests.register(QuestService.Kind.KILL, "周常击杀", 5, 500, QuestService.Period.WEEKLY);
+    long weekly =
+        quests.register(QuestService.Kind.KILL, "周常击杀", 5, 500, QuestService.Period.WEEKLY);
     quests.advance("p1", weekly, 5);
     assertEquals(500L, quests.claim("p1", weekly));
     // 跨天不影响周常
@@ -68,9 +69,11 @@ class QuestServiceTest {
 
   @Test
   void invalidRegistration_rejected() {
-    assertThrows(IllegalArgumentException.class,
+    assertThrows(
+        IllegalArgumentException.class,
         () -> quests.register(QuestService.Kind.GUARD, "", 10, 100, QuestService.Period.DAILY));
-    assertThrows(IllegalArgumentException.class,
+    assertThrows(
+        IllegalArgumentException.class,
         () -> quests.register(QuestService.Kind.GUARD, "守卫", 0, 100, QuestService.Period.DAILY));
   }
 }

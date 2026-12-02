@@ -1,9 +1,10 @@
 package com.chaos.nation.core.achievement;
 
-import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+
 import java.util.List;
 import java.util.UUID;
-import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.Test;
 
 class AchievementTest {
   private final AchievementService service = new AchievementService();
@@ -12,18 +13,23 @@ class AchievementTest {
   @Test
   void catalogHas70PlusAchievementsAndUniqueIds() {
     assertTrue(service.catalog().size() >= 70, "成就应有 70+ 项，实际 " + service.catalog().size());
-    assertEquals(service.catalog().size(), service.catalog().all().stream().map(Achievement::id).distinct().count());
+    assertEquals(
+        service.catalog().size(),
+        service.catalog().all().stream().map(Achievement::id).distinct().count());
   }
 
   @Test
   void counterAchievementUnlocksOnceAtThreshold() {
-    List<Achievement> first = service.handle(p, AchievementEvent.amount(AchievementTrigger.ENTITY_KILL, null, 99));
+    List<Achievement> first =
+        service.handle(p, AchievementEvent.amount(AchievementTrigger.ENTITY_KILL, null, 99));
     assertTrue(first.isEmpty(), "99 次不应解锁 100 次成就");
-    List<Achievement> second = service.handle(p, AchievementEvent.amount(AchievementTrigger.ENTITY_KILL, null, 1));
+    List<Achievement> second =
+        service.handle(p, AchievementEvent.amount(AchievementTrigger.ENTITY_KILL, null, 1));
     assertEquals(1, second.size());
     assertEquals("combat.kill100", second.get(0).id());
     assertTrue(second.get(0) == service.catalog().get("combat.kill100"));
-    List<Achievement> third = service.handle(p, AchievementEvent.of(AchievementTrigger.ENTITY_KILL));
+    List<Achievement> third =
+        service.handle(p, AchievementEvent.of(AchievementTrigger.ENTITY_KILL));
     assertTrue(third.isEmpty(), "已解锁不应重复发放");
   }
 
@@ -37,10 +43,12 @@ class AchievementTest {
   @Test
   void prerequisiteBlocksUntilMet() {
     // 为民除害需要首杀作为前置
-    List<Achievement> blocked = service.handle(p, AchievementEvent.of(AchievementTrigger.RED_NAME_KILLED));
+    List<Achievement> blocked =
+        service.handle(p, AchievementEvent.of(AchievementTrigger.RED_NAME_KILLED));
     assertTrue(blocked.isEmpty(), "前置未满足不应解锁");
     service.handle(p, AchievementEvent.of(AchievementTrigger.FIRST_BLOOD));
-    List<Achievement> got = service.handle(p, AchievementEvent.of(AchievementTrigger.RED_NAME_KILLED));
+    List<Achievement> got =
+        service.handle(p, AchievementEvent.of(AchievementTrigger.RED_NAME_KILLED));
     assertEquals(1, got.size());
     assertEquals("combat.redname", got.get(0).id());
   }

@@ -32,9 +32,7 @@ public final class EconomyCommand implements CommandExecutor, org.bukkit.command
       case "balance" -> player.sendMessage("§6[阵营金库] §f" + manager.balanceText(factionId));
       case "dividend" -> {
         var payout = manager.economy().dividend(factionId, player.getUniqueId().toString());
-        player.sendMessage(payout.isZero()
-            ? "§7金库暂无可分红余额。"
-            : "§a分红到账: " + payout + " 元");
+        player.sendMessage(payout.isZero() ? "§7金库暂无可分红余额。" : "§a分红到账: " + payout + " 元");
       }
       case "site" -> {
         Long siteId = manager.siteAt(player.getChunk().getX(), player.getChunk().getZ());
@@ -42,9 +40,14 @@ public final class EconomyCommand implements CommandExecutor, org.bukkit.command
           player.sendMessage("§7当前区块没有资源点。");
         } else {
           ResourceSite s = manager.economy().site(siteId);
-          player.sendMessage("§6[资源点] §f" + s.kind().display()
-              + " 储量 " + s.remaining() + "/" + s.capacity()
-              + " — 右键采集（需属于你的阵营）");
+          player.sendMessage(
+              "§6[资源点] §f"
+                  + s.kind().display()
+                  + " 储量 "
+                  + s.remaining()
+                  + "/"
+                  + s.capacity()
+                  + " — 右键采集（需属于你的阵营）");
         }
       }
       case "sites" -> player.sendMessage(manager.sitesSummary(factionId));
@@ -60,7 +63,8 @@ public final class EconomyCommand implements CommandExecutor, org.bukkit.command
   }
 
   @Override
-  public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+  public List<String> onTabComplete(
+      CommandSender sender, Command command, String alias, String[] args) {
     return args.length == 1 ? List.of("balance", "dividend", "site", "sites", "help") : List.of();
   }
 }

@@ -19,8 +19,13 @@ public enum AchievementRank {
     this.title = title;
   }
 
-  public int minPoints() { return minPoints; }
-  public String title() { return title; }
+  public int minPoints() {
+    return minPoints;
+  }
+
+  public String title() {
+    return title;
+  }
 
   public static AchievementRank of(int points) {
     AchievementRank result = NOVICE;

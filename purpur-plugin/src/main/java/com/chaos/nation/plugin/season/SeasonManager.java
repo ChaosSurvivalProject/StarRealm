@@ -39,11 +39,24 @@ public final class SeasonManager {
   /** 进服下发赛季状态 + 排行榜。 */
   public void sendTo(Player player) {
     try {
-      var h = new MessageHeader(MessageType.SEASON_STATE, seq.incrementAndGet(),
-          System.currentTimeMillis(), version.get(), ErrorCode.OK);
-      player.sendPluginMessage(plugin, CHANNEL, codec.encode(new SeasonPackets.State(h,
-          seasons.currentSeason(), seasons.remainingMs(), seasons.totalScore(player.getUniqueId().toString()),
-          seasons.rankOf(player.getUniqueId().toString()), version.get())));
+      var h =
+          new MessageHeader(
+              MessageType.SEASON_STATE,
+              seq.incrementAndGet(),
+              System.currentTimeMillis(),
+              version.get(),
+              ErrorCode.OK);
+      player.sendPluginMessage(
+          plugin,
+          CHANNEL,
+          codec.encode(
+              new SeasonPackets.State(
+                  h,
+                  seasons.currentSeason(),
+                  seasons.remainingMs(),
+                  seasons.totalScore(player.getUniqueId().toString()),
+                  seasons.rankOf(player.getUniqueId().toString()),
+                  version.get())));
       sendBoard(player);
     } catch (Exception ignored) {
     }
@@ -56,15 +69,23 @@ public final class SeasonManager {
     long[] scores = new long[n];
     int[] ranks = new int[n];
     for (int i = 0; i < n; i++) {
-      names[i] = Bukkit.getOfflinePlayer(java.util.UUID.fromString(board.get(i).playerUuid())).getName();
+      names[i] =
+          Bukkit.getOfflinePlayer(java.util.UUID.fromString(board.get(i).playerUuid())).getName();
       if (names[i] == null) names[i] = board.get(i).playerUuid().substring(0, 8);
       scores[i] = board.get(i).total();
       ranks[i] = i + 1;
     }
     try {
-      var h = new MessageHeader(MessageType.SEASON_BOARD, seq.incrementAndGet(),
-          System.currentTimeMillis(), version.get(), ErrorCode.OK);
-      player.sendPluginMessage(plugin, CHANNEL,
+      var h =
+          new MessageHeader(
+              MessageType.SEASON_BOARD,
+              seq.incrementAndGet(),
+              System.currentTimeMillis(),
+              version.get(),
+              ErrorCode.OK);
+      player.sendPluginMessage(
+          plugin,
+          CHANNEL,
           codec.encode(new SeasonPackets.Board(h, names, scores, ranks, version.get())));
     } catch (Exception ignored) {
     }
@@ -84,14 +105,29 @@ public final class SeasonManager {
           economy.economy().creditExternal(factionId, Money.of(s.rewardUnits()), "赛季奖励");
         }
         try {
-          var h = new MessageHeader(MessageType.SEASON_REWARD, seq.incrementAndGet(),
-              System.currentTimeMillis(), 0L, ErrorCode.OK);
-          player.sendPluginMessage(plugin, CHANNEL,
-              codec.encode(new SeasonPackets.Reward(h, s.seasonNumber(), s.rank(), s.title(), s.rewardUnits())));
+          var h =
+              new MessageHeader(
+                  MessageType.SEASON_REWARD,
+                  seq.incrementAndGet(),
+                  System.currentTimeMillis(),
+                  0L,
+                  ErrorCode.OK);
+          player.sendPluginMessage(
+              plugin,
+              CHANNEL,
+              codec.encode(
+                  new SeasonPackets.Reward(
+                      h, s.seasonNumber(), s.rank(), s.title(), s.rewardUnits())));
         } catch (Exception ignored) {
         }
-        player.sendMessage("§6[赛季结算] §f第 " + s.seasonNumber() + " 赛季 第 " + s.rank()
-            + " 名 — 称号「" + s.title() + "」");
+        player.sendMessage(
+            "§6[赛季结算] §f第 "
+                + s.seasonNumber()
+                + " 赛季 第 "
+                + s.rank()
+                + " 名 — 称号「"
+                + s.title()
+                + "」");
       }
     }
     return settlements.size();

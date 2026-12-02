@@ -36,11 +36,15 @@ class ModProtocolTest {
     MessageHeader h = MessageHeader.of(MessageType.MOD_NOTICE, 9L, 0L);
     var n =
         new ModPackets.Notice(
-            h, "请安装客户端模组", "https://github.com/ChaosSurvivalProject/StarRealm/releases",
-            false, "nation-1");
+            h,
+            "请安装客户端模组",
+            "https://github.com/ChaosSurvivalProject/StarRealm/releases",
+            false,
+            "nation-1");
     var out = (ModPackets.Notice) codec.decode(codec.encode(n));
     assertThat(out.message()).isEqualTo("请安装客户端模组");
-    assertThat(out.downloadUrl()).isEqualTo("https://github.com/ChaosSurvivalProject/StarRealm/releases");
+    assertThat(out.downloadUrl())
+        .isEqualTo("https://github.com/ChaosSurvivalProject/StarRealm/releases");
     assertThat(out.required()).isFalse();
     assertThat(out.serverId()).isEqualTo("nation-1");
   }

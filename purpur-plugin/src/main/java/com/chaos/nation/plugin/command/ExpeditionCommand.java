@@ -36,8 +36,15 @@ public final class ExpeditionCommand implements CommandExecutor, org.bukkit.comm
           player.sendMessage("§7当前没有进行中的远征战场。");
         } else {
           for (var b : battles) {
-            player.sendMessage("§6[远征#" + b.expeditionId() + "] §f阶段=" + b.phase()
-                + " 比分=" + b.attackerScore() + ":" + b.defenderScore());
+            player.sendMessage(
+                "§6[远征#"
+                    + b.expeditionId()
+                    + "] §f阶段="
+                    + b.phase()
+                    + " 比分="
+                    + b.attackerScore()
+                    + ":"
+                    + b.defenderScore());
           }
         }
       }
@@ -51,7 +58,8 @@ public final class ExpeditionCommand implements CommandExecutor, org.bukkit.comm
   }
 
   @Override
-  public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+  public List<String> onTabComplete(
+      CommandSender sender, Command command, String alias, String[] args) {
     return args.length == 1 ? List.of("signup", "status", "help") : List.of();
   }
 }

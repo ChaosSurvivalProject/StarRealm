@@ -5,19 +5,27 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * 单个玩家的成就账本：记录各成就计数进度、已解锁集合、累计成就点。
- * 纯 Java，便于持久化与单测。
- */
+/** 单个玩家的成就账本：记录各成就计数进度、已解锁集合、累计成就点。 纯 Java，便于持久化与单测。 */
 public final class AchievementLedger {
   private final Map<String, Long> counters = new HashMap<>();
   private final Set<String> unlocked = new HashSet<>();
   private int points;
 
-  public long counter(String id) { return counters.getOrDefault(id, 0L); }
-  public Set<String> unlocked() { return Set.copyOf(unlocked); }
-  public boolean has(String id) { return unlocked.contains(id); }
-  public int points() { return points; }
+  public long counter(String id) {
+    return counters.getOrDefault(id, 0L);
+  }
+
+  public Set<String> unlocked() {
+    return Set.copyOf(unlocked);
+  }
+
+  public boolean has(String id) {
+    return unlocked.contains(id);
+  }
+
+  public int points() {
+    return points;
+  }
 
   /** 累加计数；返回本次是否首次达到目标值。 */
   public boolean advance(String id, long delta, long target) {
@@ -28,7 +36,9 @@ public final class AchievementLedger {
   }
 
   /** 一次性解锁。 */
-  public boolean unlockOnce(String id) { return unlocked.add(id); }
+  public boolean unlockOnce(String id) {
+    return unlocked.add(id);
+  }
 
   public void mark(String id, int pointReward) {
     if (unlocked.add(id)) points += pointReward;

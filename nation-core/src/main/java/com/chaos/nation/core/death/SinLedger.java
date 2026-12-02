@@ -8,8 +8,7 @@ import java.util.UUID;
 /**
  * 罪恶值账本（纯 Java）：击杀加值、死亡减免/洗白、按时间戳消退、状态判定。
  *
- * <p>原插件缺陷：状态判定与 Bukkit 强耦合、消退遗留余数处理分散。本类把纯规则收敛到领域层，
- * 注入时间戳（Clock），可完整单测；外显（计分板/发光）留给 Bukkit 适配层。
+ * <p>原插件缺陷：状态判定与 Bukkit 强耦合、消退遗留余数处理分散。本类把纯规则收敛到领域层， 注入时间戳（Clock），可完整单测；外显（计分板/发光）留给 Bukkit 适配层。
  */
 public final class SinLedger {
   public enum State {
@@ -67,7 +66,10 @@ public final class SinLedger {
 
   /** 应用时间消退：按 lastDecay 起经过的完整间隔数扣减，保留余数到下次。 */
   public boolean applyDecay(Rules r) {
-    if (!r.enabled() || !r.decayEnabled() || r.decayAmount() <= 0 || r.decayIntervalSeconds() <= 0) {
+    if (!r.enabled()
+        || !r.decayEnabled()
+        || r.decayAmount() <= 0
+        || r.decayIntervalSeconds() <= 0) {
       return false;
     }
     boolean changed = false;
@@ -77,7 +79,12 @@ public final class SinLedger {
       long elapsed = r.nowMs() - en.lastDecayMs();
       if (elapsed < intervalMs) continue;
       long intervals = elapsed / intervalMs;
-      int next = Math.max(0, en.sin() - Math.multiplyExact(r.decayAmount(), (int) Math.min(intervals, Integer.MAX_VALUE)));
+      int next =
+          Math.max(
+              0,
+              en.sin()
+                  - Math.multiplyExact(
+                      r.decayAmount(), (int) Math.min(intervals, Integer.MAX_VALUE)));
       long newLast = en.lastDecayMs() + intervals * intervalMs;
       entries.put(e.getKey(), new Entry(next, newLast));
       changed = true;
@@ -103,7 +110,8 @@ public final class SinLedger {
   }
 
   public int warnLine(Rules r) {
-    return (int) Math.floor(Math.max(1, r.redThreshold()) * Math.max(0.0, Math.min(1.0, r.warningRatio())));
+    return (int)
+        Math.floor(Math.max(1, r.redThreshold()) * Math.max(0.0, Math.min(1.0, r.warningRatio())));
   }
 
   public int remainingToRed(UUID id, Rules r) {
@@ -139,7 +147,8 @@ public final class SinLedger {
   /** 导出快照（供 YAML/持久化适配层写入）。 */
   public Map<String, int[]> exportSnapshot() {
     Map<String, int[]> out = new LinkedHashMap<>();
-    entries.forEach((id, e) -> out.put(id.toString(), new int[] {e.sin(), Math.toIntExact(e.lastDecayMs() / 1000L)}));
+    entries.forEach((id, e) ->
+        out.put(id.toString(), new int[] {e.sin(), Math.toIntExact(e.lastDecayMs() / 1000L)}));
     return out;
   }
 

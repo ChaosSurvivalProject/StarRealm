@@ -1,48 +1,50 @@
 package com.chaos.nation.plugin;
 
 import com.chaos.nation.core.chat.ChatService;
+import com.chaos.nation.core.economy.EconomyService;
 import com.chaos.nation.core.faction.FactionService;
 import com.chaos.nation.core.faction.PowerRules;
+import com.chaos.nation.core.siege.SiegeService;
 import com.chaos.nation.core.territory.TerritoryClaimService;
 import com.chaos.nation.plugin.chat.ChatBridge;
 import com.chaos.nation.plugin.command.ChatCommand;
+import com.chaos.nation.plugin.command.CityCommand;
+import com.chaos.nation.plugin.command.EconomyCommand;
+import com.chaos.nation.plugin.command.ExpeditionCommand;
+import com.chaos.nation.plugin.command.FactionCommand;
+import com.chaos.nation.plugin.command.NationCommand;
+import com.chaos.nation.plugin.command.QuestCommand;
+import com.chaos.nation.plugin.command.RadioCommand;
+import com.chaos.nation.plugin.command.SeasonCommand;
+import com.chaos.nation.plugin.command.SiegeCommand;
+import com.chaos.nation.plugin.command.StarRealmCommand;
+import com.chaos.nation.plugin.config.PluginConfig;
 import com.chaos.nation.plugin.death.DeathManager;
+import com.chaos.nation.plugin.economy.EconomyManager;
+import com.chaos.nation.plugin.economy.ResourceHarvestListener;
+import com.chaos.nation.plugin.expedition.ExpeditionManager;
+import com.chaos.nation.plugin.expedition.ExpeditionProxyListener;
+import com.chaos.nation.plugin.hud.HudBridge;
+import com.chaos.nation.plugin.mod.ClientModGate;
 import com.chaos.nation.plugin.progress.ProgressCommand;
 import com.chaos.nation.plugin.progress.ProgressConfig;
 import com.chaos.nation.plugin.progress.ProgressionManager;
+import com.chaos.nation.plugin.quest.QuestManager;
+import com.chaos.nation.plugin.quest.QuestProgressListener;
+import com.chaos.nation.plugin.season.SeasonManager;
+import com.chaos.nation.plugin.service.ClaimService;
+import com.chaos.nation.plugin.service.ExplorationService;
+import com.chaos.nation.plugin.service.RadioJoinPrompt;
+import com.chaos.nation.plugin.siege.SiegeKillListener;
+import com.chaos.nation.plugin.siege.SiegeManager;
+import com.chaos.nation.plugin.worldgen.CityChunkPopulator;
+import com.chaos.nation.plugin.worldgen.WorldGenManager;
 import com.chaos.nation.store.DriverManagerDataSource;
 import com.chaos.nation.store.FactionSnapshot;
 import com.chaos.nation.store.FactionSnapshotRepository;
 import com.chaos.nation.store.FactionStateAssembler;
 import com.chaos.nation.store.InMemoryFactionRepository;
 import com.chaos.nation.store.JdbcFactionRepository;
-import com.chaos.nation.plugin.command.FactionCommand;
-import com.chaos.nation.plugin.command.NationCommand;
-import com.chaos.nation.plugin.command.RadioCommand;
-import com.chaos.nation.plugin.config.PluginConfig;
-import com.chaos.nation.plugin.hud.HudBridge;
-import com.chaos.nation.plugin.mod.ClientModGate;
-import com.chaos.nation.plugin.economy.EconomyManager;
-import com.chaos.nation.plugin.economy.ResourceHarvestListener;
-import com.chaos.nation.core.economy.EconomyService;
-import com.chaos.nation.core.siege.SiegeService;
-import com.chaos.nation.core.season.SeasonService;
-import com.chaos.nation.plugin.siege.SiegeManager;
-import com.chaos.nation.plugin.siege.SiegeKillListener;
-import com.chaos.nation.plugin.command.SiegeCommand;
-import com.chaos.nation.plugin.quest.QuestManager;
-import com.chaos.nation.plugin.quest.QuestProgressListener;
-import com.chaos.nation.plugin.season.SeasonManager;
-import com.chaos.nation.plugin.expedition.ExpeditionManager;
-import com.chaos.nation.plugin.expedition.ExpeditionProxyListener;
-import com.chaos.nation.plugin.command.ExpeditionCommand;
-import com.chaos.nation.plugin.command.SeasonCommand;
-import com.chaos.nation.plugin.command.QuestCommand;
-import com.chaos.nation.plugin.command.EconomyCommand;
-import com.chaos.nation.plugin.command.StarRealmCommand;
-import com.chaos.nation.plugin.service.ClaimService;
-import com.chaos.nation.plugin.service.ExplorationService;
-import com.chaos.nation.plugin.service.RadioJoinPrompt;
 import java.util.logging.Level;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -80,6 +82,7 @@ public final class NationPlugin extends JavaPlugin {
   private BukkitTask playtimeTask;
   private BukkitTask flushTask;
   private BukkitTask factionRegenTask;
+  private WorldGenManager worldGen;
   private final ProtocolCapability capability = new ProtocolCapability();
 
   @Override
@@ -105,8 +108,12 @@ public final class NationPlugin extends JavaPlugin {
         starCommand.setExecutor(cmd);
         starCommand.setTabCompleter(cmd);
       }
-      getLogger().info("[StarRealm] 客户端模组检测已启用：宽限期="
-          + config.clientMod().graceSeconds() + "s，下载页=" + config.clientMod().downloadUrl());
+      getLogger()
+          .info(
+              "[StarRealm] 客户端模组检测已启用：宽限期="
+                  + config.clientMod().graceSeconds()
+                  + "s，下载页="
+                  + config.clientMod().downloadUrl());
     }
 
     // 单区块占领服务：内存领域操作同步完成，落库/广播异步批处理。
@@ -133,8 +140,11 @@ public final class NationPlugin extends JavaPlugin {
       econCommand.setTabCompleter(ec);
     }
     // 资源点再生：每 30 秒推进一次（领域层内建 30s 冷却，低频任务足够）。
-    economyTask = getServer().getScheduler().runTaskTimerAsynchronously(this,
-        () -> economy.tickRegeneration(), 20L * 30L, 20L * 30L);
+    economyTask =
+        getServer()
+            .getScheduler()
+            .runTaskTimerAsynchronously(
+                this, () -> economy.tickRegeneration(), 20L * 30L, 20L * 30L);
 
     // 据点攻防（玩法②）：宣战/计时/击杀计分/结算归属。
     siege = new SiegeManager(this, factions, economy, SiegeService.defaults());
@@ -168,14 +178,16 @@ public final class NationPlugin extends JavaPlugin {
       seasonCommand.setTabCompleter(scd);
     }
     // 赛季结算检查：每 5 分钟一次（结算本身每赛季仅触发一次）。
-    seasonTask = getServer().getScheduler().runTaskTimer(this, () -> season.settleIfNeeded(),
-        20L * 60L, 20L * 300L);
+    seasonTask =
+        getServer()
+            .getScheduler()
+            .runTaskTimer(this, () -> season.settleIfNeeded(), 20L * 60L, 20L * 300L);
 
     // 跨服远征（玩法⑤）：本服报名 + 代理撮合 + 战场结算 + 赛季积分。
     expedition = new ExpeditionManager(this, factions, season);
     var expMessenger = getServer().getMessenger();
-    expMessenger.registerIncomingPluginChannel(this, ExpeditionManager.PROXY_CHANNEL,
-        new ExpeditionProxyListener(expedition));
+    expMessenger.registerIncomingPluginChannel(
+        this, ExpeditionManager.PROXY_CHANNEL, new ExpeditionProxyListener(expedition));
     expMessenger.registerOutgoingPluginChannel(this, ExpeditionManager.PROXY_CHANNEL);
     var expCommand = getCommand("expedition");
     if (expCommand != null) {
@@ -183,7 +195,8 @@ public final class NationPlugin extends JavaPlugin {
       expCommand.setExecutor(ec);
       expCommand.setTabCompleter(ec);
     }
-    expeditionTask = getServer().getScheduler().runTaskTimer(this, () -> expedition.tick(), 20L, 20L);
+    expeditionTask =
+        getServer().getScheduler().runTaskTimer(this, () -> expedition.tick(), 20L, 20L);
 
     // 个性化死亡播报（融合 CustomDeathMessages 并完善）：彩蛋/伪装/主题/统计/卷轴/签到/红名。
     deathManager = new DeathManager(this);
@@ -204,49 +217,63 @@ public final class NationPlugin extends JavaPlugin {
     // HUD 联动（融合 InfoHUD 并精修）：服务端权威下发阵营/技能/成就/红名到 Fabric 客户端。
     var hudMessenger = getServer().getMessenger();
     hudMessenger.registerOutgoingPluginChannel(this, HudBridge.CHANNEL);
-    hudBridge = new HudBridge(this,
-        p -> {
-          var m = factions.member(p.getUniqueId().toString());
-          return m == null ? "" : "#" + m.factionId();
-        },
-        p -> {
-          var book = progression.skills().book(p.getUniqueId());
-          // 取等级最高的 3 个技能作为摘要。
-          var all = com.chaos.nation.core.skills.SkillType.values();
-          var ranked = java.util.Arrays.stream(all)
-              .sorted(java.util.Comparator.comparingInt((com.chaos.nation.core.skills.SkillType t)
-                  -> book.level(t)).reversed())
-              .limit(3)
-              .toList();
-          StringBuilder sb = new StringBuilder();
-          for (var t : ranked) {
-            int lv = book.level(t);
-            if (lv <= 0) continue;
-            if (sb.length() > 0) sb.append(" ");
-            sb.append(t.displayName()).append(lv);
-          }
-          return sb.toString();
-        },
-        p -> {
-          int pts = progression.achievements().ledger(p.getUniqueId()).points();
-          return com.chaos.nation.core.achievement.AchievementRank.of(pts).title();
-        },
-        p -> deathManager != null && deathManager.sins().isRed(
-            p.getUniqueId(), deathManager.config().sinRules()),
-        config.server().serverId());
-    hudTask = getServer().getScheduler().runTaskTimerAsynchronously(this,
-        () -> hudBridge.broadcastAll(), 20L, 40L); // 每 2 秒下发一次
+    hudBridge =
+        new HudBridge(
+            this,
+            p -> {
+              var m = factions.member(p.getUniqueId().toString());
+              return m == null ? "" : "#" + m.factionId();
+            },
+            p -> {
+              var book = progression.skills().book(p.getUniqueId());
+              // 取等级最高的 3 个技能作为摘要。
+              var all = com.chaos.nation.core.skills.SkillType.values();
+              var ranked =
+                  java.util.Arrays.stream(all)
+                      .sorted(
+                          java.util.Comparator.comparingInt(
+                                  (com.chaos.nation.core.skills.SkillType t) -> book.level(t))
+                              .reversed())
+                      .limit(3)
+                      .toList();
+              StringBuilder sb = new StringBuilder();
+              for (var t : ranked) {
+                int lv = book.level(t);
+                if (lv <= 0) continue;
+                if (sb.length() > 0) sb.append(" ");
+                sb.append(t.displayName()).append(lv);
+              }
+              return sb.toString();
+            },
+            p -> {
+              int pts = progression.achievements().ledger(p.getUniqueId()).points();
+              return com.chaos.nation.core.achievement.AchievementRank.of(pts).title();
+            },
+            p ->
+                deathManager != null
+                    && deathManager.sins().isRed(p.getUniqueId(), deathManager.config().sinRules()),
+            config.server().serverId());
+    hudTask =
+        getServer()
+            .getScheduler()
+            .runTaskTimerAsynchronously(
+                this, () -> hudBridge.broadcastAll(), 20L, 40L); // 每 2 秒下发一次
     // 签到成功 → 成就联动
     if (deathManager != null) {
-      deathManager.setCheckinHook(p -> progression.fireAchievement(p,
-          com.chaos.nation.core.achievement.AchievementEvent.of(
-              com.chaos.nation.core.achievement.AchievementTrigger.CHECKIN)));
-      deathManager.setScrollHook(p -> progression.fireAchievement(p,
-          com.chaos.nation.core.achievement.AchievementEvent.of(
-              com.chaos.nation.core.achievement.AchievementTrigger.SCROLL_USE)));
+      deathManager.setCheckinHook(p ->
+          progression.fireAchievement(
+              p,
+              com.chaos.nation.core.achievement.AchievementEvent.of(
+                  com.chaos.nation.core.achievement.AchievementTrigger.CHECKIN)));
+      deathManager.setScrollHook(p ->
+          progression.fireAchievement(
+              p,
+              com.chaos.nation.core.achievement.AchievementEvent.of(
+                  com.chaos.nation.core.achievement.AchievementTrigger.SCROLL_USE)));
       // 红名击杀成就：复用死亡子系统的罪恶值规则判定。
       progression.setRedNameCheck(id ->
-          deathManager.config() != null && deathManager.sins() != null
+          deathManager.config() != null
+              && deathManager.sins() != null
               && deathManager.sins().isRed(id, deathManager.config().sinRules()));
     }
     var skillCommand = getCommand("skill");
@@ -269,49 +296,66 @@ public final class NationPlugin extends JavaPlugin {
     messenger.registerIncomingPluginChannel(this, ChatBridge.CHANNEL, chatBridge);
     var chatCommand = getCommand("chat");
     if (chatCommand != null) {
-      ChatCommand cc = new ChatCommand(chatBridge, p -> {
-        if (progression != null) {
-          progression.fireAchievement(p, com.chaos.nation.core.achievement.AchievementEvent.of(
-              com.chaos.nation.core.achievement.AchievementTrigger.PRIVATE_MESSAGE));
-        }
-      });
+      ChatCommand cc =
+          new ChatCommand(
+              chatBridge,
+              p -> {
+                if (progression != null) {
+                  progression.fireAchievement(
+                      p,
+                      com.chaos.nation.core.achievement.AchievementEvent.of(
+                          com.chaos.nation.core.achievement.AchievementTrigger.PRIVATE_MESSAGE));
+                }
+              });
       chatCommand.setExecutor(cc);
       chatCommand.setTabCompleter(cc);
     }
 
     // 阵营持久化：优先 MySQL（配置了用户名时），否则内存仓储。加载放异步线程，避免阻塞主线程。
     factionRepo = createFactionRepository();
-    getServer().getScheduler().runTaskAsynchronously(this, () -> {
-      try {
-        FactionSnapshot loaded = factionRepo.load();
-        if (!loaded.factions().isEmpty()) {
-          FactionStateAssembler.restore(factions, loaded);
-          getLogger().info("[StarRealm] 已从数据库恢复 " + loaded.factions().size() + " 个阵营");
-        }
-        factionPersistenceReady = true;
-      } catch (Exception e) {
-        // 数据库不可用时降级为内存运行，不阻断开服；后续保存也跳过，避免刷屏。
-        factionRepo = new InMemoryFactionRepository();
-        factionPersistenceReady = false;
-        getLogger().log(Level.WARNING, "[StarRealm] 阵营持久化不可用，已降级为内存模式: " + e.getMessage());
-      }
-    });
+    getServer()
+        .getScheduler()
+        .runTaskAsynchronously(
+            this,
+            () -> {
+              try {
+                FactionSnapshot loaded = factionRepo.load();
+                if (!loaded.factions().isEmpty()) {
+                  FactionStateAssembler.restore(factions, loaded);
+                  getLogger().info("[StarRealm] 已从数据库恢复 " + loaded.factions().size() + " 个阵营");
+                }
+                factionPersistenceReady = true;
+              } catch (Exception e) {
+                // 数据库不可用时降级为内存运行，不阻断开服；后续保存也跳过，避免刷屏。
+                factionRepo = new InMemoryFactionRepository();
+                factionPersistenceReady = false;
+                getLogger().log(Level.WARNING, "[StarRealm] 阵营持久化不可用，已降级为内存模式: " + e.getMessage());
+              }
+            });
 
     var factionCommand = getCommand("f");
     if (factionCommand != null) {
-      FactionCommand fc = new FactionCommand(factions, (player, sub) -> {
-        if (progression == null) return;
-        var trigger = switch (sub) {
-          case "create" -> com.chaos.nation.core.achievement.AchievementTrigger.FACTION_CREATE;
-          case "join" -> com.chaos.nation.core.achievement.AchievementTrigger.FACTION_JOIN;
-          case "claim" -> com.chaos.nation.core.achievement.AchievementTrigger.FACTION_CLAIM;
-          case "ally" -> com.chaos.nation.core.achievement.AchievementTrigger.DIPLOMACY;
-          default -> null;
-        };
-        if (trigger != null) {
-          progression.fireAchievement(player, com.chaos.nation.core.achievement.AchievementEvent.of(trigger));
-        }
-      });
+      FactionCommand fc =
+          new FactionCommand(
+              factions,
+              (player, sub) -> {
+                if (progression == null) return;
+                var trigger =
+                    switch (sub) {
+                      case "create" ->
+                          com.chaos.nation.core.achievement.AchievementTrigger.FACTION_CREATE;
+                      case "join" ->
+                          com.chaos.nation.core.achievement.AchievementTrigger.FACTION_JOIN;
+                      case "claim" ->
+                          com.chaos.nation.core.achievement.AchievementTrigger.FACTION_CLAIM;
+                      case "ally" -> com.chaos.nation.core.achievement.AchievementTrigger.DIPLOMACY;
+                      default -> null;
+                    };
+                if (trigger != null) {
+                  progression.fireAchievement(
+                      player, com.chaos.nation.core.achievement.AchievementEvent.of(trigger));
+                }
+              });
       factionCommand.setExecutor(fc);
       factionCommand.setTabCompleter(fc);
     }
@@ -319,16 +363,23 @@ public final class NationPlugin extends JavaPlugin {
     // 注册国家主命令（含名称合规校验与单区块占领/查询）。
     var nationCommand = getCommand("nation");
     if (nationCommand != null) {
-      nationCommand.setExecutor(new NationCommand(claims, p -> {
-        if (progression != null) {
-          progression.fireAchievement(p, com.chaos.nation.core.achievement.AchievementEvent.of(
-              com.chaos.nation.core.achievement.AchievementTrigger.TERRITORY_CLAIM));
-        }
-        if (season != null) {
-          season.award(p.getUniqueId().toString(),
-              com.chaos.nation.core.season.SeasonService.ScoreSource.TERRITORY, 5);
-        }
-      }));
+      nationCommand.setExecutor(
+          new NationCommand(
+              claims,
+              p -> {
+                if (progression != null) {
+                  progression.fireAchievement(
+                      p,
+                      com.chaos.nation.core.achievement.AchievementEvent.of(
+                          com.chaos.nation.core.achievement.AchievementTrigger.TERRITORY_CLAIM));
+                }
+                if (season != null) {
+                  season.award(
+                      p.getUniqueId().toString(),
+                      com.chaos.nation.core.season.SeasonService.ScoreSource.TERRITORY,
+                      5);
+                }
+              }));
     }
 
     // 电台一期骨架：客户端安装提示（一次性可点击 + 冷却）+ /radio 复述。
@@ -384,15 +435,18 @@ public final class NationPlugin extends JavaPlugin {
                 String uuid = event.getEntity().getUniqueId().toString();
                 if (factions != null) factions.death(uuid);
                 if (progression != null) {
-                  progression.fireAchievement(event.getEntity(),
+                  progression.fireAchievement(
+                      event.getEntity(),
                       com.chaos.nation.core.achievement.AchievementEvent.of(
                           com.chaos.nation.core.achievement.AchievementTrigger.DEATH));
                 }
                 // 赛季积分：击杀者 +据点战分（由 SiegeManager 处理），阵亡者无额外分。
                 var killer = event.getEntity().getKiller();
                 if (killer != null && season != null) {
-                  season.award(killer.getUniqueId().toString(),
-                      com.chaos.nation.core.season.SeasonService.ScoreSource.SIEGE, 10);
+                  season.award(
+                      killer.getUniqueId().toString(),
+                      com.chaos.nation.core.season.SeasonService.ScoreSource.SIEGE,
+                      10);
                 }
               }
 
@@ -400,12 +454,14 @@ public final class NationPlugin extends JavaPlugin {
               public void onChat(org.bukkit.event.player.AsyncPlayerChatEvent event) {
                 if (event.isCancelled()) return;
                 if (progression != null) {
-                  progression.fireAchievement(event.getPlayer(),
+                  progression.fireAchievement(
+                      event.getPlayer(),
                       com.chaos.nation.core.achievement.AchievementEvent.of(
                           com.chaos.nation.core.achievement.AchievementTrigger.CHAT_MESSAGE));
                 }
                 if (chatBridge == null) return;
-                boolean consumed = chatBridge.handlePlayerChat(event.getPlayer(), event.getMessage());
+                boolean consumed =
+                    chatBridge.handlePlayerChat(event.getPlayer(), event.getMessage());
                 if (consumed) {
                   // 由服务端统一投递（含跨服），移除其它接收者避免本服重复显示。
                   event.getRecipients().clear();
@@ -427,14 +483,24 @@ public final class NationPlugin extends JavaPlugin {
                 20L * 300L);
 
     // 在线时长成就：每 60 秒为在线玩家累加 60 秒（服务端权威、低频）。
-    playtimeTask = getServer().getScheduler().runTaskTimerAsynchronously(this, () -> {
-      if (progression == null) return;
-      for (org.bukkit.entity.Player online : getServer().getOnlinePlayers()) {
-        progression.fireAchievement(online.getUniqueId(),
-            com.chaos.nation.core.achievement.AchievementEvent.amount(
-                com.chaos.nation.core.achievement.AchievementTrigger.PLAYTIME_SECONDS, null, 60));
-      }
-    }, 20L * 60L, 20L * 60L);
+    playtimeTask =
+        getServer()
+            .getScheduler()
+            .runTaskTimerAsynchronously(
+                this,
+                () -> {
+                  if (progression == null) return;
+                  for (org.bukkit.entity.Player online : getServer().getOnlinePlayers()) {
+                    progression.fireAchievement(
+                        online.getUniqueId(),
+                        com.chaos.nation.core.achievement.AchievementEvent.amount(
+                            com.chaos.nation.core.achievement.AchievementTrigger.PLAYTIME_SECONDS,
+                            null,
+                            60));
+                  }
+                },
+                20L * 60L,
+                20L * 60L);
 
     exploration =
         new ExplorationService(
@@ -455,7 +521,8 @@ public final class NationPlugin extends JavaPlugin {
                     exploration.flush();
                     claims.flush();
                     if (factionPersistenceReady && factionRepo != null && factions != null) {
-                      FactionSnapshot snap = FactionStateAssembler.export(factions, System.currentTimeMillis());
+                      FactionSnapshot snap =
+                          FactionStateAssembler.export(factions, System.currentTimeMillis());
                       factionRepo.save(snap);
                     }
                   } catch (Exception e) {
@@ -464,6 +531,41 @@ public final class NationPlugin extends JavaPlugin {
                 },
                 20L,
                 config.db().asyncFlushMs() / 50L);
+
+    // 地形生成（五种城市 + 道路网络，层叠在原版地形之上）：默认关闭，开启后注册 /city 命令。
+    // 极大兼容：不替换区块生成器、不碰 NMS；auto-populate 为尽力而为，命令投影为可靠路径。
+    if (config.worldGen().enabled()) {
+      worldGen = new WorldGenManager(this, config.worldGen());
+      var cityCommand = getCommand("city");
+      if (cityCommand != null) {
+        CityCommand cc = new CityCommand(worldGen);
+        cityCommand.setExecutor(cc);
+        cityCommand.setTabCompleter(cc);
+      }
+      if (config.worldGen().autoPopulate()) {
+        org.bukkit.World target = getServer().getWorld(config.worldGen().worldName());
+        if (target != null) {
+          try {
+            target
+                .getGenerator()
+                .getDefaultPopulators(target)
+                .add(new CityChunkPopulator(worldGen));
+            getLogger().info("[StarRealm] 新区块城市填充器已挂载到世界 " + target.getName());
+          } catch (RuntimeException e) {
+            getLogger().log(Level.WARNING, "[StarRealm] 无法挂载区块填充器（降级为仅命令生成）: " + e.getMessage());
+          }
+        } else {
+          getLogger()
+              .log(
+                  Level.WARNING,
+                  "[StarRealm] 目标世界 "
+                      + config.worldGen().worldName()
+                      + " 未加载，auto-populate 跳过；"
+                      + "可用 /city generate 生成。");
+        }
+      }
+      getLogger().info("[StarRealm] 地形生成布局已就绪: " + worldGen.layout().summary());
+    }
 
     // Purpur 专有能力检测并降级。
     capability.detect(getServer());
@@ -478,6 +580,7 @@ public final class NationPlugin extends JavaPlugin {
 
   @Override
   public void onDisable() {
+    if (worldGen != null) worldGen.cancel(getServer().getConsoleSender());
     if (progression != null) progression.disable();
     if (deathManager != null) deathManager.disable();
     try {
@@ -485,8 +588,12 @@ public final class NationPlugin extends JavaPlugin {
       getServer().getMessenger().unregisterOutgoingPluginChannel(this, ChatBridge.CHANNEL);
       getServer().getMessenger().unregisterOutgoingPluginChannel(this, HudBridge.CHANNEL);
       getServer().getMessenger().unregisterOutgoingPluginChannel(this, EconomyManager.CHANNEL);
-      getServer().getMessenger().unregisterIncomingPluginChannel(this, ExpeditionManager.PROXY_CHANNEL);
-      getServer().getMessenger().unregisterOutgoingPluginChannel(this, ExpeditionManager.PROXY_CHANNEL);
+      getServer()
+          .getMessenger()
+          .unregisterIncomingPluginChannel(this, ExpeditionManager.PROXY_CHANNEL);
+      getServer()
+          .getMessenger()
+          .unregisterOutgoingPluginChannel(this, ExpeditionManager.PROXY_CHANNEL);
       if (clientModGate != null && clientModGate.enabled()) {
         getServer().getMessenger().unregisterIncomingPluginChannel(this, ClientModGate.CHANNEL);
         getServer().getMessenger().unregisterOutgoingPluginChannel(this, ClientModGate.CHANNEL);

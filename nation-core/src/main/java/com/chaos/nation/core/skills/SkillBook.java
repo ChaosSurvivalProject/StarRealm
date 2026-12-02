@@ -11,9 +11,17 @@ public final class SkillBook {
     for (SkillType t : SkillType.values()) profiles.put(t, new SkillProfile(t));
   }
 
-  public SkillProfile profile(SkillType type) { return profiles.get(type); }
-  public int level(SkillType type) { return profile(type).level(); }
-  public long xp(SkillType type) { return profile(type).xp(); }
+  public SkillProfile profile(SkillType type) {
+    return profiles.get(type);
+  }
+
+  public int level(SkillType type) {
+    return profile(type).level();
+  }
+
+  public long xp(SkillType type) {
+    return profile(type).xp();
+  }
 
   public XpGain grant(SkillType type, long rawXp, PerkRules perks, CurveConfig curve) {
     return profile(type).grant(rawXp, perks, curve);
@@ -31,7 +39,7 @@ public final class SkillBook {
     Map<String, long[]> snap = new java.util.HashMap<>();
     for (Map.Entry<SkillType, SkillProfile> e : profiles.entrySet()) {
       SkillProfile p = e.getValue();
-      snap.put(e.getKey().key(), new long[]{p.xp(), p.level()});
+      snap.put(e.getKey().key(), new long[] {p.xp(), p.level()});
     }
     return Map.copyOf(snap);
   }

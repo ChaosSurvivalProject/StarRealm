@@ -18,10 +18,10 @@ import org.bukkit.inventory.ShapelessRecipe;
 public final class RecipeListener implements Listener {
   private static final MiniMessage MM = MiniMessage.miniMessage();
   private static final Material[] BEDS = {
-      Material.WHITE_BED, Material.ORANGE_BED, Material.MAGENTA_BED, Material.LIGHT_BLUE_BED,
-      Material.YELLOW_BED, Material.LIME_BED, Material.PINK_BED, Material.GRAY_BED,
-      Material.LIGHT_GRAY_BED, Material.CYAN_BED, Material.PURPLE_BED, Material.BLUE_BED,
-      Material.BROWN_BED, Material.GREEN_BED, Material.RED_BED, Material.BLACK_BED
+    Material.WHITE_BED, Material.ORANGE_BED, Material.MAGENTA_BED, Material.LIGHT_BLUE_BED,
+    Material.YELLOW_BED, Material.LIME_BED, Material.PINK_BED, Material.GRAY_BED,
+    Material.LIGHT_GRAY_BED, Material.CYAN_BED, Material.PURPLE_BED, Material.BLUE_BED,
+    Material.BROWN_BED, Material.GREEN_BED, Material.RED_BED, Material.BLACK_BED
   };
 
   private final DeathConfig.RecipeSettings cfg;
@@ -29,8 +29,10 @@ public final class RecipeListener implements Listener {
   private final ScrollItems items;
   private final org.bukkit.plugin.java.JavaPlugin plugin;
 
-  public RecipeListener(DeathConfig.RecipeSettings cfg,
-      Map<String, DeathConfig.ScrollDisplay> displays, ScrollItems items,
+  public RecipeListener(
+      DeathConfig.RecipeSettings cfg,
+      Map<String, DeathConfig.ScrollDisplay> displays,
+      ScrollItems items,
       org.bukkit.plugin.java.JavaPlugin plugin) {
     this.cfg = cfg;
     this.displays = displays;
@@ -41,21 +43,24 @@ public final class RecipeListener implements Listener {
 
   private void register() {
     // 回城：纸 + 任意床 + 末影珍珠
-    ShapelessRecipe town = new ShapelessRecipe(items.recipeKey(ScrollKind.TOWN), items.build(ScrollKind.TOWN));
+    ShapelessRecipe town =
+        new ShapelessRecipe(items.recipeKey(ScrollKind.TOWN), items.build(ScrollKind.TOWN));
     town.addIngredient(Material.PAPER);
     town.addIngredient(new RecipeChoice.MaterialChoice(BEDS));
     town.addIngredient(Material.ENDER_PEARL);
     Bukkit.addRecipe(town);
 
     // 回溯：纸 + 末影珍珠 + 回响碎片
-    ShapelessRecipe recall = new ShapelessRecipe(items.recipeKey(ScrollKind.RECALL), items.build(ScrollKind.RECALL));
+    ShapelessRecipe recall =
+        new ShapelessRecipe(items.recipeKey(ScrollKind.RECALL), items.build(ScrollKind.RECALL));
     recall.addIngredient(Material.PAPER);
     recall.addIngredient(Material.ENDER_PEARL);
     recall.addIngredient(materialOr("ECHO_SHARD", Material.ENDER_PEARL));
     Bukkit.addRecipe(recall);
 
     // 护身：纸 + 金锭 + 下界之星
-    ShapelessRecipe protect = new ShapelessRecipe(items.recipeKey(ScrollKind.PROTECT), items.build(ScrollKind.PROTECT));
+    ShapelessRecipe protect =
+        new ShapelessRecipe(items.recipeKey(ScrollKind.PROTECT), items.build(ScrollKind.PROTECT));
     protect.addIngredient(Material.PAPER);
     protect.addIngredient(Material.GOLD_INGOT);
     protect.addIngredient(materialOr("NETHER_STAR", Material.GOLD_INGOT));
@@ -66,22 +71,27 @@ public final class RecipeListener implements Listener {
   public void onJoin(PlayerJoinEvent event) {
     if (!cfg.enabled()) return;
     Player player = event.getPlayer();
-    Bukkit.getScheduler().runTaskLater(plugin, () -> {
-      if (!player.isOnline()) return;
-      if (cfg.autoDiscover()) {
-        for (ScrollKind kind : ScrollKind.values()) player.discoverRecipe(items.recipeKey(kind));
-      }
-      if (cfg.joinHint()) player.sendMessage(overview());
-    }, 20L);
+    Bukkit.getScheduler()
+        .runTaskLater(
+            plugin,
+            () -> {
+              if (!player.isOnline()) return;
+              if (cfg.autoDiscover()) {
+                for (ScrollKind kind : ScrollKind.values())
+                  player.discoverRecipe(items.recipeKey(kind));
+              }
+              if (cfg.joinHint()) player.sendMessage(overview());
+            },
+            20L);
   }
 
   /** 合成配方总览（供 /death recipe 命令）。 */
   public Component overview() {
     return MM.deserialize(
         "<gold><bold>卷轴合成配方</bold></gold>\n"
-        + "<yellow>回城卷轴</yellow>: 纸 + 任意床 + 末影珍珠\n"
-        + "<yellow>回溯卷轴</yellow>: 纸 + 末影珍珠 + 回响碎片\n"
-        + "<yellow>护身卷轴</yellow>: 纸 + 金锭 + 下界之星");
+            + "<yellow>回城卷轴</yellow>: 纸 + 任意床 + 末影珍珠\n"
+            + "<yellow>回溯卷轴</yellow>: 纸 + 末影珍珠 + 回响碎片\n"
+            + "<yellow>护身卷轴</yellow>: 纸 + 金锭 + 下界之星");
   }
 
   private static Material materialOr(String name, Material fallback) {

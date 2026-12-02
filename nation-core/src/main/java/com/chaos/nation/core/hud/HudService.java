@@ -6,64 +6,85 @@ import java.util.List;
 /**
  * HUD 领域门面：把时钟/历法/罗盘/布局/动画统一编排，供客户端适配层一行调用。
  *
- * <p>这是融合 InfoHUD 后的服务端权威 + 客户端渲染的中枢：
- * 所有信息计算在此完成，动画与布局在此仲裁，适配层只负责把结果画到屏幕上。</p>
+ * <p>这是融合 InfoHUD 后的服务端权威 + 客户端渲染的中枢： 所有信息计算在此完成，动画与布局在此仲裁，适配层只负责把结果画到屏幕上。
  */
 public final class HudService {
-    private final WorldCalendar calendar;
-    private final HudLayout layout = new HudLayout();
-    private final AnimationArbiter animations = new AnimationArbiter();
+  private final WorldCalendar calendar;
+  private final HudLayout layout = new HudLayout();
+  private final AnimationArbiter animations = new AnimationArbiter();
 
-    public HudService(int startYear) {
-        this.calendar = new WorldCalendar(startYear);
-    }
+  public HudService(int startYear) {
+    this.calendar = new WorldCalendar(startYear);
+  }
 
-    public HudService() { this(1); }
+  public HudService() {
+    this(1);
+  }
 
-    public WorldCalendar calendar() { return calendar; }
-    public HudLayout layout() { return layout; }
-    public AnimationArbiter animations() { return animations; }
+  public WorldCalendar calendar() {
+    return calendar;
+  }
 
-    /** 生成当前世界状态的 HUD 快照（不含联动项，联动项由适配层补充）。 */
-    public HudSnapshot snapshot(long rawTick, long fullTime, String biome,
-                                int x, int y, int z, float yaw) {
-        String time = GameClock.gameTime(rawTick);
-        String phase = GameClock.label(GameClock.phase(rawTick));
-        long worldDay = GameClock.worldDay(fullTime);
-        WorldCalendar.Date date = calendar.resolve(worldDay);
-        return HudSnapshot.standard(time, phase, date.isoDate() + " " + date.seasonName(),
-                biome, x, y, z, yaw, null, null, null, null, false);
-    }
+  public HudLayout layout() {
+    return layout;
+  }
 
-    /** 解析一组 UI 元素布局（纯函数）。 */
-    public HudLayout.Result arrange(int screenWidth, int screenHeight,
-                                    Collection<HudElementSpec> specs) {
-        return layout.resolve(screenWidth, screenHeight, specs);
-    }
+  public AnimationArbiter animations() {
+    return animations;
+  }
 
-    /** 触发一个通知动画（自动互斥，同组旧动画被抢占）。 */
-    public AnimationState notify(String id, long fadeInMs, long holdMs, long fadeOutMs) {
-        return animations.play(id, AnimationArbiter.Groups.NOTIFICATION,
-                fadeInMs, holdMs, fadeOutMs);
-    }
+  /** 生成当前世界状态的 HUD 快照（不含联动项，联动项由适配层补充）。 */
+  public HudSnapshot snapshot(
+      long rawTick, long fullTime, String biome, int x, int y, int z, float yaw) {
+    String time = GameClock.gameTime(rawTick);
+    String phase = GameClock.label(GameClock.phase(rawTick));
+    long worldDay = GameClock.worldDay(fullTime);
+    WorldCalendar.Date date = calendar.resolve(worldDay);
+    return HudSnapshot.standard(
+        time,
+        phase,
+        date.isoDate() + " " + date.seasonName(),
+        biome,
+        x,
+        y,
+        z,
+        yaw,
+        null,
+        null,
+        null,
+        null,
+        false);
+  }
 
-    /** 推进所有动画（适配层每帧调用一次）。 */
-    public void tick(long deltaMs) { animations.tick(deltaMs); }
+  /** 解析一组 UI 元素布局（纯函数）。 */
+  public HudLayout.Result arrange(
+      int screenWidth, int screenHeight, Collection<HudElementSpec> specs) {
+    return layout.resolve(screenWidth, screenHeight, specs);
+  }
 
-    /** 当前可见的通知动画（若有）。 */
-    public AnimationState currentNotification() {
-        return animations.current(AnimationArbiter.Groups.NOTIFICATION);
-    }
+  /** 触发一个通知动画（自动互斥，同组旧动画被抢占）。 */
+  public AnimationState notify(String id, long fadeInMs, long holdMs, long fadeOutMs) {
+    return animations.play(id, AnimationArbiter.Groups.NOTIFICATION, fadeInMs, holdMs, fadeOutMs);
+  }
 
-    /** 默认布局规格：小地图(左上)、信息面板(右上)、罗盘(顶部中)、聊天(左下)、状态/血条(底部中)。 */
-    public static List<HudElementSpec> defaultLayout() {
-        return List.of(
-                HudElementSpec.of("minimap", HudAnchor.TOP_LEFT, 76, 76).withPriority(100),
-                HudElementSpec.of("compass", HudAnchor.TOP_CENTER, 160, 12).withPriority(90),
-                HudElementSpec.of("info", HudAnchor.TOP_RIGHT, 150, 110).withPriority(80),
-                HudElementSpec.of("chat", HudAnchor.BOTTOM_LEFT, 220, 90).withPriority(70),
-                HudElementSpec.of("status", HudAnchor.BOTTOM_CENTER, 200, 24).withPriority(60),
-                HudElementSpec.of("damage", HudAnchor.BOTTOM_CENTER, 180, 18).withPriority(50)
-        );
-    }
+  /** 推进所有动画（适配层每帧调用一次）。 */
+  public void tick(long deltaMs) {
+    animations.tick(deltaMs);
+  }
+
+  /** 当前可见的通知动画（若有）。 */
+  public AnimationState currentNotification() {
+    return animations.current(AnimationArbiter.Groups.NOTIFICATION);
+  }
+
+  /** 默认布局规格：小地图(左上)、信息面板(右上)、罗盘(顶部中)、聊天(左下)、状态/血条(底部中)。 */
+  public static List<HudElementSpec> defaultLayout() {
+    return List.of(
+        HudElementSpec.of("minimap", HudAnchor.TOP_LEFT, 76, 76).withPriority(100),
+        HudElementSpec.of("compass", HudAnchor.TOP_CENTER, 160, 12).withPriority(90),
+        HudElementSpec.of("info", HudAnchor.TOP_RIGHT, 150, 110).withPriority(80),
+        HudElementSpec.of("chat", HudAnchor.BOTTOM_LEFT, 220, 90).withPriority(70),
+        HudElementSpec.of("status", HudAnchor.BOTTOM_CENTER, 200, 24).withPriority(60),
+        HudElementSpec.of("damage", HudAnchor.BOTTOM_CENTER, 180, 18).withPriority(50));
+  }
 }

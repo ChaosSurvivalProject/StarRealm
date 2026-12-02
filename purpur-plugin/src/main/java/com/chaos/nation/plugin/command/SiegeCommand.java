@@ -43,19 +43,26 @@ public final class SiegeCommand implements CommandExecutor, org.bukkit.command.T
         }
         int cx = player.getChunk().getX(), cz = player.getChunk().getZ();
         var result = manager.declare(attacker, defender, cx, cz);
-        player.sendMessage(result == SiegeService.Result.OK
-            ? "§c已宣战！30 秒后开战，坚守或夺取该据点。"
-            : "§c宣战失败: " + result);
+        player.sendMessage(
+            result == SiegeService.Result.OK ? "§c已宣战！30 秒后开战，坚守或夺取该据点。" : "§c宣战失败: " + result);
       }
       case "status" -> {
-        long id = manager.sieges().activeSiegeAt(player.getChunk().getX(), player.getChunk().getZ());
+        long id =
+            manager.sieges().activeSiegeAt(player.getChunk().getX(), player.getChunk().getZ());
         if (id == 0) {
           player.sendMessage("§7当前区块没有进行中的据点战。");
         } else {
           var s = manager.sieges().siege(id);
-          player.sendMessage("§6[据点战] §f阶段=" + s.phase()
-              + " 进度=" + (s.progressPermille() / 10) + "%"
-              + " 比分=" + s.attackerScore() + ":" + s.defenderScore());
+          player.sendMessage(
+              "§6[据点战] §f阶段="
+                  + s.phase()
+                  + " 进度="
+                  + (s.progressPermille() / 10)
+                  + "%"
+                  + " 比分="
+                  + s.attackerScore()
+                  + ":"
+                  + s.defenderScore());
         }
       }
       case "help" -> {
@@ -68,7 +75,8 @@ public final class SiegeCommand implements CommandExecutor, org.bukkit.command.T
   }
 
   @Override
-  public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+  public List<String> onTabComplete(
+      CommandSender sender, Command command, String alias, String[] args) {
     return args.length == 1 ? List.of("declare", "status", "help") : List.of();
   }
 }

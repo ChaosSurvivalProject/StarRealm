@@ -24,9 +24,24 @@ class DeathServiceTest {
   }
 
   private DeathService.Settings settings(boolean egg, boolean disguise, String theme) {
-    return new DeathService.Settings(true, true, true, true, true, egg, 1.0, disguise, 3,
-        "<yellow>", "<red>", "<gold>{title}</gold>", "<gray>{streak}</gray>",
-        theme, Map.of(), false, false);
+    return new DeathService.Settings(
+        true,
+        true,
+        true,
+        true,
+        true,
+        egg,
+        1.0,
+        disguise,
+        3,
+        "<yellow>",
+        "<red>",
+        "<gold>{title}</gold>",
+        "<gray>{streak}</gray>",
+        theme,
+        Map.of(),
+        false,
+        false);
   }
 
   private SinLedger.Rules sinRules() {
@@ -39,20 +54,65 @@ class DeathServiceTest {
     var sins = new SinLedger();
     var stats = new DeathStats();
     var points = new DeathPoint.Ledger();
-    return new DeathService(templates, streaks, sins, sinRules(), stats, points,
-        settings(egg, disguise, theme), random);
+    return new DeathService(
+        templates,
+        streaks,
+        sins,
+        sinRules(),
+        stats,
+        points,
+        settings(egg, disguise, theme),
+        random);
   }
 
   private DeathService.Input pvpInput() {
-    return new DeathService.Input(victim, "Steve", killer, "Alex",
-        null, null, "ENTITY_ATTACK", true, "剑", null, 5.0, "world",
-        1, 2, 3, 0f, 0f, "X:1 Y:2 Z:3", "", "", 1000);
+    return new DeathService.Input(
+        victim,
+        "Steve",
+        killer,
+        "Alex",
+        null,
+        null,
+        "ENTITY_ATTACK",
+        true,
+        "剑",
+        null,
+        5.0,
+        "world",
+        1,
+        2,
+        3,
+        0f,
+        0f,
+        "X:1 Y:2 Z:3",
+        "",
+        "",
+        1000);
   }
 
   private DeathService.Input fallInput() {
-    return new DeathService.Input(victim, "Steve", null, null,
-        null, null, "FALL", false, null, null, 20.0, "world",
-        1, 60, 3, 0f, 0f, "X:1 Y:60 Z:3", "58", "", 1000);
+    return new DeathService.Input(
+        victim,
+        "Steve",
+        null,
+        null,
+        null,
+        null,
+        "FALL",
+        false,
+        null,
+        null,
+        20.0,
+        "world",
+        1,
+        60,
+        3,
+        0f,
+        0f,
+        "X:1 Y:60 Z:3",
+        "58",
+        "",
+        1000);
   }
 
   @Test
@@ -105,8 +165,16 @@ class DeathServiceTest {
     var sins = new SinLedger();
     var stats = new DeathStats();
     var points = new DeathPoint.Ledger();
-    var svc = new DeathService(templates, streaks, sins, sinRules(), stats, points,
-        settings(false, false, ""), new Random());
+    var svc =
+        new DeathService(
+            templates,
+            streaks,
+            sins,
+            sinRules(),
+            stats,
+            points,
+            settings(false, false, ""),
+            new Random());
     svc.handleDeath(fallInput());
     assertEquals(1, stats.totalDeaths());
     assertNotNull(points.recent(victim));

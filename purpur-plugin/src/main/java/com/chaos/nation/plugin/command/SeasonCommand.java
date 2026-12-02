@@ -28,8 +28,14 @@ public final class SeasonCommand implements CommandExecutor, org.bukkit.command.
       case "info" -> {
         long remain = s.remainingMs();
         player.sendMessage("§6=== 赛季 #" + s.currentSeason() + " ===");
-        player.sendMessage("§f剩余 " + (remain / 3_600_000) + " 小时"
-            + " 你的积分 " + s.totalScore(uuid) + " 排名 #" + s.rankOf(uuid));
+        player.sendMessage(
+            "§f剩余 "
+                + (remain / 3_600_000)
+                + " 小时"
+                + " 你的积分 "
+                + s.totalScore(uuid)
+                + " 排名 #"
+                + s.rankOf(uuid));
         player.sendMessage("§7当前称号: " + s.titleFor(s.rankOf(uuid)));
       }
       case "board" -> {
@@ -37,8 +43,8 @@ public final class SeasonCommand implements CommandExecutor, org.bukkit.command.
         var board = s.leaderboard(10);
         for (int i = 0; i < board.size(); i++) {
           var e = board.get(i);
-          player.sendMessage("§f#" + (i + 1) + " " + e.playerUuid().substring(0, 8)
-              + " — " + e.total() + " 分");
+          player.sendMessage(
+              "§f#" + (i + 1) + " " + e.playerUuid().substring(0, 8) + " — " + e.total() + " 分");
         }
       }
       case "help" -> {
@@ -51,7 +57,8 @@ public final class SeasonCommand implements CommandExecutor, org.bukkit.command.
   }
 
   @Override
-  public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+  public List<String> onTabComplete(
+      CommandSender sender, Command command, String alias, String[] args) {
     return args.length == 1 ? List.of("info", "board", "help") : List.of();
   }
 }

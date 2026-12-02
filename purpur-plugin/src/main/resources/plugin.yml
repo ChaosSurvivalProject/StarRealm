@@ -8,6 +8,11 @@ description: StarRealm 国家/阵营/领土/外交一体化系统（融合 Impro
 authors: [ChaosSurvivalProject]
 softdepend: [Vault, PlaceholderAPI]
 commands:
+  city:
+    description: 地形生成（五种城市 + 道路网络，层叠原版地形）
+    usage: /city [preview|generate|list|status|cancel|help]
+    aliases: [cities, worldgen]
+    permission: starrealm.use
   starrealm:
     description: StarRealm 客户端模组检测状态与下载提醒
     usage: /starrealm [status|download|help]

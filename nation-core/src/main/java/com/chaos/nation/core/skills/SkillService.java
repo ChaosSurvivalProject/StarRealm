@@ -30,9 +30,17 @@ public final class SkillService {
     return book(playerId).grant(type, rawXp, perks, curve);
   }
 
-  public PerkRules perks() { return perks; }
-  public CurveConfig curve() { return curve; }
-  public java.util.Set<UUID> bookIds() { return java.util.Set.copyOf(books.keySet()); }
+  public PerkRules perks() {
+    return perks;
+  }
+
+  public CurveConfig curve() {
+    return curve;
+  }
+
+  public java.util.Set<UUID> bookIds() {
+    return java.util.Set.copyOf(books.keySet());
+  }
 
   /** 某技能的全局排行（按等级、再按经验）。 */
   public List<Rank> top(SkillType type, int limit) {

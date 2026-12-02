@@ -32,7 +32,8 @@ public final class ModPresenceRegistry {
     NOTIFIED // 已判定未安装并提醒过（仍保留在线，可能稍后补装重连）
   }
 
-  private record Entry(State state, String modVersion, int featureFlags, long sinceMs, long lastNoticeMs)
+  private record Entry(
+      State state, String modVersion, int featureFlags, long sinceMs, long lastNoticeMs)
       implements java.io.Serializable {}
 
   private final Map<String, Entry> entries = new HashMap<>();
@@ -66,8 +67,8 @@ public final class ModPresenceRegistry {
   /**
    * 宽限期到点后评估是否（重新）下发安装提醒。
    *
-   * <p>规则：CONFIRMED（已装模组）永久屏蔽；UNKNOWN/NOTIFIED 只要过了宽限期且距上次提醒超过冷却，
-   * 就返回 true。这样"一次性提醒 + 长冷却后低频复述"成立，既不骚扰玩家也不会永久失忆。
+   * <p>规则：CONFIRMED（已装模组）永久屏蔽；UNKNOWN/NOTIFIED 只要过了宽限期且距上次提醒超过冷却， 就返回 true。这样"一次性提醒 +
+   * 长冷却后低频复述"成立，既不骚扰玩家也不会永久失忆。
    */
   public boolean shouldNotify(String playerUuid) {
     Entry e = entries.get(playerUuid);
@@ -77,8 +78,7 @@ public final class ModPresenceRegistry {
     if (now - e.sinceMs() < graceMs) return false;
     if (e.lastNoticeMs() > 0 && now - e.lastNoticeMs() < noticeCooldownMs) return false;
     entries.put(
-        playerUuid,
-        new Entry(State.NOTIFIED, e.modVersion(), e.featureFlags(), e.sinceMs(), now));
+        playerUuid, new Entry(State.NOTIFIED, e.modVersion(), e.featureFlags(), e.sinceMs(), now));
     return true;
   }
 

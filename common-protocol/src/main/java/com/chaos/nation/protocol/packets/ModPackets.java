@@ -15,8 +15,7 @@ import java.util.Objects;
  *   <li>{@link Notice}：宽限期内未收到 Hello 时，服务端/代理 S2C 下发"安装提醒 + 下载链接"。
  * </ul>
  *
- * <p>所有消息都是"只协商、不强制"：Notice 只提醒安装，绝不踢出、绝不锁玩法（required 仅供客户端决定
- * 是否渲染增强 HUD，不影响原版进服）。
+ * <p>所有消息都是"只协商、不强制"：Notice 只提醒安装，绝不踢出、绝不锁玩法（required 仅供客户端决定 是否渲染增强 HUD，不影响原版进服）。
  */
 public final class ModPackets {
   private ModPackets() {}
@@ -70,11 +69,7 @@ public final class ModPackets {
    * @param serverId 来源服标识，供代理去重
    */
   public record Notice(
-      MessageHeader header,
-      String message,
-      String downloadUrl,
-      boolean required,
-      String serverId)
+      MessageHeader header, String message, String downloadUrl, boolean required, String serverId)
       implements Packet {
     public Notice {
       message = message == null ? "" : message;

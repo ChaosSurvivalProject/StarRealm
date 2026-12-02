@@ -17,8 +17,7 @@ class ModPresenceRegistryTest {
 
   private ModPackets.Hello hello(String version) {
     return new ModPackets.Hello(
-        MessageHeader.of(MessageType.MOD_HELLO, 1L, 0L), 1, 4, version,
-        ModPackets.Flags.ALL, "");
+        MessageHeader.of(MessageType.MOD_HELLO, 1L, 0L), 1, 4, version, ModPackets.Flags.ALL, "");
   }
 
   @Test

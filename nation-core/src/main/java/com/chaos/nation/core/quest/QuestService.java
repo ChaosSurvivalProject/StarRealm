@@ -17,7 +17,11 @@ import java.util.function.LongSupplier;
  */
 public final class QuestService {
   public enum Kind {
-    HARVEST("采集"), KILL("击杀"), EXPLORE("探索"), GUARD("守卫"), CLAIM("占领");
+    HARVEST("采集"),
+    KILL("击杀"),
+    EXPLORE("探索"),
+    GUARD("守卫"),
+    CLAIM("占领");
 
     private final String display;
 
@@ -31,7 +35,8 @@ public final class QuestService {
   }
 
   public enum Period {
-    DAILY(86_400_000L), WEEKLY(604_800_000L);
+    DAILY(86_400_000L),
+    WEEKLY(604_800_000L);
 
     private final long periodMs;
 
@@ -101,8 +106,8 @@ public final class QuestService {
     Progress cur = progressOf(playerUuid, questId);
     int base = cur.progressCycle() == cycle ? cur.current() : 0; // 新周期重置进度
     int next = Math.min(q.target(), base + amount);
-    saveProgress(playerUuid, questId,
-        new Progress(next, cycle, cur.claimedCycle(), cur.version() + 1));
+    saveProgress(
+        playerUuid, questId, new Progress(next, cycle, cur.claimedCycle(), cur.version() + 1));
     return next;
   }
 
@@ -122,7 +127,9 @@ public final class QuestService {
     if (q == null || !claimable(playerUuid, questId)) return 0;
     int cycle = cycleOf(clock.getAsLong(), q.period());
     Progress cur = progressOf(playerUuid, questId);
-    saveProgress(playerUuid, questId,
+    saveProgress(
+        playerUuid,
+        questId,
         new Progress(cur.current(), cur.progressCycle(), cycle, cur.version() + 1));
     return q.rewardUnits();
   }

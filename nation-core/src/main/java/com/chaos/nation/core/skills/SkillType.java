@@ -4,8 +4,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * 技能类型：由 mcMMO 的 19 主技能精简合并为 14 类（合并重复武器系），
- * 纯 Java，不依赖 Bukkit。key 与配置 {@code skills.<key>} 一一对应。
+ * 技能类型：由 mcMMO 的 19 主技能精简合并为 14 类（合并重复武器系）， 纯 Java，不依赖 Bukkit。key 与配置 {@code skills.<key>} 一一对应。
  */
 public enum SkillType {
   MINING("mining", "挖矿", Group.GATHERING, 1.0, "#ffd54f"),
@@ -24,9 +23,15 @@ public enum SkillType {
   TAMING("taming", "驯兽", Group.SURVIVAL, 1.0, "#a5d6a7");
 
   /** 技能大类，便于 HUD 分组与成就分类。 */
-  public enum Group { GATHERING, COMBAT, CRAFTING, SURVIVAL }
+  public enum Group {
+    GATHERING,
+    COMBAT,
+    CRAFTING,
+    SURVIVAL
+  }
 
   private static final Map<String, SkillType> BY_KEY;
+
   static {
     java.util.Map<String, SkillType> m = new java.util.HashMap<>();
     for (SkillType t : values()) m.put(t.key, t);
@@ -47,11 +52,25 @@ public enum SkillType {
     this.color = color;
   }
 
-  public String key() { return key; }
-  public String displayName() { return displayName; }
-  public Group group() { return group; }
-  public double xpMultiplier() { return xpMultiplier; }
-  public String color() { return color; }
+  public String key() {
+    return key;
+  }
+
+  public String displayName() {
+    return displayName;
+  }
+
+  public Group group() {
+    return group;
+  }
+
+  public double xpMultiplier() {
+    return xpMultiplier;
+  }
+
+  public String color() {
+    return color;
+  }
 
   public static SkillType fromKey(String key) {
     return key == null ? null : BY_KEY.get(key.toLowerCase(Locale.ROOT));

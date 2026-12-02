@@ -29,7 +29,15 @@ public enum XpEvent {
     this.defaultXp = defaultXp;
   }
 
-  public String key() { return key; }
-  public SkillType skill() { return skill; }
-  public long defaultXp() { return defaultXp; }
+  public String key() {
+    return key;
+  }
+
+  public SkillType skill() {
+    return skill;
+  }
+
+  public long defaultXp() {
+    return defaultXp;
+  }
 }

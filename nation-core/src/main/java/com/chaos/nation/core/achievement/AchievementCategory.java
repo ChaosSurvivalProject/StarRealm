@@ -16,7 +16,11 @@ public enum AchievementCategory {
 
   private final String displayName;
 
-  AchievementCategory(String displayName) { this.displayName = displayName; }
+  AchievementCategory(String displayName) {
+    this.displayName = displayName;
+  }
 
-  public String displayName() { return displayName; }
+  public String displayName() {
+    return displayName;
+  }
 }

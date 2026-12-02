@@ -1,12 +1,11 @@
 package com.chaos.nation.plugin.progress;
 
-import org.bukkit.configuration.file.YamlConfiguration;
-
 import java.io.File;
 import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.logging.Logger;
+import org.bukkit.configuration.file.YamlConfiguration;
 
 /** 技能与成就数据的 YAML 持久化：脏数据批量落盘，失败不阻断游戏。 */
 public final class ProgressPersistence {
@@ -38,7 +37,7 @@ public final class ProgressPersistence {
       Map<String, long[]> skills = new HashMap<>();
       for (String key : s.getKeys(false)) {
         var list = s.getLongList(key);
-        if (list.size() >= 2) skills.put(key, new long[]{list.get(0), list.get(1)});
+        if (list.size() >= 2) skills.put(key, new long[] {list.get(0), list.get(1)});
       }
       out.put(uuid, skills);
     }
@@ -64,13 +63,15 @@ public final class ProgressPersistence {
     return out;
   }
 
-  public void save(Map<String, Map<String, long[]>> skills,
-                   Map<String, Map<String, Object>> achievements) {
+  public void save(
+      Map<String, Map<String, long[]>> skills, Map<String, Map<String, Object>> achievements) {
     data.set("skills", null);
     data.set("achievements", null);
     for (var e : skills.entrySet()) {
       for (var s : e.getValue().entrySet()) {
-        data.set("skills." + e.getKey() + "." + s.getKey(), java.util.Arrays.asList(s.getValue()[0], s.getValue()[1]));
+        data.set(
+            "skills." + e.getKey() + "." + s.getKey(),
+            java.util.Arrays.asList(s.getValue()[0], s.getValue()[1]));
       }
     }
     for (var e : achievements.entrySet()) {

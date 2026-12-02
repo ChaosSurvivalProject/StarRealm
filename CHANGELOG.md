@@ -2,6 +2,17 @@
 
 All notable changes to this project.
 
+## [2.2.0] - 2026-12-03
+
+### Added — 地形生成：五种城市 + 道路网络
+- **纯 Java 领域层 `nation-core/worldgen`**：`CityKind`（五种原型）、`WorldGenConfig`、`CitySite`、`CityLayout`、`Structure`、`RoadSegment`、`WorldPlanner`、`CityBlueprint`、`RoadRasterizer`。确定性布局（同种子同结果）。
+- **选址**：抖动网格保证城市中心间距落在 `[minSpacing, maxSpacing]`（不太近也不太远），出生点留空；五原型轮转保证齐全。
+- **道路**：Prim 最小生成树连接所有城市（无孤岛）+ 度数补边成环路 + 城市内部网格小路，Bresenham 光栅化，"四通八达、城市互联"。
+- **服务端适配层 `purpur-plugin/worldgen`**：`TerrainPainter`（纯 Java 投影，注入地表高度）、`WorldGenManager`（材料安全解析、每 tick 24000 方块限量分批）、`CityChunkPopulator`（可选新区块填充）、`/city` 命令族。`config.yml` 新增 `world-gen` 段（默认关闭）。
+- **极大兼容**：只调用稳定 Bukkit API，不替换区块生成器、不碰 NMS、不克隆原版噪声；未知材料跳过而非崩溃；禁用时对现有世界零影响。
+- 参考 6 个公开免费城市图纸来源的建筑风格，实现为原创程序化蓝图（不打包第三方 .schem，见 `docs/WORLDGEN.md`）。
+- 新增 `docs/WORLDGEN.md`；新增 20 项单测（17 领域 + 3 投影），全量构建通过。
+
 ## [2.1.0] - 2026-12-03
 
 ### 客户端画质与体验增强（纯客户端更新）

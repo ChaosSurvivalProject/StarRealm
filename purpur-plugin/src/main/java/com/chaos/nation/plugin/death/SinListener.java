@@ -1,6 +1,5 @@
 package com.chaos.nation.plugin.death;
 
-import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -28,14 +27,18 @@ public final class SinListener implements Listener {
     if (cfg == null || !cfg.sinRules().enabled()) return;
     var st = manager.sins().state(event.getPlayer().getUniqueId(), cfg.sinRules());
     if (st == com.chaos.nation.core.death.SinLedger.State.NORMAL) return;
-    String tpl = cfg.sinMessage("join-status",
-        "<red>你当前为红名玩家（罪恶值 {sin}/{threshold}），击杀你的玩家不增加罪恶值</red>");
+    String tpl =
+        cfg.sinMessage("join-status", "<red>你当前为红名玩家（罪恶值 {sin}/{threshold}），击杀你的玩家不增加罪恶值</red>");
     if (tpl.isBlank()) return;
     var ph = new java.util.HashMap<String, String>();
     ph.put("sin", String.valueOf(manager.sins().sin(event.getPlayer().getUniqueId())));
     ph.put("threshold", String.valueOf(Math.max(1, cfg.sinRules().redThreshold())));
-    event.getPlayer().sendMessage(net.kyori.adventure.text.minimessage.MiniMessage.miniMessage()
-        .deserialize(new com.chaos.nation.core.death.DeathMessageRenderer().renderWith(tpl, ph)));
+    event
+        .getPlayer()
+        .sendMessage(
+            net.kyori.adventure.text.minimessage.MiniMessage.miniMessage()
+                .deserialize(
+                    new com.chaos.nation.core.death.DeathMessageRenderer().renderWith(tpl, ph)));
   }
 
   /** 设置/清除红名外显（供退服与关服调用）。 */
@@ -43,7 +46,10 @@ public final class SinListener implements Listener {
     boolean nameTagRed = true;
     boolean glow = true;
     if (nameTagRed) {
-      Scoreboard board = Bukkit.getScoreboardManager() == null ? null : Bukkit.getScoreboardManager().getMainScoreboard();
+      Scoreboard board =
+          Bukkit.getScoreboardManager() == null
+              ? null
+              : Bukkit.getScoreboardManager().getMainScoreboard();
       if (board != null) {
         Team team = board.getTeam(RED_TEAM);
         if (team == null) {
@@ -55,7 +61,8 @@ public final class SinListener implements Listener {
         }
         if (team != null) {
           team.color(NamedTextColor.RED);
-          if (red) team.addEntry(player.getName()); else team.removeEntry(player.getName());
+          if (red) team.addEntry(player.getName());
+          else team.removeEntry(player.getName());
         }
       }
     }

@@ -1,9 +1,9 @@
 package com.chaos.nation.plugin.mod;
 
 import com.chaos.nation.plugin.config.PluginConfig.ClientModSettings;
+import com.chaos.nation.protocol.PacketCodec;
 import com.chaos.nation.protocol.ProtocolConstants;
 import com.chaos.nation.protocol.ProtocolVersion;
-import com.chaos.nation.protocol.PacketCodec;
 import com.chaos.nation.protocol.packets.ModPackets;
 import java.util.concurrent.atomic.AtomicLong;
 import net.kyori.adventure.text.Component;
@@ -25,8 +25,8 @@ import org.bukkit.plugin.messaging.PluginMessageListener;
  *   <li>{@link #relayHelloFromProxy} 接收代理跨服同步的上游确认状态，避免下游重复提醒。
  * </ol>
  *
- * <p>绝不踢出、绝不锁玩法：{@code kickIfMissing} 即使开启也只是"客户端主动检测后自行提示"的开关，
- * 服务端不主动断开任何玩家连接（见类内 {@code maybeKick} 说明）。
+ * <p>绝不踢出、绝不锁玩法：{@code kickIfMissing} 即使开启也只是"客户端主动检测后自行提示"的开关， 服务端不主动断开任何玩家连接（见类内 {@code
+ * maybeKick} 说明）。
  */
 public final class ClientModGate implements PluginMessageListener {
   public static final String CHANNEL = ProtocolConstants.CHANNEL_MOD;
@@ -81,12 +81,10 @@ public final class ClientModGate implements PluginMessageListener {
     return true;
   }
 
-  /**
-   * 收到客户端 Hello（C2S plugin message）。Bukkit 保证该回调在主线程，可直接回包。
-   * 也接受代理转发来的 Hello（来源可能是 velocity）。
-   */
+  /** 收到客户端 Hello（C2S plugin message）。Bukkit 保证该回调在主线程，可直接回包。 也接受代理转发来的 Hello（来源可能是 velocity）。 */
   /** 代理转发帧类型字节：与 VelocityModBridge 约定一致。 */
   private static final byte RELAY_FRAME = 'R';
+
   private static final byte CONFIRM_FRAME = 'C';
   private static final String FRAME_SEP = "\u001f";
 
@@ -103,8 +101,10 @@ public final class ClientModGate implements PluginMessageListener {
       if (!(packet instanceof ModPackets.Hello hello)) return;
       // 主版本不兼容也要先登记 presence（证明装了模组），再在 Welcome 里告知不兼容。
       registry.onHello(player.getUniqueId().toString(), hello);
-      boolean accepted = serverVersion.compatibleWith(
-          new ProtocolVersion(hello.major(), hello.minor(), hello.modVersion(), hello.serverBuildExpected()));
+      boolean accepted =
+          serverVersion.compatibleWith(
+              new ProtocolVersion(
+                  hello.major(), hello.minor(), hello.modVersion(), hello.serverBuildExpected()));
       sendWelcome(player, accepted);
       // 向代理上报确认帧，供跨服去重。
       sendConfirmToProxy(player, hello.modVersion(), hello.featureFlags());
@@ -115,7 +115,8 @@ public final class ClientModGate implements PluginMessageListener {
 
   /** 处理代理转发来的跨服确认帧：下游直接标记，避免每服重复提醒刷屏。 */
   private void handleRelayFrame(Player player, byte[] message) {
-    String body = new String(message, 1, message.length - 1, java.nio.charset.StandardCharsets.UTF_8);
+    String body =
+        new String(message, 1, message.length - 1, java.nio.charset.StandardCharsets.UTF_8);
     String[] f = body.split(FRAME_SEP, -1);
     String modVersion = f.length > 0 ? f[0] : "";
     int flags = 0;
@@ -128,10 +129,12 @@ public final class ClientModGate implements PluginMessageListener {
 
   /** 向代理上报一条确认帧（'C'），代理记录后供跨服转发使用。 */
   private void sendConfirmToProxy(Player player, String modVersion, int flags) {
-    String body = String.join(FRAME_SEP,
-        modVersion == null ? "" : modVersion,
-        Integer.toString(flags),
-        serverVersion.serverBuild());
+    String body =
+        String.join(
+            FRAME_SEP,
+            modVersion == null ? "" : modVersion,
+            Integer.toString(flags),
+            serverVersion.serverBuild());
     byte[] b = body.getBytes(java.nio.charset.StandardCharsets.UTF_8);
     byte[] frame = new byte[b.length + 1];
     frame[0] = CONFIRM_FRAME;
@@ -210,8 +213,7 @@ public final class ClientModGate implements PluginMessageListener {
     } else {
       base =
           base.append(Component.newline())
-              .append(
-                  Component.text("  下载入口待运营配置，请关注官方公告。", NamedTextColor.GRAY));
+              .append(Component.text("  下载入口待运营配置，请关注官方公告。", NamedTextColor.GRAY));
     }
     player.sendMessage(base);
   }
@@ -219,9 +221,11 @@ public final class ClientModGate implements PluginMessageListener {
   /** 供命令复述：输出当前 presence 状态（纯文本）。 */
   public String statusText(Player player) {
     var s = registry.stateOf(player.getUniqueId().toString());
-    return "客户端模组状态: " + s + (s == ModPresenceRegistry.State.CONFIRMED
-        ? " (版本 " + registry.modVersionOf(player.getUniqueId().toString()) + ")"
-        : "");
+    return "客户端模组状态: "
+        + s
+        + (s == ModPresenceRegistry.State.CONFIRMED
+            ? " (版本 " + registry.modVersionOf(player.getUniqueId().toString()) + ")"
+            : "");
   }
 
   /** 供命令主动重发提醒。 */

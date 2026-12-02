@@ -6,9 +6,8 @@ import java.util.Map;
 /**
  * 死亡文案渲染器（纯 Java）：把模板占位符替换为实际值，输出 MiniMessage 字符串，由 Bukkit 层解析为 Component。
  *
- * <p>核心修复（原插件真实 bug）：原实现只在 {@code killerName} 非空时替换 {@code {killer}}，
- * 导致无击杀者（摔死/淹死等）的播报里残留字面量 {@code {killer}}。本实现保证所有占位符
- * 无论有无值都替换：无值替换为空串，并支持无击杀者时的专属回退模板。
+ * <p>核心修复（原插件真实 bug）：原实现只在 {@code killerName} 非空时替换 {@code {killer}}， 导致无击杀者（摔死/淹死等）的播报里残留字面量
+ * {@code {killer}}。本实现保证所有占位符 无论有无值都替换：无值替换为空串，并支持无击杀者时的专属回退模板。
  */
 public final class DeathMessageRenderer {
 
@@ -38,9 +37,10 @@ public final class DeathMessageRenderer {
     String out = template;
 
     String player = colorize(ctx.playerName(), ctx.playerColor());
-    String killer = ctx.killerName() == null || ctx.killerName().isBlank()
-        ? ""
-        : colorize(ctx.killerName(), ctx.killerColor());
+    String killer =
+        ctx.killerName() == null || ctx.killerName().isBlank()
+            ? ""
+            : colorize(ctx.killerName(), ctx.killerColor());
 
     Map<String, String> values = new LinkedHashMap<>();
     values.put("player", player);

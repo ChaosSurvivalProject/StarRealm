@@ -1,10 +1,6 @@
 package com.chaos.nation.plugin.death;
 
 import com.chaos.nation.core.death.ScrollKind;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -26,15 +22,23 @@ public final class CheckinListener implements Listener {
     var cfg = manager.config();
     if (cfg == null || !cfg.checkin().enabled() || !cfg.checkin().joinHint()) return;
     Player player = event.getPlayer();
-    Bukkit.getScheduler().runTaskLater(manager.plugin(), () -> {
-      if (!player.isOnline() || manager.checkins().hasCheckedInToday(player.getUniqueId())) return;
-      // 基岩版玩家（Geyser）用纯文本提示，Java 玩家用可点击提示。
-      boolean bedrock = isBedrock(player);
-      String tpl = bedrock ? cfg.checkin().joinHintBedrock() : cfg.checkin().joinHintMessage();
-      if (tpl != null && !tpl.isBlank()) {
-        player.sendMessage(MiniMessage.miniMessage().deserialize(tpl.replace("{player}", player.getName())));
-      }
-    }, 20L);
+    Bukkit.getScheduler()
+        .runTaskLater(
+            manager.plugin(),
+            () -> {
+              if (!player.isOnline() || manager.checkins().hasCheckedInToday(player.getUniqueId()))
+                return;
+              // 基岩版玩家（Geyser）用纯文本提示，Java 玩家用可点击提示。
+              boolean bedrock = isBedrock(player);
+              String tpl =
+                  bedrock ? cfg.checkin().joinHintBedrock() : cfg.checkin().joinHintMessage();
+              if (tpl != null && !tpl.isBlank()) {
+                player.sendMessage(
+                    MiniMessage.miniMessage()
+                        .deserialize(tpl.replace("{player}", player.getName())));
+              }
+            },
+            20L);
   }
 
   /** 执行签到：返回是否成功发放。 */
@@ -56,16 +60,22 @@ public final class CheckinListener implements Listener {
     manager.persistence().markDirty();
     manager.notifyCheckin(player); // 联动成就系统（签到天数）
 
-    double total = cfg.checkin().chanceProtect() + cfg.checkin().chanceRecall() + cfg.checkin().chanceTown();
-    double chance = total > 0 ? switch (kind) {
-      case PROTECT -> cfg.checkin().chanceProtect() / total * 100;
-      case RECALL -> cfg.checkin().chanceRecall() / total * 100;
-      case TOWN -> cfg.checkin().chanceTown() / total * 100;
-    } : 0;
+    double total =
+        cfg.checkin().chanceProtect() + cfg.checkin().chanceRecall() + cfg.checkin().chanceTown();
+    double chance =
+        total > 0
+            ? switch (kind) {
+              case PROTECT -> cfg.checkin().chanceProtect() / total * 100;
+              case RECALL -> cfg.checkin().chanceRecall() / total * 100;
+              case TOWN -> cfg.checkin().chanceTown() / total * 100;
+            }
+            : 0;
     String rewardName = kind.displayName() + "×1";
-    String msg = cfg.checkin().successMessage()
-        .replace("{rewards}", rewardName)
-        .replace("{chance}", String.format(java.util.Locale.ROOT, "%.0f", chance));
+    String msg =
+        cfg.checkin()
+            .successMessage()
+            .replace("{rewards}", rewardName)
+            .replace("{chance}", String.format(java.util.Locale.ROOT, "%.0f", chance));
     player.sendMessage(MiniMessage.miniMessage().deserialize(msg));
     return true;
   }
@@ -77,9 +87,16 @@ public final class CheckinListener implements Listener {
     double p = total > 0 ? c.chanceProtect() / total * 100 : 0;
     double r = total > 0 ? c.chanceRecall() / total * 100 : 0;
     double t = total > 0 ? c.chanceTown() / total * 100 : 0;
-    player.sendMessage(MiniMessage.miniMessage().deserialize(
-        "<gold>签到卷轴概率</gold>: 护身 <yellow>" + fmt(p) + "%</yellow> · 回溯 <yellow>"
-            + fmt(r) + "%</yellow> · 回城 <yellow>" + fmt(t) + "%</yellow>"));
+    player.sendMessage(
+        MiniMessage.miniMessage()
+            .deserialize(
+                "<gold>签到卷轴概率</gold>: 护身 <yellow>"
+                    + fmt(p)
+                    + "%</yellow> · 回溯 <yellow>"
+                    + fmt(r)
+                    + "%</yellow> · 回城 <yellow>"
+                    + fmt(t)
+                    + "%</yellow>"));
   }
 
   private static String fmt(double d) {
@@ -117,8 +134,10 @@ public final class CheckinListener implements Listener {
       Class<?> apiClass = Class.forName("org.geysermc.geyser.api.GeyserApi");
       Object api = apiClass.getMethod("api").invoke(null);
       if (api == null) return false;
-      return (boolean) apiClass.getMethod("isBedrockPlayer", java.util.UUID.class)
-          .invoke(api, player.getUniqueId());
+      return (boolean)
+          apiClass
+              .getMethod("isBedrockPlayer", java.util.UUID.class)
+              .invoke(api, player.getUniqueId());
     } catch (Throwable ignored) {
       return false;
     }

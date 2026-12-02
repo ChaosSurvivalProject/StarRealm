@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 /** 五套玩法的协议编解码往返测试：三端共用 PacketCodec，帧必须稳定。 */
 class GameplayProtocolTest {
   private final PacketCodec codec = new PacketCodec();
+
   private MessageHeader h(MessageType t) {
     return MessageHeader.of(t, 1L, 0L);
   }
@@ -55,8 +56,12 @@ class GameplayProtocolTest {
     var list =
         new QuestPackets.List(
             h(MessageType.QUEST_LIST),
-            new long[] {1L, 2L}, new int[] {0, 1}, new String[] {"采集10矿", "击杀5敌"},
-            new int[] {10, 5}, new int[] {100, 200}, new int[] {0, 1});
+            new long[] {1L, 2L},
+            new int[] {0, 1},
+            new String[] {"采集10矿", "击杀5敌"},
+            new int[] {10, 5},
+            new int[] {100, 200},
+            new int[] {0, 1});
     var l = (QuestPackets.List) codec.decode(codec.encode(list));
     assertThat(l.questIds()).containsExactly(1L, 2L);
     assertThat(l.titles()).containsExactly("采集10矿", "击杀5敌");
@@ -76,8 +81,12 @@ class GameplayProtocolTest {
     assertThat(s.myRank()).isEqualTo(5);
 
     var board =
-        new SeasonPackets.Board(h(MessageType.SEASON_BOARD),
-            new String[] {"Alice", "Bob"}, new long[] {2000L, 1500L}, new int[] {1, 2}, 3L);
+        new SeasonPackets.Board(
+            h(MessageType.SEASON_BOARD),
+            new String[] {"Alice", "Bob"},
+            new long[] {2000L, 1500L},
+            new int[] {1, 2},
+            3L);
     var b = (SeasonPackets.Board) codec.decode(codec.encode(board));
     assertThat(b.playerNames()).containsExactly("Alice", "Bob");
     assertThat(b.scores()).containsExactly(2000L, 1500L);
@@ -90,7 +99,8 @@ class GameplayProtocolTest {
 
   @Test
   void expeditionPackets_roundTrip() {
-    var signup = new ExpeditionPackets.Signup(h(MessageType.EXPEDITION_SIGNUP), 1L, 7L, "survival-2", true);
+    var signup =
+        new ExpeditionPackets.Signup(h(MessageType.EXPEDITION_SIGNUP), 1L, 7L, "survival-2", true);
     var sg = (ExpeditionPackets.Signup) codec.decode(codec.encode(signup));
     assertThat(sg.targetServer()).isEqualTo("survival-2");
     assertThat(sg.accepted()).isTrue();
@@ -101,7 +111,8 @@ class GameplayProtocolTest {
     assertThat(m.defenderFactionId()).isEqualTo(8L);
     assertThat(m.battlefieldServer()).isEqualTo("arena-1");
 
-    var state = new ExpeditionPackets.State(h(MessageType.EXPEDITION_STATE), 1L, 2, 100, 80, 60_000L, 4L);
+    var state =
+        new ExpeditionPackets.State(h(MessageType.EXPEDITION_STATE), 1L, 2, 100, 80, 60_000L, 4L);
     var st = (ExpeditionPackets.State) codec.decode(codec.encode(state));
     assertThat(st.attackerScore()).isEqualTo(100);
     assertThat(st.version()).isEqualTo(4L);

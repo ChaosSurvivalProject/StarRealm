@@ -16,6 +16,11 @@ public enum AchievementRarity {
     this.color = color;
   }
 
-  public int points() { return points; }
-  public String color() { return color; }
+  public int points() {
+    return points;
+  }
+
+  public String color() {
+    return color;
+  }
 }

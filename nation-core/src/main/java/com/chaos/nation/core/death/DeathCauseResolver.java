@@ -6,8 +6,7 @@ import java.util.Set;
 /**
  * 死因分类解析器（纯函数）：把一次死亡的结构化信息映射为配置分类 key。
  *
- * <p>修复原插件缺陷：分类匹配优先级明确、大小写归一、未知实体稳定回退 monster/default，
- * 且完全不依赖 Bukkit 类型，便于单测。
+ * <p>修复原插件缺陷：分类匹配优先级明确、大小写归一、未知实体稳定回退 monster/default， 且完全不依赖 Bukkit 类型，便于单测。
  */
 public final class DeathCauseResolver {
   /** 配置中出现的可选分类（如 zombie、僵尸、creeper）。未知分类由调用方决定是否回退。 */

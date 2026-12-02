@@ -10,6 +10,7 @@ import java.util.UUID;
 public final class KillStreakTracker {
   /** 称号表：击杀数下限 → 称号（如 2 → 二连击破）。取不超过当前连杀数的最大下限。 */
   private final NavigableMap<Integer, String> titles = new TreeMap<>();
+
   private final Map<UUID, Integer> streaks = new HashMap<>();
   private boolean firstBloodPending = true;
   private boolean firstBloodEnabled = true;

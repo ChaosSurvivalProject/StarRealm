@@ -1,6 +1,5 @@
 package com.chaos.nation.plugin.economy;
 
-import com.chaos.nation.core.economy.EconomyService;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerInteractEvent;
@@ -26,8 +25,10 @@ public final class ResourceHarvestListener implements Listener {
       case OK -> event.getPlayer().sendMessage("§a采集 +" + outcome.amount() + " 元 → 阵营金库");
       case NOT_OWNER -> event.getPlayer().sendMessage("§c该资源点不属于你的阵营。");
       case NO_STOCK -> event.getPlayer().sendMessage("§7资源点暂时枯竭，稍后再来。");
-      case HARVEST_COOLDOWN -> { /* 冷却中静默，避免刷屏 */ }
-      default -> { }
+      case HARVEST_COOLDOWN -> {
+        /* 冷却中静默，避免刷屏 */
+      }
+      default -> {}
     }
   }
 }

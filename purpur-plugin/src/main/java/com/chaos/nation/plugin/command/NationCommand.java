@@ -24,6 +24,7 @@ import org.bukkit.entity.Player;
  */
 public final class NationCommand implements CommandExecutor {
   private final ClaimService claims;
+
   /** 占领成功回调（用于触发成就），可为 null。 */
   private final java.util.function.Consumer<Player> claimHook;
 

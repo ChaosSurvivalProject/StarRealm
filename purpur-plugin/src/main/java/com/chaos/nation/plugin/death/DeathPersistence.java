@@ -29,7 +29,8 @@ public final class DeathPersistence {
     this.statsFile = new File(dataDir, "death-stats.yml");
   }
 
-  public void load(SinLedger sins, CheckinLedger checkins, DeathStats stats, DeathPoint.Ledger points) {
+  public void load(
+      SinLedger sins, CheckinLedger checkins, DeathStats stats, DeathPoint.Ledger points) {
     // 罪恶值
     YamlConfiguration sy = YamlConfiguration.loadConfiguration(sinsFile);
     Map<String, int[]> sinSnap = new LinkedHashMap<>();
@@ -37,7 +38,8 @@ public final class DeathPersistence {
     if (sec != null) {
       for (String key : sec.getKeys(false)) {
         int sin = sy.getInt("players." + key + ".sin", 0);
-        long last = sy.getLong("players." + key + ".last-decay", System.currentTimeMillis()) / 1000L;
+        long last =
+            sy.getLong("players." + key + ".last-decay", System.currentTimeMillis()) / 1000L;
         sinSnap.put(key, new int[] {sin, Math.toIntExact(last)});
       }
     }
@@ -60,21 +62,26 @@ public final class DeathPersistence {
     Map<String, Integer> playerTotals = new HashMap<>();
     Map<String, Integer> catTotals = new HashMap<>();
     var ps = ty.getConfigurationSection("by-player");
-    if (ps != null) ps.getKeys(false).forEach(k -> playerTotals.put(k, ty.getInt("by-player." + k, 0)));
+    if (ps != null)
+      ps.getKeys(false).forEach(k -> playerTotals.put(k, ty.getInt("by-player." + k, 0)));
     var cs = ty.getConfigurationSection("by-category");
-    if (cs != null) cs.getKeys(false).forEach(k -> catTotals.put(k, ty.getInt("by-category." + k, 0)));
+    if (cs != null)
+      cs.getKeys(false).forEach(k -> catTotals.put(k, ty.getInt("by-category." + k, 0)));
     List<DeathStats.Record> records = new ArrayList<>();
     for (Map<?, ?> m : ty.getMapList("recent")) {
       try {
-        records.add(new DeathStats.Record(
-            Long.parseLong(str(m, "time")),
-            java.util.UUID.fromString(str(m, "victim")),
-            str(m, "victimName"),
-            strOr(m, "category", "default"),
-            str(m, "killer").isEmpty() ? null : java.util.UUID.fromString(str(m, "killer")),
-            str(m, "killerName").isEmpty() ? null : str(m, "killerName"),
-            str(m, "world"),
-            doubleOf(m.get("x")), doubleOf(m.get("y")), doubleOf(m.get("z"))));
+        records.add(
+            new DeathStats.Record(
+                Long.parseLong(str(m, "time")),
+                java.util.UUID.fromString(str(m, "victim")),
+                str(m, "victimName"),
+                strOr(m, "category", "default"),
+                str(m, "killer").isEmpty() ? null : java.util.UUID.fromString(str(m, "killer")),
+                str(m, "killerName").isEmpty() ? null : str(m, "killerName"),
+                str(m, "world"),
+                doubleOf(m.get("x")),
+                doubleOf(m.get("y")),
+                doubleOf(m.get("z"))));
       } catch (RuntimeException ignored) {
       }
     }
@@ -82,13 +89,15 @@ public final class DeathPersistence {
     dirty = true;
   }
 
-  public void save(SinLedger sins, CheckinLedger checkins, DeathStats stats, DeathPoint.Ledger points) {
+  public void save(
+      SinLedger sins, CheckinLedger checkins, DeathStats stats, DeathPoint.Ledger points) {
     // 罪恶值
     YamlConfiguration sy = new YamlConfiguration();
-    sins.exportSnapshot().forEach((k, v) -> {
-      sy.set("players." + k + ".sin", v[0]);
-      sy.set("players." + k + ".last-decay", v[1] * 1000L);
-    });
+    sins.exportSnapshot()
+        .forEach((k, v) -> {
+          sy.set("players." + k + ".sin", v[0]);
+          sy.set("players." + k + ".last-decay", v[1] * 1000L);
+        });
     saveQuiet(sy, sinsFile);
 
     // 签到
@@ -152,6 +161,11 @@ public final class DeathPersistence {
     }
   }
 
-  public boolean isDirty() { return dirty; }
-  public void markDirty() { dirty = true; }
+  public boolean isDirty() {
+    return dirty;
+  }
+
+  public void markDirty() {
+    dirty = true;
+  }
 }

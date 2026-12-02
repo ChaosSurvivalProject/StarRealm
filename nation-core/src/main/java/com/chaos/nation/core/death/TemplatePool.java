@@ -35,14 +35,12 @@ public final class TemplatePool {
     this.mode = mode == null ? SelectionMode.RANDOM : mode;
     this.random = random == null ? new Random() : random;
     if (templates != null) {
-      templates.forEach(
-          (key, list) -> {
-            if (key == null || list == null) return;
-            List<String> copy =
-                new ArrayList<>(
-                    list.stream().filter(s -> s != null && !s.isBlank()).toList());
-            if (!copy.isEmpty()) pools.put(normalize(key), List.copyOf(copy));
-          });
+      templates.forEach((key, list) -> {
+        if (key == null || list == null) return;
+        List<String> copy =
+            new ArrayList<>(list.stream().filter(s -> s != null && !s.isBlank()).toList());
+        if (!copy.isEmpty()) pools.put(normalize(key), List.copyOf(copy));
+      });
     }
   }
 

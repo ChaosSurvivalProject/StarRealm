@@ -87,8 +87,10 @@ public final class DeathStats {
   public List<Map.Entry<String, Integer>> top(int n) {
     List<Map.Entry<String, Integer>> list = new ArrayList<>();
     totalByPlayer.forEach((id, count) -> list.add(Map.entry(id.toString(), count)));
-    list.sort(Comparator.<Map.Entry<String, Integer>>comparingInt(Map.Entry::getValue).reversed()
-        .thenComparing(Map.Entry::getKey));
+    list.sort(
+        Comparator.<Map.Entry<String, Integer>>comparingInt(Map.Entry::getValue)
+            .reversed()
+            .thenComparing(Map.Entry::getKey));
     return List.copyOf(list.subList(0, Math.min(n, list.size())));
   }
 
@@ -96,7 +98,11 @@ public final class DeathStats {
     return List.copyOf(recent);
   }
 
-  public void restore(List<Record> records, Map<String, Integer> playerTotals, Map<String, Integer> categoryTotals, long total) {
+  public void restore(
+      List<Record> records,
+      Map<String, Integer> playerTotals,
+      Map<String, Integer> categoryTotals,
+      long total) {
     recent.clear();
     if (records != null) recent.addAll(records);
     trim();

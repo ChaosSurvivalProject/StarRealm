@@ -29,9 +29,16 @@ public final class QuestCommand implements CommandExecutor, org.bukkit.command.T
         for (var q : manager.quests().allQuests()) {
           int cur = manager.quests().currentProgress(uuid, q.id());
           boolean done = manager.quests().claimable(uuid, q.id());
-          player.sendMessage("§f[" + q.id() + "] " + q.title()
-              + " — " + cur + "/" + q.target()
-              + (done ? " §a可领奖" : ""));
+          player.sendMessage(
+              "§f["
+                  + q.id()
+                  + "] "
+                  + q.title()
+                  + " — "
+                  + cur
+                  + "/"
+                  + q.target()
+                  + (done ? " §a可领奖" : ""));
         }
       }
       case "claim" -> {
@@ -45,8 +52,8 @@ public final class QuestCommand implements CommandExecutor, org.bukkit.command.T
           player.sendMessage("§c任务ID必须是数字。");
         }
       }
-      case "contribution" -> player.sendMessage(
-          "§6本周贡献 §f" + manager.quests().contributionOf(uuid));
+      case "contribution" ->
+          player.sendMessage("§6本周贡献 §f" + manager.quests().contributionOf(uuid));
       case "help" -> {
         player.sendMessage("/quest list — 查看任务");
         player.sendMessage("/quest claim <id> — 领取奖励");
@@ -58,7 +65,8 @@ public final class QuestCommand implements CommandExecutor, org.bukkit.command.T
   }
 
   @Override
-  public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+  public List<String> onTabComplete(
+      CommandSender sender, Command command, String alias, String[] args) {
     return args.length == 1 ? List.of("list", "claim", "contribution", "help") : List.of();
   }
 }

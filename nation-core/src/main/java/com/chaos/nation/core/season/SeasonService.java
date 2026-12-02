@@ -6,12 +6,16 @@ import java.util.function.LongSupplier;
 /**
  * 赛季荣耀服务：赛季周期（默认 30 天）、积分聚合（领土/战争/任务/成就/经济）、排行榜、结算称号。
  *
- * <p>服务端权威，纯 Java 可单测。赛季号由时钟推导（epoch=0 起），无需外部状态；积分按玩家累加，
- * 支持按来源分类（便于运营分析）；结算按名次发称号与奖励单位，结算后新赛季积分清零。
+ * <p>服务端权威，纯 Java 可单测。赛季号由时钟推导（epoch=0 起），无需外部状态；积分按玩家累加， 支持按来源分类（便于运营分析）；结算按名次发称号与奖励单位，结算后新赛季积分清零。
  */
 public final class SeasonService {
   public enum ScoreSource {
-    TERRITORY("领土"), SIEGE("据点战"), QUEST("任务"), ACHIEVEMENT("成就"), ECONOMY("经济"), EXPEDITION("远征");
+    TERRITORY("领土"),
+    SIEGE("据点战"),
+    QUEST("任务"),
+    ACHIEVEMENT("成就"),
+    ECONOMY("经济"),
+    EXPEDITION("远征");
 
     private final String display;
 
@@ -30,7 +34,8 @@ public final class SeasonService {
     }
   }
 
-  public record Settlement(int seasonNumber, String playerUuid, int rank, String title, long rewardUnits) {}
+  public record Settlement(
+      int seasonNumber, String playerUuid, int rank, String title, long rewardUnits) {}
 
   private final Map<String, Map<ScoreSource, Long>> scores = new HashMap<>();
   private final LongSupplier clock;
@@ -63,7 +68,8 @@ public final class SeasonService {
   /** 累加积分。 */
   public synchronized void addScore(String playerUuid, ScoreSource source, long points) {
     if (playerUuid == null || points <= 0) return;
-    scores.computeIfAbsent(playerUuid, k -> new EnumMap<>(ScoreSource.class))
+    scores
+        .computeIfAbsent(playerUuid, k -> new EnumMap<>(ScoreSource.class))
         .merge(source, points, Long::sum);
   }
 

@@ -1,6 +1,5 @@
 package com.chaos.nation.plugin.economy;
 
-import com.chaos.nation.core.domain.Money;
 import com.chaos.nation.core.economy.EconomyService;
 import com.chaos.nation.core.economy.ResourceSite;
 import com.chaos.nation.core.faction.FactionService;
@@ -20,8 +19,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 /**
  * 资源经济服务端适配层：把 {@link EconomyService} 领域能力接到 Bukkit 事件与协议下发。
  *
- * <p>职责：资源点注册/采集监听、金库查询与分红命令、定期再生、资源点/金库状态下发 Fabric 客户端。
- * 规则守恒与反刷全在领域层，这里只做适配与展示。
+ * <p>职责：资源点注册/采集监听、金库查询与分红命令、定期再生、资源点/金库状态下发 Fabric 客户端。 规则守恒与反刷全在领域层，这里只做适配与展示。
  */
 public final class EconomyManager {
   /** 五套玩法共用一个通道，客户端按消息类型分发（与 GameplayPayload.ID 对齐）。 */
@@ -33,6 +31,7 @@ public final class EconomyManager {
   private final PacketCodec codec = new PacketCodec();
   private final AtomicLong seq = new AtomicLong();
   private final AtomicLong version = new AtomicLong(1);
+
   /** chunkKey -> siteId，供右键采集定位。 */
   private final Map<String, Long> siteByChunk = new ConcurrentHashMap<>();
 
@@ -59,9 +58,16 @@ public final class EconomyManager {
     if (sites.isEmpty()) return "§7你的阵营暂无资源点。";
     StringBuilder sb = new StringBuilder("§6[阵营资源点] ");
     for (ResourceSite s : sites) {
-      sb.append(s.kind().display()).append("(").append(s.chunkX()).append(",")
-          .append(s.chunkZ()).append(") ").append(s.remaining()).append("/")
-          .append(s.capacity()).append("  ");
+      sb.append(s.kind().display())
+          .append("(")
+          .append(s.chunkX())
+          .append(",")
+          .append(s.chunkZ())
+          .append(") ")
+          .append(s.remaining())
+          .append("/")
+          .append(s.capacity())
+          .append("  ");
     }
     return sb.toString();
   }
@@ -121,12 +127,24 @@ public final class EconomyManager {
     }
   }
 
-  private void sendHarvestAck(Player player, long siteId, EconomyService.HarvestOutcome o, long treasury) {
+  private void sendHarvestAck(
+      Player player, long siteId, EconomyService.HarvestOutcome o, long treasury) {
     try {
-      var header = new MessageHeader(MessageType.ECON_HARVEST_ACK, seq.incrementAndGet(),
-          System.currentTimeMillis(), 0L, ErrorCode.OK);
-      var ack = new EconomyPackets.HarvestAck(header, siteId, o.result().ordinal(),
-          o.amount().units(), o.remainingStock(), treasury);
+      var header =
+          new MessageHeader(
+              MessageType.ECON_HARVEST_ACK,
+              seq.incrementAndGet(),
+              System.currentTimeMillis(),
+              0L,
+              ErrorCode.OK);
+      var ack =
+          new EconomyPackets.HarvestAck(
+              header,
+              siteId,
+              o.result().ordinal(),
+              o.amount().units(),
+              o.remainingStock(),
+              treasury);
       player.sendPluginMessage(plugin, CHANNEL, codec.encode(ack));
     } catch (Exception ignored) {
     }
@@ -134,10 +152,16 @@ public final class EconomyManager {
 
   private void sendTreasury(long factionId) {
     try {
-      var header = new MessageHeader(MessageType.ECON_TREASURY, seq.incrementAndGet(),
-          System.currentTimeMillis(), version.incrementAndGet(), ErrorCode.OK);
-      var t = new EconomyPackets.Treasury(header, factionId,
-          economy.treasuryBalance(factionId).units(), version.get());
+      var header =
+          new MessageHeader(
+              MessageType.ECON_TREASURY,
+              seq.incrementAndGet(),
+              System.currentTimeMillis(),
+              version.incrementAndGet(),
+              ErrorCode.OK);
+      var t =
+          new EconomyPackets.Treasury(
+              header, factionId, economy.treasuryBalance(factionId).units(), version.get());
       byte[] frame = codec.encode(t);
       for (Player p : Bukkit.getOnlinePlayers()) {
         if (factions.factionIdOf(p.getUniqueId().toString()) == factionId) {
@@ -158,11 +182,23 @@ public final class EconomyManager {
   }
 
   private EconomyPackets.SiteState sitePacket(ResourceSite site) {
-    var header = new MessageHeader(MessageType.ECON_SITE, seq.incrementAndGet(),
-        System.currentTimeMillis(), site.version(), ErrorCode.OK);
-    return new EconomyPackets.SiteState(header, site.id(), site.kind().ordinal(),
-        site.chunkX(), site.chunkZ(), site.ownerFactionId(), site.remaining(),
-        site.capacity(), site.version());
+    var header =
+        new MessageHeader(
+            MessageType.ECON_SITE,
+            seq.incrementAndGet(),
+            System.currentTimeMillis(),
+            site.version(),
+            ErrorCode.OK);
+    return new EconomyPackets.SiteState(
+        header,
+        site.id(),
+        site.kind().ordinal(),
+        site.chunkX(),
+        site.chunkZ(),
+        site.ownerFactionId(),
+        site.remaining(),
+        site.capacity(),
+        site.version());
   }
 
   private static String chunkKey(int x, int z) {

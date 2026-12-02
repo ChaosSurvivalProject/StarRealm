@@ -9,8 +9,7 @@ import org.junit.jupiter.api.Test;
 /** 阵营经济服务单测：守恒、反刷、冷却、分红、再生、归属。 */
 class EconomyServiceTest {
   private final AtomicLong clock = new AtomicLong(1_000L);
-  private final EconomyService eco =
-      new EconomyService(clock::get, 2_000L, 2, Money.of(20), 0.10);
+  private final EconomyService eco = new EconomyService(clock::get, 2_000L, 2, Money.of(20), 0.10);
 
   @Test
   void harvest_creditsTreasury_andConserves() {

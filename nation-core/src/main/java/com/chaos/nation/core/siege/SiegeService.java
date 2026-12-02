@@ -48,8 +48,12 @@ public final class SiegeService {
       long version)
       implements java.io.Serializable {}
 
-  public record Conclude(long siegeId, long winnerFactionId, boolean ownershipChanged,
-                         int attackerScore, int defenderScore) {}
+  public record Conclude(
+      long siegeId,
+      long winnerFactionId,
+      boolean ownershipChanged,
+      int attackerScore,
+      int defenderScore) {}
 
   private record KillKey(long siegeId, String attacker, String defender, long window) {}
 
@@ -64,9 +68,17 @@ public final class SiegeService {
   private final long idempotencyWindowMs;
   private long nextId = 1;
 
-  public SiegeService(LongSupplier clock, long scheduleDelayMs, long durationMs,
-                      int killScore, int scorePerPermille, long idempotencyWindowMs) {
-    if (scheduleDelayMs < 0 || durationMs <= 0 || killScore <= 0 || scorePerPermille <= 0
+  public SiegeService(
+      LongSupplier clock,
+      long scheduleDelayMs,
+      long durationMs,
+      int killScore,
+      int scorePerPermille,
+      long idempotencyWindowMs) {
+    if (scheduleDelayMs < 0
+        || durationMs <= 0
+        || killScore <= 0
+        || scorePerPermille <= 0
         || idempotencyWindowMs <= 0) {
       throw new IllegalArgumentException("据点战参数非法");
     }
@@ -85,7 +97,9 @@ public final class SiegeService {
 
   /** 宣战：守方必须持有该区块，且该区块无进行中的战斗。 */
   public Result declare(long attackerFactionId, long defenderFactionId, int chunkX, int chunkZ) {
-    if (attackerFactionId <= 0 || defenderFactionId <= 0 || attackerFactionId == defenderFactionId) {
+    if (attackerFactionId <= 0
+        || defenderFactionId <= 0
+        || attackerFactionId == defenderFactionId) {
       return Result.SAME_FACTION;
     }
     String key = chunkKey(chunkX, chunkZ);
@@ -96,9 +110,20 @@ public final class SiegeService {
     }
     long now = clock.getAsLong();
     long id = nextId++;
-    Siege siege = new Siege(id, attackerFactionId, defenderFactionId, chunkX, chunkZ,
-        now + scheduleDelayMs, now + scheduleDelayMs + durationMs,
-        Phase.SCHEDULED, 0, 0, 0, 1);
+    Siege siege =
+        new Siege(
+            id,
+            attackerFactionId,
+            defenderFactionId,
+            chunkX,
+            chunkZ,
+            now + scheduleDelayMs,
+            now + scheduleDelayMs + durationMs,
+            Phase.SCHEDULED,
+            0,
+            0,
+            0,
+            1);
     sieges.put(id, siege);
     activeByChunk.put(key, id);
     return Result.OK;
@@ -110,10 +135,12 @@ public final class SiegeService {
     boolean changed = false;
     for (Siege s : sieges.values()) {
       if (s.phase() == Phase.SCHEDULED && now >= s.scheduledStartUtc()) {
-        sieges.put(s.id(), with(s, Phase.ACTIVE, s.attackerScore(), s.defenderScore(), s.version() + 1));
+        sieges.put(
+            s.id(), with(s, Phase.ACTIVE, s.attackerScore(), s.defenderScore(), s.version() + 1));
         changed = true;
       } else if (s.phase() == Phase.ACTIVE && now >= s.endUtc()) {
-        sieges.put(s.id(), with(s, Phase.FINISHED, s.attackerScore(), s.defenderScore(), s.version() + 1));
+        sieges.put(
+            s.id(), with(s, Phase.FINISHED, s.attackerScore(), s.defenderScore(), s.version() + 1));
         changed = true;
       }
     }
@@ -121,8 +148,8 @@ public final class SiegeService {
   }
 
   /** 记录一次击杀并更新比分/进度。返回是否成功计分（幂等窗口内重复计分被忽略）。 */
-  public synchronized boolean recordKill(long siegeId, String attackerUuid, String defenderUuid,
-                                          boolean attackerIsAttackerSide) {
+  public synchronized boolean recordKill(
+      long siegeId, String attackerUuid, String defenderUuid, boolean attackerIsAttackerSide) {
     Siege s = sieges.get(siegeId);
     if (s == null || s.phase() != Phase.ACTIVE) return false;
     long now = clock.getAsLong();
@@ -135,9 +162,21 @@ public final class SiegeService {
     int atk = s.attackerScore() + (attackerIsAttackerSide ? killScore : 0);
     int def = s.defenderScore() + (attackerIsAttackerSide ? 0 : killScore);
     int progress = clampPermille((atk - def) * scorePerPermille);
-    sieges.put(siegeId, new Siege(s.id(), s.attackerFactionId(), s.defenderFactionId(),
-        s.chunkX(), s.chunkZ(), s.scheduledStartUtc(), s.endUtc(), s.phase(),
-        atk, def, progress, s.version() + 1));
+    sieges.put(
+        siegeId,
+        new Siege(
+            s.id(),
+            s.attackerFactionId(),
+            s.defenderFactionId(),
+            s.chunkX(),
+            s.chunkZ(),
+            s.scheduledStartUtc(),
+            s.endUtc(),
+            s.phase(),
+            atk,
+            def,
+            progress,
+            s.version() + 1));
     return true;
   }
 
@@ -148,12 +187,24 @@ public final class SiegeService {
     boolean attackerWins = s.progressPermille() > 500 && s.attackerScore() > s.defenderScore();
     long winner = attackerWins ? s.attackerFactionId() : s.defenderFactionId();
     activeByChunk.remove(chunkKey(s.chunkX(), s.chunkZ()));
-    return Optional.of(new Conclude(siegeId, winner, attackerWins, s.attackerScore(), s.defenderScore()));
+    return Optional.of(
+        new Conclude(siegeId, winner, attackerWins, s.attackerScore(), s.defenderScore()));
   }
 
   private Siege with(Siege s, Phase phase, int atk, int def, long version) {
-    return new Siege(s.id(), s.attackerFactionId(), s.defenderFactionId(), s.chunkX(), s.chunkZ(),
-        s.scheduledStartUtc(), s.endUtc(), phase, atk, def, s.progressPermille(), version);
+    return new Siege(
+        s.id(),
+        s.attackerFactionId(),
+        s.defenderFactionId(),
+        s.chunkX(),
+        s.chunkZ(),
+        s.scheduledStartUtc(),
+        s.endUtc(),
+        phase,
+        atk,
+        def,
+        s.progressPermille(),
+        version);
   }
 
   private static int clampPermille(int v) {

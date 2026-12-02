@@ -38,8 +38,13 @@ public final class ScrollListener implements Listener {
   private final DeathManager manager;
   private final Map<UUID, Cast> casting = new HashMap<>();
 
-  private record Cast(boolean town, long endAt, int seconds, Material material,
-      BukkitTask task, BukkitTask particles) {}
+  private record Cast(
+      boolean town,
+      long endAt,
+      int seconds,
+      Material material,
+      BukkitTask task,
+      BukkitTask particles) {}
 
   public ScrollListener(DeathManager manager) {
     this.manager = manager;
@@ -68,7 +73,8 @@ public final class ScrollListener implements Listener {
   // ============ 回城 / 回溯：右键施法 ============
   @EventHandler
   public void onInteract(PlayerInteractEvent event) {
-    if (event.getAction() != Action.RIGHT_CLICK_AIR && event.getAction() != Action.RIGHT_CLICK_BLOCK) return;
+    if (event.getAction() != Action.RIGHT_CLICK_AIR
+        && event.getAction() != Action.RIGHT_CLICK_BLOCK) return;
     ItemStack item = event.getItem();
     if (item == null) return;
     ScrollKind kind = manager.scrollItems().kindOf(item);
@@ -101,30 +107,50 @@ public final class ScrollListener implements Listener {
     String countdown = cfg.scrollCountdown(id);
     String matName = cfg.raw("settings.scrolls." + id + ".material", "PAPER");
     Material material = parseMaterial(matName, Material.PAPER);
-    if (cfg.bool("settings.scrolls.cooldown-enabled", true)) player.setCooldown(material, castTime * 20);
+    if (cfg.bool("settings.scrolls.cooldown-enabled", true))
+      player.setCooldown(material, castTime * 20);
 
-    BukkitTask task = manager.plugin().getServer().getScheduler().runTaskTimer(manager.plugin(), () -> {
-      Cast c = casting.get(uuid);
-      if (c == null) return;
-      long remaining = c.endAt() - System.currentTimeMillis();
-      if (remaining <= 0) {
-        cancelTask(uuid);
-        finishCheckHand(player, town);
-        return;
-      }
-      int seconds = (int) Math.ceil(remaining / 1000.0);
-      player.sendActionBar(MM.deserialize(countdown.replace("{time}", String.valueOf(seconds))));
-    }, 0L, 20L);
+    BukkitTask task =
+        manager
+            .plugin()
+            .getServer()
+            .getScheduler()
+            .runTaskTimer(
+                manager.plugin(),
+                () -> {
+                  Cast c = casting.get(uuid);
+                  if (c == null) return;
+                  long remaining = c.endAt() - System.currentTimeMillis();
+                  if (remaining <= 0) {
+                    cancelTask(uuid);
+                    finishCheckHand(player, town);
+                    return;
+                  }
+                  int seconds = (int) Math.ceil(remaining / 1000.0);
+                  player.sendActionBar(
+                      MM.deserialize(countdown.replace("{time}", String.valueOf(seconds))));
+                },
+                0L,
+                20L);
 
     BukkitTask particleTask = null;
     if (cfg.bool("settings.scrolls.particle-enabled", true)) {
       Particle particle = parseParticle(cfg.raw("settings.scrolls.cast-particle", "PORTAL"));
       if (particle != null) {
         int amount = cfg.integer("settings.scrolls.cast-particle-amount", 20);
-        particleTask = manager.plugin().getServer().getScheduler().runTaskTimer(manager.plugin(), () -> {
-          if (!casting.containsKey(uuid) || !player.isOnline()) return;
-          spawnRing(player.getLocation().clone().add(0, 1.8, 0), particle, amount, 1.2);
-        }, 0L, 5L);
+        particleTask =
+            manager
+                .plugin()
+                .getServer()
+                .getScheduler()
+                .runTaskTimer(
+                    manager.plugin(),
+                    () -> {
+                      if (!casting.containsKey(uuid) || !player.isOnline()) return;
+                      spawnRing(player.getLocation().clone().add(0, 1.8, 0), particle, amount, 1.2);
+                    },
+                    0L,
+                    5L);
       }
     }
     casting.put(uuid, new Cast(town, endAt, castTime, material, task, particleTask));
@@ -145,15 +171,27 @@ public final class ScrollListener implements Listener {
     Location target = null;
     if (town) {
       target = player.getBedSpawnLocation();
-      if (target == null) { player.sendMessage(MSG_NO_BED); return; }
+      if (target == null) {
+        player.sendMessage(MSG_NO_BED);
+        return;
+      }
       target = target.clone().add(0.5, 0.1, 0.5);
     } else {
       DeathPoint point = manager.deathPoints().recent(player.getUniqueId());
-      if (point == null) { player.sendMessage(MSG_NO_POINT); return; }
+      if (point == null) {
+        player.sendMessage(MSG_NO_POINT);
+        return;
+      }
       org.bukkit.World world = org.bukkit.Bukkit.getWorld(point.world());
-      if (world == null) { player.sendMessage(MSG_UNREACHABLE); return; }
+      if (world == null) {
+        player.sendMessage(MSG_UNREACHABLE);
+        return;
+      }
       Location safe = findSafe(new Location(world, point.x(), point.y(), point.z()));
-      if (safe == null) { player.sendMessage(MSG_UNREACHABLE); return; }
+      if (safe == null) {
+        player.sendMessage(MSG_UNREACHABLE);
+        return;
+      }
       target = safe;
     }
     player.teleport(target);
@@ -193,7 +231,8 @@ public final class ScrollListener implements Listener {
     Cast c = casting.get(uuid);
     if (c == null || event.getTo() == null) return;
     var cfg = manager.config();
-    boolean cancel = cfg.bool("settings.scrolls." + (c.town() ? "town" : "recall") + ".cancel-on-move", true);
+    boolean cancel =
+        cfg.bool("settings.scrolls." + (c.town() ? "town" : "recall") + ".cancel-on-move", true);
     if (!cancel) return;
     Location from = event.getFrom(), to = event.getTo();
     if (from.getWorld() != to.getWorld() || from.distanceSquared(to) > MOVE_THRESHOLD_SQ) {
@@ -202,9 +241,14 @@ public final class ScrollListener implements Listener {
   }
 
   @EventHandler
-  public void onQuit(PlayerQuitEvent event) { cancelCast(event.getPlayer().getUniqueId(), false); }
+  public void onQuit(PlayerQuitEvent event) {
+    cancelCast(event.getPlayer().getUniqueId(), false);
+  }
+
   @EventHandler
-  public void onTeleport(PlayerTeleportEvent event) { cancelCast(event.getPlayer().getUniqueId(), false); }
+  public void onTeleport(PlayerTeleportEvent event) {
+    cancelCast(event.getPlayer().getUniqueId(), false);
+  }
 
   private void cancelCast(UUID uuid, boolean notify) {
     Cast c = casting.remove(uuid);
@@ -215,8 +259,12 @@ public final class ScrollListener implements Listener {
     if (p != null && p.isOnline()) {
       p.setCooldown(c.material(), 0);
       if (notify) {
-        String msg = manager.config().raw("settings.scrolls."
-            + (c.town() ? "town" : "recall") + ".cast-cancel-message", "");
+        String msg =
+            manager
+                .config()
+                .raw(
+                    "settings.scrolls." + (c.town() ? "town" : "recall") + ".cast-cancel-message",
+                    "");
         if (msg != null && !msg.isBlank()) p.sendMessage(MM.deserialize(msg));
       }
     }
@@ -255,27 +303,45 @@ public final class ScrollListener implements Listener {
     double step = Math.PI * 2 / amount;
     for (int i = 0; i < amount; i++) {
       double a = step * i;
-      center.getWorld().spawnParticle(particle,
-          center.getX() + Math.cos(a) * radius, center.getY(), center.getZ() + Math.sin(a) * radius,
-          1, 0, 0, 0, 0);
+      center
+          .getWorld()
+          .spawnParticle(
+              particle,
+              center.getX() + Math.cos(a) * radius,
+              center.getY(),
+              center.getZ() + Math.sin(a) * radius,
+              1,
+              0,
+              0,
+              0,
+              0);
     }
   }
 
   private static Material parseMaterial(String name, Material fallback) {
     if (name == null || name.isBlank()) return fallback;
-    try { return Material.valueOf(name.trim().toUpperCase()); }
-    catch (IllegalArgumentException e) { return fallback; }
+    try {
+      return Material.valueOf(name.trim().toUpperCase());
+    } catch (IllegalArgumentException e) {
+      return fallback;
+    }
   }
 
   private static Particle parseParticle(String name) {
     if (name == null || name.isBlank()) return null;
-    try { return Particle.valueOf(name.trim().toUpperCase()); }
-    catch (IllegalArgumentException e) { return null; }
+    try {
+      return Particle.valueOf(name.trim().toUpperCase());
+    } catch (IllegalArgumentException e) {
+      return null;
+    }
   }
 
   private static Sound parseSound(String name) {
     if (name == null || name.isBlank()) return null;
-    try { return Sound.valueOf(name.trim().toUpperCase()); }
-    catch (IllegalArgumentException e) { return null; }
+    try {
+      return Sound.valueOf(name.trim().toUpperCase());
+    } catch (IllegalArgumentException e) {
+      return null;
+    }
   }
 }

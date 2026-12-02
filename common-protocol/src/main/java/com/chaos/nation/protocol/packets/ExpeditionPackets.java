@@ -9,7 +9,11 @@ public final class ExpeditionPackets {
 
   /** 报名确认：服务端/代理确认阵营已报名远征。 */
   public record Signup(
-      MessageHeader header, long expeditionId, long factionId, String targetServer, boolean accepted)
+      MessageHeader header,
+      long expeditionId,
+      long factionId,
+      String targetServer,
+      boolean accepted)
       implements Packet {}
 
   /** 匹配结果：代理匹配成功后下发对阵信息。 */

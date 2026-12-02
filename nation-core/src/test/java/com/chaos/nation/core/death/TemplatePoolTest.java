@@ -43,7 +43,9 @@ class TemplatePoolTest {
 
   @Test
   void caseInsensitiveKeys() {
-    var pool = new TemplatePool(Map.of("PVP", List.of("X")), TemplatePool.SelectionMode.CYCLE, new Random());
+    var pool =
+        new TemplatePool(
+            Map.of("PVP", List.of("X")), TemplatePool.SelectionMode.CYCLE, new Random());
     assertTrue(pool.has("pvp"));
     assertEquals("X", pool.pick("PvP"));
   }

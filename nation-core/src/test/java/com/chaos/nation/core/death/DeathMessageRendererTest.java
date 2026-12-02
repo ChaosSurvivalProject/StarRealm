@@ -9,8 +9,17 @@ class DeathMessageRendererTest {
 
   private DeathMessageRenderer.Context ctx(String killer) {
     return new DeathMessageRenderer.Context(
-        "Steve", "<yellow>", killer, "<red>", "钻石剑", null, 12.34, "world",
-        "X:1 Y:2 Z:3", "52", "[红队]");
+        "Steve",
+        "<yellow>",
+        killer,
+        "<red>",
+        "钻石剑",
+        null,
+        12.34,
+        "world",
+        "X:1 Y:2 Z:3",
+        "52",
+        "[红队]");
   }
 
   @Test
@@ -23,7 +32,8 @@ class DeathMessageRendererTest {
 
   @Test
   void allPlaceholdersReplaced() {
-    String tpl = "{player}|{killer}|{weapon}|{damage}|{damage-int}|{world}|{location}|{fall_height}|{faction}";
+    String tpl =
+        "{player}|{killer}|{weapon}|{damage}|{damage-int}|{world}|{location}|{fall_height}|{faction}";
     String out = renderer.render(tpl, ctx("Alex"));
     assertFalse(out.contains("{"), out);
     assertTrue(out.contains("12.3"), out);
@@ -40,7 +50,9 @@ class DeathMessageRendererTest {
 
   @Test
   void weaponHoverEscapesQuotes() {
-    var c = new DeathMessageRenderer.Context("Steve", "", null, "", "剑", "<gray>它's 锋利</gray>", 1, "w", "", "", "");
+    var c =
+        new DeathMessageRenderer.Context(
+            "Steve", "", null, "", "剑", "<gray>它's 锋利</gray>", 1, "w", "", "", "");
     String out = renderer.render("{weapon}", c);
     assertTrue(out.startsWith("<hover:show_text:'"));
     assertTrue(out.contains("它\\'s"), "详情内单引号应被转义为 \\': " + out);
@@ -48,7 +60,9 @@ class DeathMessageRendererTest {
 
   @Test
   void renderWithMissingKeysPreserved() {
-    String out = renderer.renderWith("{sin}/{threshold}/{unknown}", java.util.Map.of("sin", "10", "threshold", "50"));
+    String out =
+        renderer.renderWith(
+            "{sin}/{threshold}/{unknown}", java.util.Map.of("sin", "10", "threshold", "50"));
     assertEquals("10/50/{unknown}", out);
   }
 }

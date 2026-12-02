@@ -7,21 +7,15 @@ import com.chaos.nation.core.achievement.AchievementService;
 import com.chaos.nation.core.skills.SkillService;
 import com.chaos.nation.core.skills.SkillType;
 import com.chaos.nation.core.skills.XpGain;
-import net.kyori.adventure.text.Component;
+import java.io.File;
+import java.util.List;
+import java.util.UUID;
+import java.util.logging.Logger;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 
-import java.io.File;
-import java.util.List;
-import java.util.UUID;
-import java.util.function.Consumer;
-import java.util.logging.Logger;
-
-/**
- * 技能 + 成就子系统的总装配：服务端权威，配置加载、事件翻译、解锁公告、持久化。
- * 与既有阵营/国家/死亡子系统通过显式 hook 联动。
- */
+/** 技能 + 成就子系统的总装配：服务端权威，配置加载、事件翻译、解锁公告、持久化。 与既有阵营/国家/死亡子系统通过显式 hook 联动。 */
 public final class ProgressionManager {
   private final JavaPlugin plugin;
   private final Logger logger;
@@ -31,23 +25,34 @@ public final class ProgressionManager {
   private final ProgressPersistence persistence;
   private final MiniMessage miniMessage = MiniMessage.miniMessage();
   private volatile boolean persistenceReady;
+
   /** 红名判定钩子（由 NationPlugin 注入死亡子系统的规则），可为空。 */
   private java.util.function.Predicate<UUID> redNameCheck;
 
-  public void setRedNameCheck(java.util.function.Predicate<UUID> check) { this.redNameCheck = check; }
-  public boolean isRedName(UUID id) { return redNameCheck != null && redNameCheck.test(id); }
+  public void setRedNameCheck(java.util.function.Predicate<UUID> check) {
+    this.redNameCheck = check;
+  }
+
+  public boolean isRedName(UUID id) {
+    return redNameCheck != null && redNameCheck.test(id);
+  }
 
   /** 独立连杀计数（服务端权威），击杀递增，死亡清零，用于连杀成就。 */
-  private final java.util.Map<UUID, Integer> streaks = new java.util.concurrent.ConcurrentHashMap<>();
+  private final java.util.Map<UUID, Integer> streaks =
+      new java.util.concurrent.ConcurrentHashMap<>();
 
   public int recordKill(UUID killer) {
     int streak = streaks.merge(killer, 1, Integer::sum);
-    fireAchievement(killer, com.chaos.nation.core.achievement.AchievementEvent.amount(
-        com.chaos.nation.core.achievement.AchievementTrigger.KILLSTREAK, null, streak));
+    fireAchievement(
+        killer,
+        com.chaos.nation.core.achievement.AchievementEvent.amount(
+            com.chaos.nation.core.achievement.AchievementTrigger.KILLSTREAK, null, streak));
     return streak;
   }
 
-  public void clearStreak(UUID victim) { streaks.remove(victim); }
+  public void clearStreak(UUID victim) {
+    streaks.remove(victim);
+  }
 
   public ProgressionManager(JavaPlugin plugin, ProgressConfig config) {
     this.plugin = plugin;
@@ -55,7 +60,8 @@ public final class ProgressionManager {
     this.config = config;
     this.skills = new SkillService(config.perks(), config.curve());
     this.achievements = new AchievementService();
-    this.persistence = new ProgressPersistence(new File(plugin.getDataFolder(), "progress.yml"), logger);
+    this.persistence =
+        new ProgressPersistence(new File(plugin.getDataFolder(), "progress.yml"), logger);
   }
 
   public void enable() {
@@ -84,7 +90,8 @@ public final class ProgressionManager {
     java.util.Map<String, java.util.Map<String, long[]>> sk = new java.util.HashMap<>();
     for (UUID id : skills.bookIds()) sk.put(id.toString(), skills.book(id).snapshot());
     java.util.Map<String, java.util.Map<String, Object>> ac = new java.util.HashMap<>();
-    for (UUID id : achievements.ledgerIds()) ac.put(id.toString(), achievements.ledger(id).snapshot());
+    for (UUID id : achievements.ledgerIds())
+      ac.put(id.toString(), achievements.ledger(id).snapshot());
     persistence.save(sk, ac);
   }
 
@@ -94,20 +101,33 @@ public final class ProgressionManager {
     long base = config.xp(event);
     XpGain gain = skills.grant(player.getUniqueId(), event.skill(), base);
     if (gain.leveledUp()) {
-      player.sendMessage(miniMessage.deserialize("<yellow>⬆ " + event.skill().displayName()
-          + " 提升至 <gold>" + gain.newLevel() + "</gold> 级！"));
-      fireAchievement(player, AchievementEvent.amount(
-          com.chaos.nation.core.achievement.AchievementTrigger.SKILL_LEVEL,
-          event.skill().key(), gain.newLevel()));
+      player.sendMessage(
+          miniMessage.deserialize(
+              "<yellow>⬆ "
+                  + event.skill().displayName()
+                  + " 提升至 <gold>"
+                  + gain.newLevel()
+                  + "</gold> 级！"));
+      fireAchievement(
+          player,
+          AchievementEvent.amount(
+              com.chaos.nation.core.achievement.AchievementTrigger.SKILL_LEVEL,
+              event.skill().key(),
+              gain.newLevel()));
       // 隐藏成就「全能人才」：所有技能均 >= 50 级。
       var book = skills.book(player.getUniqueId());
       boolean all50 = true;
       for (SkillType t : SkillType.values()) {
-        if (book.level(t) < 50) { all50 = false; break; }
+        if (book.level(t) < 50) {
+          all50 = false;
+          break;
+        }
       }
       if (all50) {
-        fireAchievement(player, AchievementEvent.amount(
-            com.chaos.nation.core.achievement.AchievementTrigger.SKILL_LEVEL, "ALL50", 1));
+        fireAchievement(
+            player,
+            AchievementEvent.amount(
+                com.chaos.nation.core.achievement.AchievementTrigger.SKILL_LEVEL, "ALL50", 1));
       }
     }
     return gain;
@@ -131,22 +151,53 @@ public final class ProgressionManager {
   private void announce(Player player, Achievement a) {
     String color = a.rarity().color();
     String hiddenTag = a.secret() ? "<dark_gray>[隐藏]</dark_gray> " : "";
-    String msg = color + "★ 成就解锁： " + hiddenTag + "<white>" + a.name() + "</white> "
-        + "<gray>— " + a.description() + "</gray> <gold>+" + a.points() + " 点</gold>";
+    String msg =
+        color
+            + "★ 成就解锁： "
+            + hiddenTag
+            + "<white>"
+            + a.name()
+            + "</white> "
+            + "<gray>— "
+            + a.description()
+            + "</gray> <gold>+"
+            + a.points()
+            + " 点</gold>";
     player.sendMessage(miniMessage.deserialize(msg));
     if (config.broadcastLegendary() && a.rarity() == AchievementRarity.LEGENDARY) {
-      plugin.getServer().broadcast(miniMessage.deserialize(
-          "<gold><bold>⚜ 传奇成就：</bold></gold> <white>" + player.getName()
-              + "</white> 解锁了 <yellow>" + a.name() + "</yellow>！"));
+      plugin
+          .getServer()
+          .broadcast(
+              miniMessage.deserialize(
+                  "<gold><bold>⚜ 传奇成就：</bold></gold> <white>"
+                      + player.getName()
+                      + "</white> 解锁了 <yellow>"
+                      + a.name()
+                      + "</yellow>！"));
     }
   }
 
-  public SkillService skills() { return skills; }
-  public AchievementService achievements() { return achievements; }
-  public ProgressConfig config() { return config; }
-  public JavaPlugin plugin() { return plugin; }
+  public SkillService skills() {
+    return skills;
+  }
+
+  public AchievementService achievements() {
+    return achievements;
+  }
+
+  public ProgressConfig config() {
+    return config;
+  }
+
+  public JavaPlugin plugin() {
+    return plugin;
+  }
 
   private static UUID uuidOf(String s) {
-    try { return UUID.fromString(s); } catch (Exception e) { return null; }
+    try {
+      return UUID.fromString(s);
+    } catch (Exception e) {
+      return null;
+    }
   }
 }

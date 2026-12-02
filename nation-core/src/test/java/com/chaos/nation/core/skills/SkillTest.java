@@ -1,9 +1,10 @@
 package com.chaos.nation.core.skills;
 
-import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+
 import java.util.Map;
 import java.util.UUID;
-import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.Test;
 
 class SkillTest {
   @Test
@@ -39,8 +40,9 @@ class SkillTest {
 
   @Test
   void skillMultipliersStack() {
-    SkillService svc = new SkillService(
-        new PerkRules(1.5, Map.of(SkillType.SWORDS, 2.0), 0, 0, 10000), CurveConfig.standard());
+    SkillService svc =
+        new SkillService(
+            new PerkRules(1.5, Map.of(SkillType.SWORDS, 2.0), 0, 0, 10000), CurveConfig.standard());
     UUID id = UUID.randomUUID();
     XpGain g = svc.grant(id, SkillType.SWORDS, 100);
     assertEquals(300L, g.gainedXp()); // 1.5 * 2.0

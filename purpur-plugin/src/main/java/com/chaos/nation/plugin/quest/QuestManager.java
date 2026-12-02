@@ -8,7 +8,6 @@ import com.chaos.nation.protocol.*;
 import com.chaos.nation.protocol.packets.QuestPackets;
 import java.util.ArrayList;
 import java.util.concurrent.atomic.AtomicLong;
-import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -63,8 +62,12 @@ public final class QuestManager {
     if (reward <= 0) return "§c任务未完成或本周期已领取。";
     // 通过经济层：外部奖励 → 金库（复式记账）。用 spend 的反向：这里直接记一笔产出。
     economy.economy().creditExternal(factionId, Money.of(reward * 100), "任务奖励");
-    sendProgress(player, questId, quests.currentProgress(uuid, questId),
-        quests.quest(questId).target(), false);
+    sendProgress(
+        player,
+        questId,
+        quests.currentProgress(uuid, questId),
+        quests.quest(questId).target(),
+        false);
     return "§a领取奖励 +" + reward + " 元 → 阵营金库";
   }
 
@@ -85,22 +88,42 @@ public final class QuestManager {
       periods[i] = q.period().ordinal();
     }
     try {
-      var header = new MessageHeader(MessageType.QUEST_LIST, seq.incrementAndGet(),
-          System.currentTimeMillis(), version.get(), ErrorCode.OK);
-      player.sendPluginMessage(plugin, CHANNEL,
-          codec.encode(new QuestPackets.List(header, ids, kinds, titles, targets, rewards, periods)));
+      var header =
+          new MessageHeader(
+              MessageType.QUEST_LIST,
+              seq.incrementAndGet(),
+              System.currentTimeMillis(),
+              version.get(),
+              ErrorCode.OK);
+      player.sendPluginMessage(
+          plugin,
+          CHANNEL,
+          codec.encode(
+              new QuestPackets.List(header, ids, kinds, titles, targets, rewards, periods)));
     } catch (Exception ignored) {
     }
   }
 
   private void sendProgress(Player player, long questId, int cur, int target, boolean claimable) {
     try {
-      var header = new MessageHeader(MessageType.QUEST_PROGRESS, seq.incrementAndGet(),
-          System.currentTimeMillis(), quests.versionOf(player.getUniqueId().toString(), questId),
-          ErrorCode.OK);
-      player.sendPluginMessage(plugin, CHANNEL,
-          codec.encode(new QuestPackets.Progress(header, questId, cur, target, claimable,
-              quests.versionOf(player.getUniqueId().toString(), questId))));
+      var header =
+          new MessageHeader(
+              MessageType.QUEST_PROGRESS,
+              seq.incrementAndGet(),
+              System.currentTimeMillis(),
+              quests.versionOf(player.getUniqueId().toString(), questId),
+              ErrorCode.OK);
+      player.sendPluginMessage(
+          plugin,
+          CHANNEL,
+          codec.encode(
+              new QuestPackets.Progress(
+                  header,
+                  questId,
+                  cur,
+                  target,
+                  claimable,
+                  quests.versionOf(player.getUniqueId().toString(), questId))));
     } catch (Exception ignored) {
     }
   }

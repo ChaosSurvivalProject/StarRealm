@@ -14,11 +14,9 @@ import java.util.function.LongSupplier;
 /**
  * 阵营经济服务：资源点产出 + 金库 + 分红，全部服务端权威。
  *
- * <p>经济守恒：采集产出通过 {@link Ledger} 复式记账——一笔"外部产出→阵营金库"交易，借贷相等；
- * 分红是"金库→成员钱包"的转账，同样复式。全账本总额恒为守恒（校验可单测）。
+ * <p>经济守恒：采集产出通过 {@link Ledger} 复式记账——一笔"外部产出→阵营金库"交易，借贷相等； 分红是"金库→成员钱包"的转账，同样复式。全账本总额恒为守恒（校验可单测）。
  *
- * <p>反刷：单点储量上限 + 再生冷却 + 同玩家同点采集冷却（默认 2 秒）；产出按点上储量扣减，
- * 储量非空才能采。杜绝无限采集与凭空增发。
+ * <p>反刷：单点储量上限 + 再生冷却 + 同玩家同点采集冷却（默认 2 秒）；产出按点上储量扣减， 储量非空才能采。杜绝无限采集与凭空增发。
  *
  * <p>纯 Java，可注入时钟，仓储以内部 Map（便于测试与无数据库部署），调用方据此下发/落库。
  */
@@ -97,8 +95,10 @@ public final class EconomyService {
   /** 在占领区块上放置资源点（服务端按地形生成时调用）。 */
   public long addSite(ResourceSite.Kind kind, int chunkX, int chunkZ, long factionId, long nowMs) {
     long id = nextSiteId++;
-    sites.put(id, new ResourceSite(id, kind, chunkX, chunkZ, factionId,
-        kind.baseUnits() * 10, 1, 30_000L, nowMs));
+    sites.put(
+        id,
+        new ResourceSite(
+            id, kind, chunkX, chunkZ, factionId, kind.baseUnits() * 10, 1, 30_000L, nowMs));
     factionOfSite.put(id, factionId);
     return id;
   }
@@ -231,8 +231,16 @@ public final class EconomyService {
     if (site == null) return;
     // 归属变更通过重建站点实现（字段不可变设计），保留储量。
     ResourceSite replaced =
-        new ResourceSite(site.id(), site.kind(), site.chunkX(), site.chunkZ(), newFactionId,
-            site.capacity(), 1, 30_000L, clock.getAsLong());
+        new ResourceSite(
+            site.id(),
+            site.kind(),
+            site.chunkX(),
+            site.chunkZ(),
+            newFactionId,
+            site.capacity(),
+            1,
+            30_000L,
+            clock.getAsLong());
     replaced.restore(site.remaining(), site.version() + 1, clock.getAsLong());
     sites.put(siteId, replaced);
     factionOfSite.put(siteId, newFactionId);

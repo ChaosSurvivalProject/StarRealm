@@ -21,8 +21,8 @@ public final class EconomyPackets {
       implements Packet {}
 
   /** 阵营金库余额（单位：最小货币单位）。 */
-  public record Treasury(
-      MessageHeader header, long factionId, long balanceUnits, long version) implements Packet {}
+  public record Treasury(MessageHeader header, long factionId, long balanceUnits, long version)
+      implements Packet {}
 
   /** 采集回执：结果码、产出、剩余储量。 */
   public record HarvestAck(

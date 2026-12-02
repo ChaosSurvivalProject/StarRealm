@@ -1,5 +1,6 @@
 package com.chaos.nation.protocol;
 
+import com.chaos.nation.protocol.packets.ChatPackets;
 import com.chaos.nation.protocol.packets.DataPackets;
 import com.chaos.nation.protocol.packets.DataPackets.ArmyState;
 import com.chaos.nation.protocol.packets.DataPackets.BuildingState;
@@ -13,17 +14,16 @@ import com.chaos.nation.protocol.packets.DataPackets.OperationRequest;
 import com.chaos.nation.protocol.packets.DataPackets.RegionSnapshot;
 import com.chaos.nation.protocol.packets.DataPackets.SnapshotRequest;
 import com.chaos.nation.protocol.packets.DataPackets.TerritoryDelta;
-import com.chaos.nation.protocol.packets.ChatPackets;
-import com.chaos.nation.protocol.packets.FactionPackets;
-import com.chaos.nation.protocol.packets.HudPackets;
-import com.chaos.nation.protocol.packets.HandshakePackets;
-import com.chaos.nation.protocol.packets.ModPackets;
 import com.chaos.nation.protocol.packets.EconomyPackets;
-import com.chaos.nation.protocol.packets.SiegePackets;
-import com.chaos.nation.protocol.packets.QuestPackets;
-import com.chaos.nation.protocol.packets.SeasonPackets;
 import com.chaos.nation.protocol.packets.ExpeditionPackets;
+import com.chaos.nation.protocol.packets.FactionPackets;
+import com.chaos.nation.protocol.packets.HandshakePackets;
+import com.chaos.nation.protocol.packets.HudPackets;
+import com.chaos.nation.protocol.packets.ModPackets;
+import com.chaos.nation.protocol.packets.QuestPackets;
 import com.chaos.nation.protocol.packets.RadioPackets;
+import com.chaos.nation.protocol.packets.SeasonPackets;
+import com.chaos.nation.protocol.packets.SiegePackets;
 
 /**
  * 版本化包编解码：公共头 + 消息 ID + 负载 + 扩展块。 帧格式：[varint payloadLen][payload]，payload = [varint
@@ -434,31 +434,23 @@ public final class PacketCodec {
               r.readString());
       case MOD_HELLO ->
           new ModPackets.Hello(
-              h,
-              r.readInt(),
-              r.readInt(),
-              r.readString(),
-              r.readInt(),
-              r.readString());
+              h, r.readInt(), r.readInt(), r.readString(), r.readInt(), r.readString());
       case MOD_WELCOME ->
           new ModPackets.Welcome(
-              h,
-              r.readBoolean(),
-              r.readInt(),
-              r.readInt(),
-              r.readString(),
-              r.readInt());
+              h, r.readBoolean(), r.readInt(), r.readInt(), r.readString(), r.readInt());
       case MOD_NOTICE ->
-          new ModPackets.Notice(
-              h,
-              r.readString(),
-              r.readString(),
-              r.readBoolean(),
-              r.readString());
+          new ModPackets.Notice(h, r.readString(), r.readString(), r.readBoolean(), r.readString());
       case ECON_SITE ->
           new EconomyPackets.SiteState(
-              h, r.readLong(), r.readVarInt(), r.readInt(), r.readInt(), r.readLong(),
-              r.readInt(), r.readInt(), r.readLong());
+              h,
+              r.readLong(),
+              r.readVarInt(),
+              r.readInt(),
+              r.readInt(),
+              r.readLong(),
+              r.readInt(),
+              r.readInt(),
+              r.readLong());
       case ECON_TREASURY ->
           new EconomyPackets.Treasury(h, r.readLong(), r.readLong(), r.readLong());
       case ECON_HARVEST_ACK ->
@@ -466,15 +458,32 @@ public final class PacketCodec {
               h, r.readLong(), r.readVarInt(), r.readLong(), r.readInt(), r.readLong());
       case SIEGE_DECLARE ->
           new SiegePackets.Declare(
-              h, r.readLong(), r.readLong(), r.readLong(), r.readInt(), r.readInt(),
-              r.readLong(), r.readLong());
+              h,
+              r.readLong(),
+              r.readLong(),
+              r.readLong(),
+              r.readInt(),
+              r.readInt(),
+              r.readLong(),
+              r.readLong());
       case SIEGE_STATE ->
           new SiegePackets.State(
-              h, r.readLong(), r.readVarInt(), r.readVarInt(), r.readLong(),
-              r.readInt(), r.readInt(), r.readLong());
+              h,
+              r.readLong(),
+              r.readVarInt(),
+              r.readVarInt(),
+              r.readLong(),
+              r.readInt(),
+              r.readInt(),
+              r.readLong());
       case SIEGE_RESULT ->
           new SiegePackets.Result(
-              h, r.readLong(), r.readLong(), r.readBoolean(), r.readInt(), r.readInt(),
+              h,
+              r.readLong(),
+              r.readLong(),
+              r.readBoolean(),
+              r.readInt(),
+              r.readInt(),
               r.readString());
       case QUEST_LIST -> {
         int n = r.readVarInt();
@@ -520,7 +529,13 @@ public final class PacketCodec {
               h, r.readLong(), r.readLong(), r.readLong(), r.readString(), r.readLong());
       case EXPEDITION_STATE ->
           new ExpeditionPackets.State(
-              h, r.readLong(), r.readVarInt(), r.readInt(), r.readInt(), r.readLong(), r.readLong());
+              h,
+              r.readLong(),
+              r.readVarInt(),
+              r.readInt(),
+              r.readInt(),
+              r.readLong(),
+              r.readLong());
       case SNAPSHOT_REQUEST ->
           new DataPackets.SnapshotRequest(h, r.readInt(), r.readInt(), r.readInt(), r.readLong());
       case NATION_SUMMARY ->
@@ -638,8 +653,7 @@ public final class PacketCodec {
               r.readString(),
               r.readLong());
       case CHAT_CHANNEL_STATE ->
-          new ChatPackets.ChatChannelState(
-              h, r.readString(), r.readVarInt(), r.readBoolean());
+          new ChatPackets.ChatChannelState(h, r.readString(), r.readVarInt(), r.readBoolean());
       case HUD_STATE ->
           new HudPackets.HudState(
               h,

@@ -27,8 +27,15 @@ public final class KillEffectListener implements org.bukkit.event.Listener {
     if (cfg.particleEnabled() && !cfg.particle().isBlank()) {
       Particle particle = parseParticle(cfg.particle());
       if (particle != null) {
-        loc.getWorld().spawnParticle(particle, loc.clone().add(0, 1, 0),
-            cfg.particleAmount(), 0.5, 0.5, 0.5, cfg.particleSpeed());
+        loc.getWorld()
+            .spawnParticle(
+                particle,
+                loc.clone().add(0, 1, 0),
+                cfg.particleAmount(),
+                0.5,
+                0.5,
+                0.5,
+                cfg.particleSpeed());
       }
     }
     if (cfg.soundEnabled() && !cfg.sound().isBlank()) {

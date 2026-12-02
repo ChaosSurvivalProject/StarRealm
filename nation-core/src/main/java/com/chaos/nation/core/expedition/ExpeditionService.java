@@ -16,7 +16,10 @@ import java.util.function.LongSupplier;
  */
 public final class ExpeditionService {
   public enum Phase {
-    SIGNED_UP, MATCHED, IN_PROGRESS, FINISHED
+    SIGNED_UP,
+    MATCHED,
+    IN_PROGRESS,
+    FINISHED
   }
 
   public enum Result {
@@ -27,17 +30,26 @@ public final class ExpeditionService {
     INVALID_ARGUMENT
   }
 
-  public record Signup(long id, long factionId, String targetServer, long signupAtUtc, Phase phase) {}
+  public record Signup(
+      long id, long factionId, String targetServer, long signupAtUtc, Phase phase) {}
 
   public record Match(
-      long expeditionId, long attackerFactionId, long defenderFactionId,
-      String battlefieldServer, long scheduledStartUtc) {}
+      long expeditionId,
+      long attackerFactionId,
+      long defenderFactionId,
+      String battlefieldServer,
+      long scheduledStartUtc) {}
 
   public record Battle(
-      long expeditionId, Phase phase, int attackerScore, int defenderScore,
-      long endUtc, long version) {}
+      long expeditionId,
+      Phase phase,
+      int attackerScore,
+      int defenderScore,
+      long endUtc,
+      long version) {}
 
-  public record Outcome(long expeditionId, long winnerFactionId, int attackerScore, int defenderScore) {}
+  public record Outcome(
+      long expeditionId, long winnerFactionId, int attackerScore, int defenderScore) {}
 
   private final Map<Long, Signup> signups = new LinkedHashMap<>();
   private final Map<Long, Match> matches = new HashMap<>();
@@ -58,9 +70,11 @@ public final class ExpeditionService {
 
   /** 报名（服务端调用）。同一阵营只能有一个进行中的报名。 */
   public Result signup(long factionId, String targetServer) {
-    if (factionId <= 0 || targetServer == null || targetServer.isBlank()) return Result.INVALID_ARGUMENT;
+    if (factionId <= 0 || targetServer == null || targetServer.isBlank())
+      return Result.INVALID_ARGUMENT;
     for (Signup s : signups.values()) {
-      if (s.factionId() == factionId && s.phase() != Phase.FINISHED) return Result.ALREADY_SIGNED_UP;
+      if (s.factionId() == factionId && s.phase() != Phase.FINISHED)
+        return Result.ALREADY_SIGNED_UP;
     }
     long id = nextId++;
     signups.put(id, new Signup(id, factionId, targetServer, clock.getAsLong(), Phase.SIGNED_UP));
@@ -68,34 +82,47 @@ public final class ExpeditionService {
   }
 
   /** 代理撮合攻守双方：消耗两条报名，生成匹配。返回匹配或 null（报名不足）。 */
-  public Match match(long attackerExpeditionId, long defenderExpeditionId, String battlefieldServer) {
+  public Match match(
+      long attackerExpeditionId, long defenderExpeditionId, String battlefieldServer) {
     Signup a = signups.get(attackerExpeditionId);
     Signup d = signups.get(defenderExpeditionId);
     if (a == null || d == null || a.phase() != Phase.SIGNED_UP || d.phase() != Phase.SIGNED_UP) {
       return null;
     }
     long start = clock.getAsLong() + 30_000L;
-    Match m = new Match(attackerExpeditionId, a.factionId(), d.factionId(),
-        battlefieldServer, start);
+    Match m =
+        new Match(attackerExpeditionId, a.factionId(), d.factionId(), battlefieldServer, start);
     matches.put(attackerExpeditionId, m);
     matches.put(defenderExpeditionId, m);
-    signups.put(attackerExpeditionId,
+    signups.put(
+        attackerExpeditionId,
         new Signup(a.id(), a.factionId(), a.targetServer(), a.signupAtUtc(), Phase.MATCHED));
-    signups.put(defenderExpeditionId,
+    signups.put(
+        defenderExpeditionId,
         new Signup(d.id(), d.factionId(), d.targetServer(), d.signupAtUtc(), Phase.MATCHED));
-    battles.put(attackerExpeditionId, new Battle(attackerExpeditionId, Phase.MATCHED, 0, 0,
-        start + battleDurationMs, 1));
+    battles.put(
+        attackerExpeditionId,
+        new Battle(attackerExpeditionId, Phase.MATCHED, 0, 0, start + battleDurationMs, 1));
     return m;
   }
 
   /** 战场开始（到点后由 tick 调用）。 */
   public boolean begin(long expeditionId) {
     Battle b = battles.get(expeditionId);
-    if (b == null || b.phase() != Phase.MATCHED || clock.getAsLong() < matches.get(expeditionId).scheduledStartUtc()) {
+    if (b == null
+        || b.phase() != Phase.MATCHED
+        || clock.getAsLong() < matches.get(expeditionId).scheduledStartUtc()) {
       return false;
     }
-    battles.put(expeditionId, new Battle(b.expeditionId(), Phase.IN_PROGRESS,
-        b.attackerScore(), b.defenderScore(), b.endUtc(), b.version() + 1));
+    battles.put(
+        expeditionId,
+        new Battle(
+            b.expeditionId(),
+            Phase.IN_PROGRESS,
+            b.attackerScore(),
+            b.defenderScore(),
+            b.endUtc(),
+            b.version() + 1));
     return true;
   }
 
@@ -105,8 +132,9 @@ public final class ExpeditionService {
     if (b == null || b.phase() != Phase.IN_PROGRESS || points <= 0) return false;
     int atk = b.attackerScore() + (attackerSide ? points : 0);
     int def = b.defenderScore() + (attackerSide ? 0 : points);
-    battles.put(expeditionId, new Battle(b.expeditionId(), b.phase(), atk, def,
-        b.endUtc(), b.version() + 1));
+    battles.put(
+        expeditionId,
+        new Battle(b.expeditionId(), b.phase(), atk, def, b.endUtc(), b.version() + 1));
     return true;
   }
 
@@ -118,10 +146,17 @@ public final class ExpeditionService {
     }
     Match m = matches.get(expeditionId);
     if (m == null) return Optional.empty();
-    long winner = b.attackerScore() >= b.defenderScore()
-        ? m.attackerFactionId() : m.defenderFactionId();
-    battles.put(expeditionId, new Battle(b.expeditionId(), Phase.FINISHED,
-        b.attackerScore(), b.defenderScore(), b.endUtc(), b.version() + 1));
+    long winner =
+        b.attackerScore() >= b.defenderScore() ? m.attackerFactionId() : m.defenderFactionId();
+    battles.put(
+        expeditionId,
+        new Battle(
+            b.expeditionId(),
+            Phase.FINISHED,
+            b.attackerScore(),
+            b.defenderScore(),
+            b.endUtc(),
+            b.version() + 1));
     return Optional.of(new Outcome(expeditionId, winner, b.attackerScore(), b.defenderScore()));
   }
 
@@ -145,10 +180,14 @@ public final class ExpeditionService {
   /** 代理侧：登记外部匹配结果（服务端收到代理下发时调用）。 */
   public void applyExternalMatch(Match m) {
     matches.put(m.expeditionId(), m);
-    signups.computeIfPresent(m.expeditionId(), (id, s) ->
-        new Signup(s.id(), s.factionId(), s.targetServer(), s.signupAtUtc(), Phase.MATCHED));
-    battles.put(m.expeditionId(), new Battle(m.expeditionId(), Phase.MATCHED, 0, 0,
-        m.scheduledStartUtc() + battleDurationMs, 1));
+    signups.computeIfPresent(
+        m.expeditionId(),
+        (id, s) ->
+            new Signup(s.id(), s.factionId(), s.targetServer(), s.signupAtUtc(), Phase.MATCHED));
+    battles.put(
+        m.expeditionId(),
+        new Battle(
+            m.expeditionId(), Phase.MATCHED, 0, 0, m.scheduledStartUtc() + battleDurationMs, 1));
   }
 
   public Collection<Signup> pendingSignups() {

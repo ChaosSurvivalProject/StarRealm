@@ -1,7 +1,6 @@
 package com.chaos.nation.plugin.death;
 
 import com.chaos.nation.core.death.CheckinLedger;
-import com.chaos.nation.core.death.DeathCause;
 import com.chaos.nation.core.death.DeathPoint;
 import com.chaos.nation.core.death.DeathService;
 import com.chaos.nation.core.death.DeathStats;
@@ -19,8 +18,8 @@ import org.bukkit.scheduler.BukkitTask;
 /**
  * 死亡播报子系统总装配（融合 CustomDeathMessages 并完善）。
  *
- * <p>职责：加载 death.yml 配置、装配领域服务、YAML 持久化、红名外显、调度任务、任务安全关闭。
- * Bukkit 事件监听拆到 DeathListener / ScrollListener / SinListener / KillEffectListener。
+ * <p>职责：加载 death.yml 配置、装配领域服务、YAML 持久化、红名外显、调度任务、任务安全关闭。 Bukkit 事件监听拆到 DeathListener /
+ * ScrollListener / SinListener / KillEffectListener。
  */
 public final class DeathManager {
   private final JavaPlugin plugin;
@@ -39,6 +38,7 @@ public final class DeathManager {
   private BukkitTask decayTask;
   private BukkitTask warningTask;
   private final Map<UUID, Double> fallPeak = new HashMap<>();
+
   /** 签到成功钩子（由 NationPlugin 注入以触发成就），可为空。 */
   private java.util.function.Consumer<org.bukkit.entity.Player> checkinHook;
 
@@ -74,8 +74,9 @@ public final class DeathManager {
     // 用 jar 内置默认配置补全缺失键（保留用户已有值）。
     try (var in = plugin.getResource("death.yml")) {
       if (in != null) {
-        YamlConfiguration defaults = YamlConfiguration.loadConfiguration(
-            new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8));
+        YamlConfiguration defaults =
+            YamlConfiguration.loadConfiguration(
+                new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8));
         yaml.setDefaults(defaults);
       }
     } catch (java.io.IOException ignored) {
@@ -89,9 +90,16 @@ public final class DeathManager {
     deathPoints = new DeathPoint.Ledger();
 
     // 装配领域服务（罪恶规则时间戳在每次死亡时由适配器刷新）。
-    service = new DeathService(
-        config.templates(), config.streaks(), sins, config.sinRules(),
-        stats, deathPoints, config.settings(), null);
+    service =
+        new DeathService(
+            config.templates(),
+            config.streaks(),
+            sins,
+            config.sinRules(),
+            stats,
+            deathPoints,
+            config.settings(),
+            null);
 
     // 持久化加载
     persistence = new DeathPersistence(new File(plugin.getDataFolder(), "data"));
@@ -99,7 +107,8 @@ public final class DeathManager {
 
     killEffects = new KillEffectListener(config.killEffect(), logger);
     scrollItems = new ScrollItems(plugin, config);
-    recipeListener = new RecipeListener(config.recipes(), config.scrollDisplays(), scrollItems, plugin);
+    recipeListener =
+        new RecipeListener(config.recipes(), config.scrollDisplays(), scrollItems, plugin);
     checkinListener = new CheckinListener(this);
 
     // 注册监听器
@@ -128,40 +137,72 @@ public final class DeathManager {
     stopTasks();
     if (!config.sinRules().enabled()) return;
     // 罪恶值消退 + 定期落盘（每秒）
-    decayTask = plugin.getServer().getScheduler().runTaskTimer(plugin, () -> {
-      try {
-        SinLedger.Rules rules = config.sinRules();
-        boolean changed = sins.applyDecay(rules);
-        if (changed || persistence.isDirty()) persistence.save(sins, checkins, stats, deathPoints);
-      } catch (Exception e) {
-        logger.warning("[死亡] 消退/落盘任务异常: " + e.getMessage());
-      }
-    }, 20L, 20L);
+    decayTask =
+        plugin
+            .getServer()
+            .getScheduler()
+            .runTaskTimer(
+                plugin,
+                () -> {
+                  try {
+                    SinLedger.Rules rules = config.sinRules();
+                    boolean changed = sins.applyDecay(rules);
+                    if (changed || persistence.isDirty())
+                      persistence.save(sins, checkins, stats, deathPoints);
+                  } catch (Exception e) {
+                    logger.warning("[死亡] 消退/落盘任务异常: " + e.getMessage());
+                  }
+                },
+                20L,
+                20L);
     // 红名 actionbar 预警
-    String warnMode = config.raw("settings.sin.warning.mode", "both").toLowerCase(java.util.Locale.ROOT);
-    boolean actionbarWarn = config.bool("settings.sin.warning.enabled", true)
-        && ("actionbar".equals(warnMode) || "both".equals(warnMode));
+    String warnMode =
+        config.raw("settings.sin.warning.mode", "both").toLowerCase(java.util.Locale.ROOT);
+    boolean actionbarWarn =
+        config.bool("settings.sin.warning.enabled", true)
+            && ("actionbar".equals(warnMode) || "both".equals(warnMode));
     if (actionbarWarn) {
       long period = 20L * config.integer("settings.sin.warning.actionbar-interval-seconds", 10);
-      warningTask = plugin.getServer().getScheduler().runTaskTimer(plugin, () -> {
-        String tpl = config.sinMessage("warning-actionbar", "<red>罪恶值 {sin}/{threshold}，红名临界！</red>");
-        for (Player p : plugin.getServer().getOnlinePlayers()) {
-          SinLedger.State st = sins.state(p.getUniqueId(), config.sinRules());
-          if (st == SinLedger.State.WARNING || st == SinLedger.State.RED) {
-            Map<String, String> ph = new HashMap<>();
-            ph.put("sin", String.valueOf(sins.sin(p.getUniqueId())));
-            ph.put("threshold", String.valueOf(Math.max(1, config.sinRules().redThreshold())));
-            p.sendActionBar(net.kyori.adventure.text.minimessage.MiniMessage.miniMessage()
-                .deserialize(new com.chaos.nation.core.death.DeathMessageRenderer().renderWith(tpl, ph)));
-          }
-        }
-      }, period, period);
+      warningTask =
+          plugin
+              .getServer()
+              .getScheduler()
+              .runTaskTimer(
+                  plugin,
+                  () -> {
+                    String tpl =
+                        config.sinMessage(
+                            "warning-actionbar", "<red>罪恶值 {sin}/{threshold}，红名临界！</red>");
+                    for (Player p : plugin.getServer().getOnlinePlayers()) {
+                      SinLedger.State st = sins.state(p.getUniqueId(), config.sinRules());
+                      if (st == SinLedger.State.WARNING || st == SinLedger.State.RED) {
+                        Map<String, String> ph = new HashMap<>();
+                        ph.put("sin", String.valueOf(sins.sin(p.getUniqueId())));
+                        ph.put(
+                            "threshold",
+                            String.valueOf(Math.max(1, config.sinRules().redThreshold())));
+                        p.sendActionBar(
+                            net.kyori.adventure.text.minimessage.MiniMessage.miniMessage()
+                                .deserialize(
+                                    new com.chaos.nation.core.death.DeathMessageRenderer()
+                                        .renderWith(tpl, ph)));
+                      }
+                    }
+                  },
+                  period,
+                  period);
     }
   }
 
   private void stopTasks() {
-    if (decayTask != null) { decayTask.cancel(); decayTask = null; }
-    if (warningTask != null) { warningTask.cancel(); warningTask = null; }
+    if (decayTask != null) {
+      decayTask.cancel();
+      decayTask = null;
+    }
+    if (warningTask != null) {
+      warningTask.cancel();
+      warningTask = null;
+    }
   }
 
   /** 安全关闭：停止任务、落盘、清除红名外显。 */
@@ -211,24 +252,64 @@ public final class DeathManager {
   }
 
   private java.util.function.Function<UUID, String> factionTags;
+
   public void setFactionTagProvider(java.util.function.Function<UUID, String> provider) {
     this.factionTags = provider;
   }
 
   // ---- getters ----
-  public DeathConfig config() { return config; }
-  public DeathService service() { return service; }
-  public SinLedger sins() { return sins; }
-  public CheckinLedger checkins() { return checkins; }
-  public DeathStats stats() { return stats; }
-  public DeathPoint.Ledger deathPoints() { return deathPoints; }
-  public KillEffectListener killEffects() { return killEffects; }
-  public ScrollItems scrollItems() { return scrollItems; }
-  public RecipeListener recipeListener() { return recipeListener; }
-  public CheckinListener checkinListener() { return checkinListener; }
-  public DeathPersistence persistence() { return persistence; }
-  public Logger logger() { return logger; }
-  public JavaPlugin plugin() { return plugin; }
+  public DeathConfig config() {
+    return config;
+  }
+
+  public DeathService service() {
+    return service;
+  }
+
+  public SinLedger sins() {
+    return sins;
+  }
+
+  public CheckinLedger checkins() {
+    return checkins;
+  }
+
+  public DeathStats stats() {
+    return stats;
+  }
+
+  public DeathPoint.Ledger deathPoints() {
+    return deathPoints;
+  }
+
+  public KillEffectListener killEffects() {
+    return killEffects;
+  }
+
+  public ScrollItems scrollItems() {
+    return scrollItems;
+  }
+
+  public RecipeListener recipeListener() {
+    return recipeListener;
+  }
+
+  public CheckinListener checkinListener() {
+    return checkinListener;
+  }
+
+  public DeathPersistence persistence() {
+    return persistence;
+  }
+
+  public Logger logger() {
+    return logger;
+  }
+
+  public JavaPlugin plugin() {
+    return plugin;
+  }
+
   public void reload() {
     stopTasks();
     enable();

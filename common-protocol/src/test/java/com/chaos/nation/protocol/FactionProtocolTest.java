@@ -60,7 +60,8 @@ class FactionProtocolTest {
   void factionPowerRoundTrip() {
     var codec = new PacketCodec();
     var in =
-        new FactionPackets.FactionPower(header(MessageType.FACTION_POWER), 5L, 40, 100, "death", 9L);
+        new FactionPackets.FactionPower(
+            header(MessageType.FACTION_POWER), 5L, 40, 100, "death", 9L);
     Packet out = codec.decode(codec.encode(in));
     assertThat(out).isInstanceOf(FactionPackets.FactionPower.class);
     var decoded = (FactionPackets.FactionPower) out;

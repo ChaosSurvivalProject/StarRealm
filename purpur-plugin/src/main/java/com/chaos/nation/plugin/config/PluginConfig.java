@@ -63,12 +63,35 @@ public final class PluginConfig {
       int transmitSessionSeconds,
       int promptCooldownSeconds) {}
 
+  /**
+   * 地形生成设置（城市/道路，层叠在原版地形之上，不替换区块生成器）。
+   *
+   * <ul>
+   *   <li>{@code worldName} 目标世界；{@code autoPopulate} 是否给新区块挂 BlockPopulator（尽力而为）。
+   *   <li>{@code clearHeight} 城市地基向上清空的高度，用于控制树木/旧建筑残留。
+   * </ul>
+   */
+  public record WorldGenSettings(
+      boolean enabled,
+      String worldName,
+      boolean autoPopulate,
+      long seed,
+      int worldRadius,
+      int minSpacing,
+      int maxSpacing,
+      int spawnClearRadius,
+      int roadWidth,
+      int pathWidth,
+      int foundationHeight,
+      int clearHeight) {}
+
   private final DbSettings db;
   private final ServerSettings server;
   private final MapSettings map;
   private final NpcSettings npc;
   private final RadioSettings radio;
   private final ClientModSettings clientMod;
+  private final WorldGenSettings worldGen;
 
   public PluginConfig(FileConfiguration c) {
     this.db =
@@ -118,6 +141,20 @@ public final class PluginConfig {
                 "client-mod.notice-message",
                 "检测到你未安装 StarRealm 客户端模组：地图/HUD/跨服聊天等增强功能不可用，安装后可获得完整体验（不安装不影响进服与基础玩法）。"),
             c.getString("client-mod.welcome-message", "已识别 StarRealm 客户端模组，增强功能已启用。"));
+    this.worldGen =
+        new WorldGenSettings(
+            c.getBoolean("world-gen.enabled", false),
+            c.getString("world-gen.world-name", "world"),
+            c.getBoolean("world-gen.auto-populate", false),
+            c.getLong("world-gen.seed", 20261203L),
+            c.getInt("world-gen.world-radius", 2048),
+            c.getInt("world-gen.min-spacing", 340),
+            c.getInt("world-gen.max-spacing", 520),
+            c.getInt("world-gen.spawn-clear-radius", 96),
+            c.getInt("world-gen.road-width", 5),
+            c.getInt("world-gen.path-width", 3),
+            c.getInt("world-gen.foundation-height", 0),
+            c.getInt("world-gen.clear-height", 24));
     validate();
   }
 
@@ -170,6 +207,20 @@ public final class PluginConfig {
         throw new IllegalArgumentException("client-mod.download-url 不得为占位链接");
       }
     }
+    // 地形生成校验：默认关闭（不改动已有世界），开启后间距/宽度/清空高度必须合法。
+    if (worldGen.enabled()) {
+      if (worldGen.worldName() == null || worldGen.worldName().isBlank()) {
+        throw new IllegalArgumentException("world-gen.world-name 不得为空");
+      }
+      if (worldGen.minSpacing() <= 0
+          || worldGen.maxSpacing() < worldGen.minSpacing()
+          || worldGen.worldRadius() <= 0) {
+        throw new IllegalArgumentException("world-gen 间距/半径非法");
+      }
+      if (worldGen.roadWidth() < 1 || worldGen.pathWidth() < 1 || worldGen.clearHeight() < 0) {
+        throw new IllegalArgumentException("world-gen 道路宽度/清空高度非法");
+      }
+    }
   }
 
   public DbSettings db() {
@@ -194,5 +245,9 @@ public final class PluginConfig {
 
   public ClientModSettings clientMod() {
     return clientMod;
+  }
+
+  public WorldGenSettings worldGen() {
+    return worldGen;
   }
 }
