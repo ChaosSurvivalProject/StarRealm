@@ -40,7 +40,7 @@ public final class SimpleMinimapClient {
                 "key.starrealm.minimap_markers",
                 InputUtil.Type.KEYSYM,
                 GLFW.GLFW_KEY_G,
-                KeyBinding.Category.create(Identifier.of("starrealm", "map"))));
+                com.chaos.nation.client.KeyCategories.MAP));
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             session.tick();

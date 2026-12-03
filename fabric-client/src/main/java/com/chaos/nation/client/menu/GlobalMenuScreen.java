@@ -140,7 +140,7 @@ public final class GlobalMenuScreen extends Screen {
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        renderBackground(context, mouseX, mouseY, delta);
+        com.chaos.nation.client.menu.MenuBackdrop.draw(context, this.width, this.height);
         // 磨砂玻璃主面板：半透明底 + 高光描边。
         context.fill(panelX, panelY, panelX + panelW, panelY + panelH, C.panelFill());
         context.fill(panelX, panelY, panelX + panelW, panelY + 1, C.highlight());

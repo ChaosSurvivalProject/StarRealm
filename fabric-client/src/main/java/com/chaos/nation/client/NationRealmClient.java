@@ -37,48 +37,48 @@ public final class NationRealmClient implements ClientModInitializer {
 
     public static final KeyBinding OPEN_MAP = new KeyBinding(
             "key.starrealm.open_map", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_M,
-            KeyBinding.Category.create(Identifier.of("starrealm", "map")));
+            KeyCategories.MAP);
     public static final KeyBinding TOGGLE_3D = new KeyBinding(
             "key.starrealm.toggle_3d", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_V,
-            KeyBinding.Category.create(Identifier.of("starrealm", "map")));
+            KeyCategories.MAP);
     public static final KeyBinding TOGGLE_COLORBLIND = new KeyBinding(
             "key.starrealm.colorblind", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_B,
-            KeyBinding.Category.create(Identifier.of("starrealm", "map")));
+            KeyCategories.MAP);
     /** H 键：一键显示/隐藏整套 HUD。 */
     public static final KeyBinding TOGGLE_HUD = new KeyBinding(
             "key.starrealm.toggle_hud", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_H,
-            KeyBinding.Category.create(Identifier.of("starrealm", "hud")));
+            KeyCategories.HUD);
     /** O 键：循环画质档位（性能→平衡→高清→极致）。 */
     public static final KeyBinding CYCLE_QUALITY = new KeyBinding(
             "key.starrealm.cycle_quality", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_O,
-            KeyBinding.Category.create(Identifier.of("starrealm", "hud")));
+            KeyCategories.HUD);
     /** P 键：打开客户端设置界面。 */
     public static final KeyBinding OPEN_SETTINGS = new KeyBinding(
             "key.starrealm.open_settings", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_P,
-            KeyBinding.Category.create(Identifier.of("starrealm", "hud")));
+            KeyCategories.HUD);
     /** F 键：切换 FPS/Ping 性能监控显示。 */
     public static final KeyBinding TOGGLE_PERF = new KeyBinding(
             "key.starrealm.toggle_perf", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_F,
-            KeyBinding.Category.create(Identifier.of("starrealm", "hud")));
+            KeyCategories.HUD);
     /** Z / X 键：缩小 / 放大地图（滚轮缩放的键盘兜底）。 */
     public static final KeyBinding ZOOM_OUT = new KeyBinding(
             "key.starrealm.zoom_out", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_Z,
-            KeyBinding.Category.create(Identifier.of("starrealm", "map")));
+            KeyCategories.MAP);
     public static final KeyBinding ZOOM_IN = new KeyBinding(
             "key.starrealm.zoom_in", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_X,
-            KeyBinding.Category.create(Identifier.of("starrealm", "map")));
+            KeyCategories.MAP);
     /** R 键：切换图形增强开关（动态分辨率/锐化/光照三者同时开关）。G 已被地点标记占用。 */
     public static final KeyBinding TOGGLE_GRAPHICS = new KeyBinding(
             "key.starrealm.toggle_graphics", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_R,
-            KeyBinding.Category.create(Identifier.of("starrealm", "hud")));
+            KeyCategories.HUD);
     /** L 键：切换移动光源开关。 */
     public static final KeyBinding TOGGLE_MOBILE_LIGHTS = new KeyBinding(
             "key.starrealm.toggle_mobile_lights", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_L,
-            KeyBinding.Category.create(Identifier.of("starrealm", "hud")));
+            KeyCategories.HUD);
     /** N 键：打开全局菜单（所有操作点击完成，无需记忆指令）。 */
     public static final KeyBinding OPEN_MENU = new KeyBinding(
             "key.starrealm.open_menu", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_N,
-            KeyBinding.Category.create(Identifier.of("starrealm", "hud")));
+            KeyCategories.HUD);
 
     @Override
     public void onInitializeClient() {

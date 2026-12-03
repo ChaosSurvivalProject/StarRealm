@@ -132,7 +132,7 @@ public final class MenuInputScreen extends Screen {
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        renderBackground(context, mouseX, mouseY, delta);
+        com.chaos.nation.client.menu.MenuBackdrop.draw(context, this.width, this.height);
         context.fill(panelX, panelY, panelX + panelW, panelY + panelH, C.panelFill());
         context.fill(panelX, panelY, panelX + panelW, panelY + 1, C.highlight());
         context.fill(panelX, panelY, panelX + 1, panelY + panelH, C.highlight());
