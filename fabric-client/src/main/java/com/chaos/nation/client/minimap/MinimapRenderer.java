@@ -1,6 +1,9 @@
 package com.chaos.nation.client.minimap;
 
 import com.chaos.nation.client.MapRenderer;
+import com.chaos.nation.client.graphics.GraphicsRuntime;
+import com.chaos.nation.client.graphics.LightingMood;
+import com.chaos.nation.client.graphics.SharpenKernel;
 import com.chaos.nation.client.settings.ClientQuality;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
@@ -37,6 +40,7 @@ public final class MinimapRenderer {
     private static MapRenderer.ViewMode cachedMode = null;
     private static int cachedSize = -1;
     private static int cachedIsoRadius = -1;
+    private static String cachedPhase = null; // 昼夜相位变化触发重建
     private static long lastRebuildMs = -1L;
 
     private MinimapRenderer() {}
@@ -67,7 +71,9 @@ public final class MinimapRenderer {
         if (player == null || world == null) return;
 
         ClientQuality q = quality == null ? ClientQuality.BALANCED : quality;
-        int size = Math.min(MAX_SIZE, Math.max(16, q.mapSize()));
+        GraphicsRuntime rt = GraphicsRuntime.current();
+        // v2.4.0：动态分辨率按当前 FPS 缩放小地图缓存边长（下限 16）。
+        int size = Math.min(MAX_SIZE, Math.max(16, rt.mapCacheSize(q)));
         int isoRadius = q.isoRadius();
         MapRenderer.ViewMode mode = overlay == null ? MapRenderer.ViewMode.TWO_D : overlay.viewMode();
         int centerX = (int) Math.floor(player.getX());
@@ -76,10 +82,12 @@ public final class MinimapRenderer {
         long heightRev = session.heights().revision();
         long overlayRev = overlayRevision(overlay, centerX >> 4, centerZ >> 4);
         long generation = session.generation();
+        String phase = rt.lightingEnabled() ? rt.phaseName() : "关";
         boolean stateChanged = generation != cachedGeneration || revision != cachedRevision
                 || heightRev != cachedHeightRevision || overlayRev != cachedOverlayRevision
                 || centerX != cachedCenterX || centerZ != cachedCenterZ || mode != cachedMode
-                || size != cachedSize || isoRadius != cachedIsoRadius;
+                || size != cachedSize || isoRadius != cachedIsoRadius
+                || !phase.equals(cachedPhase);
 
         // 时间节流：低画质下即便状态变了，也按 tick 间隔降频重建，降低主线程开销。
         long now = System.currentTimeMillis();
@@ -93,6 +101,8 @@ public final class MinimapRenderer {
                 // 3D 直接用投影绘制，不写像素缓存
             } else {
                 rebuild2D(session, overlay, centerX, centerZ, size);
+                // v2.4.0：重建后对缓存做昼夜调色 + FSR 式锐化（纯 2D，安全）。
+                applyGraphicsEnhancements(size, q, rt);
             }
             cachedGeneration = generation;
             cachedRevision = revision;
@@ -103,6 +113,7 @@ public final class MinimapRenderer {
             cachedMode = mode;
             cachedSize = size;
             cachedIsoRadius = isoRadius;
+            cachedPhase = phase;
             lastRebuildMs = now;
         }
 
@@ -134,6 +145,27 @@ public final class MinimapRenderer {
                 COLOR_CACHE[pixelZ * size + pixelX] =
                         TileBlender.blend(terrain, ownerColor, explored, colorBlind);
             }
+        }
+    }
+
+    /**
+     * v2.4.0：对刚重建的 2D 像素缓存施加昼夜调色 + FSR 式锐化。
+     * 两者都是对 size×size 的纯 2D 数组操作，绝不触碰主画面 framebuffer。
+     */
+    private static void applyGraphicsEnhancements(int size, ClientQuality q, GraphicsRuntime rt) {
+        // 1) 昼夜光照氛围：按当前时段压暗/偏冷/偏暖。
+        if (rt.lightingEnabled()) {
+            LightingMood.Tint tint = rt.tint();
+            for (int i = 0; i < size * size; i++) {
+                int c = COLOR_CACHE[i];
+                if (((c >>> 24) & 0xFF) == 0) continue; // 未探索不动
+                COLOR_CACHE[i] = LightingMood.apply(c, tint);
+            }
+        }
+        // 2) FSR 式锐化：低分辨率放大时恢复细节，强度随放大倍率与画质自适应。
+        float amount = rt.sharpenAmount(q);
+        if (amount > 0f) {
+            SharpenKernel.sharpen(COLOR_CACHE, size, size, amount);
         }
     }
 

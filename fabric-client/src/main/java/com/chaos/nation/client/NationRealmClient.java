@@ -1,5 +1,8 @@
 package com.chaos.nation.client;
 
+import com.chaos.nation.client.graphics.FabricGraphicsProbe;
+import com.chaos.nation.client.graphics.GraphicsBridge;
+import com.chaos.nation.client.graphics.GraphicsRuntime;
 import com.chaos.nation.client.minimap.MapOverlaySource;
 import com.chaos.nation.client.minimap.SimpleMinimapClient;
 import com.chaos.nation.client.settings.ClientSettings;
@@ -62,6 +65,10 @@ public final class NationRealmClient implements ClientModInitializer {
     public static final KeyBinding ZOOM_IN = new KeyBinding(
             "key.starrealm.zoom_in", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_X,
             KeyBinding.Category.create(Identifier.of("starrealm", "map")));
+    /** R 键：切换图形增强开关（动态分辨率/锐化/光照三者同时开关）。G 已被地点标记占用。 */
+    public static final KeyBinding TOGGLE_GRAPHICS = new KeyBinding(
+            "key.starrealm.toggle_graphics", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_R,
+            KeyBinding.Category.create(Identifier.of("starrealm", "hud")));
 
     @Override
     public void onInitializeClient() {
@@ -74,6 +81,7 @@ public final class NationRealmClient implements ClientModInitializer {
         KeyBindingHelper.registerKeyBinding(TOGGLE_PERF);
         KeyBindingHelper.registerKeyBinding(ZOOM_OUT);
         KeyBindingHelper.registerKeyBinding(ZOOM_IN);
+        KeyBindingHelper.registerKeyBinding(TOGGLE_GRAPHICS);
         network.register();
 
         // ---- 本地设置加载与绑定 ----
@@ -89,6 +97,13 @@ public final class NationRealmClient implements ClientModInitializer {
         FrameStats stats = new FrameStats(System::currentTimeMillis);
         RedrawThrottle throttle = new RedrawThrottle(System::currentTimeMillis);
         throttle.applyQuality(settings.quality());
+
+        // v2.4.0：探测图形模组并配置增强运行时（联动/动态分辨率/锐化/昼夜光照）。
+        GraphicsBridge graphicsBridge = FabricGraphicsProbe.probe();
+        GraphicsRuntime graphics = GraphicsRuntime.current();
+        graphics.configure(settings, graphicsBridge);
+        System.out.println("[StarRealm] " + graphicsBridge.statusLine());
+        System.out.println("[StarRealm] " + graphicsBridge.adviceLine());
 
         // 把服务端权威数据通过 overlay 注入小地图渲染（地形 + 阵营叠加）。
         MapOverlaySource overlay = new MapOverlaySource() {
@@ -111,6 +126,7 @@ public final class NationRealmClient implements ClientModInitializer {
             throttle.applyQuality(settingsChanged.quality());
             throttle.invalidateAll();
             store.zoom(settingsChanged.zoom());
+            graphics.syncSettings(settingsChanged);
         });
 
         // 统一 HUD 渲染入口：单一回调，磨砂玻璃面板 + 画质分级 + 分时重绘。
@@ -120,6 +136,10 @@ public final class NationRealmClient implements ClientModInitializer {
             long deltaMs = lastFrameMs[0] < 0 ? 16L : Math.min(100L, now - lastFrameMs[0]);
             lastFrameMs[0] = now;
             stats.onFrame();
+            // 每帧喂入 FPS 与世界 tick：驱动动态分辨率 + 昼夜光照。
+            net.minecraft.client.MinecraftClient hudClient = net.minecraft.client.MinecraftClient.getInstance();
+            graphics.onFrame(stats.fps(),
+                    hudClient.world == null ? 6000L : hudClient.world.getTime());
             com.chaos.nation.client.hud.StarHudRenderer.render(
                     context, hudStore, SimpleMinimapClient.session(), overlay,
                     network.chat(), network.gameplay(), stats, throttle, deltaMs);
@@ -153,8 +173,18 @@ public final class NationRealmClient implements ClientModInitializer {
                 hudStore.syncFromSettings();
                 throttle.applyQuality(settings.quality());
                 throttle.invalidateAll();
+                graphics.resetResolution();
                 storeIO.save(settings);
                 System.out.println("[StarRealm] 画质切换为 " + settings.quality().display());
+            }
+            if (TOGGLE_GRAPHICS.wasPressed()) {
+                boolean next = !settings.dynamicResolution();
+                settings.dynamicResolution(next);
+                settings.sharpening(next);
+                settings.lightingMood(next);
+                graphics.syncSettings(settings);
+                storeIO.save(settings);
+                System.out.println("[StarRealm] 图形增强 " + (next ? "开" : "关"));
             }
             if (ZOOM_OUT.wasPressed()) {
                 settings.zoom(settings.zoom() - 1);
@@ -172,6 +202,7 @@ public final class NationRealmClient implements ClientModInitializer {
                     throttle.applyQuality(s.quality());
                     throttle.invalidateAll();
                     store.zoom(s.zoom());
+                    graphics.syncSettings(s);
                     storeIO.save(s);
                 }));
             }

@@ -9,6 +9,7 @@
   "key.starrealm.toggle_perf": "FPS/Ping Monitor",
   "key.starrealm.zoom_out": "Zoom Out Map",
   "key.starrealm.zoom_in": "Zoom In Map",
+  "key.starrealm.toggle_graphics": "Toggle Graphics (Resolution/Sharpen/Lighting)",
   "category.starrealm.hud": "StarRealm HUD",
   "category.starrealm.map": "StarRealm Map",
   "screen.starrealm.markers": "Waypoint Manager",

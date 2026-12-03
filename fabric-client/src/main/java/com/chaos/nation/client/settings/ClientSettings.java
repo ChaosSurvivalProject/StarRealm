@@ -20,6 +20,12 @@ public final class ClientSettings {
     private boolean hudEnabled = true;
     private int zoom = 2;
 
+    // v2.4.0 图形增强：动态分辨率 / 锐化 / 昼夜光照氛围。
+    private boolean dynamicResolution = true;
+    private boolean sharpening = true;
+    private boolean lightingMood = true;
+    private int targetFps = 60;
+
     // --------------------------------------------------------------- 访问器
     public ClientQuality quality() { return quality; }
     public void quality(ClientQuality q) { this.quality = q == null ? this.quality : q; }
@@ -41,6 +47,25 @@ public final class ClientSettings {
     public int zoom() { return zoom; }
     public void zoom(int v) { this.zoom = Math.max(1, Math.min(5, v)); }
 
+    public boolean dynamicResolution() { return dynamicResolution; }
+    public void dynamicResolution(boolean v) { dynamicResolution = v; }
+    public boolean sharpening() { return sharpening; }
+    public void sharpening(boolean v) { sharpening = v; }
+    public boolean lightingMood() { return lightingMood; }
+    public void lightingMood(boolean v) { lightingMood = v; }
+    public int targetFps() { return targetFps; }
+    public void targetFps(int v) { this.targetFps = Math.max(30, Math.min(144, v)); }
+    /** 循环目标帧率：30→45→60→90→120→144→30。 */
+    public int cycleTargetFps() {
+        int[] steps = {30, 45, 60, 90, 120, 144};
+        for (int i = 0; i < steps.length; i++) if (steps[i] == targetFps) {
+            targetFps = steps[(i + 1) % steps.length];
+            return targetFps;
+        }
+        targetFps = 60;
+        return targetFps;
+    }
+
     public ClientQuality cycleQuality() { quality = quality.next(); return quality; }
     public LayoutPreset cycleLayout() { layout = layout.next(); return layout; }
 
@@ -57,6 +82,10 @@ public final class ClientSettings {
         m.put("showPerf", Boolean.toString(showPerf));
         m.put("hudEnabled", Boolean.toString(hudEnabled));
         m.put("zoom", Integer.toString(zoom));
+        m.put("dynamicResolution", Boolean.toString(dynamicResolution));
+        m.put("sharpening", Boolean.toString(sharpening));
+        m.put("lightingMood", Boolean.toString(lightingMood));
+        m.put("targetFps", Integer.toString(targetFps));
         StringBuilder sb = new StringBuilder("# StarRealm client settings\n");
         m.forEach((k, v) -> sb.append(k).append('=').append(v).append('\n'));
         return sb.toString();
@@ -83,6 +112,10 @@ public final class ClientSettings {
                     case "showPerf" -> showPerf(Boolean.parseBoolean(v));
                     case "hudEnabled" -> hudEnabled(Boolean.parseBoolean(v));
                     case "zoom" -> zoom(Integer.parseInt(v));
+                    case "dynamicResolution" -> dynamicResolution(Boolean.parseBoolean(v));
+                    case "sharpening" -> sharpening(Boolean.parseBoolean(v));
+                    case "lightingMood" -> lightingMood(Boolean.parseBoolean(v));
+                    case "targetFps" -> targetFps(Integer.parseInt(v));
                     default -> { /* 未知键忽略，向前兼容 */ }
                 }
             } catch (NumberFormatException ignored) {

@@ -183,10 +183,19 @@ public final class StarHudRenderer {
         int fpsColor = stats.fpsHealthy() ? C.accent() : C.warn();
         int pingColor = stats.pingHealthy() ? C.accent() : C.warn();
         String ping = stats.pingMs() < 0 ? "本地" : stats.pingMs() + " ms";
-        return List.of(
-                new Line("性能监控", C.title()),
-                new Line("FPS  " + stats.fps(), fpsColor),
-                new Line("Ping " + ping, pingColor));
+        java.util.ArrayList<Line> out = new java.util.ArrayList<>();
+        out.add(new Line("性能监控", C.title()));
+        out.add(new Line("FPS  " + stats.fps(), fpsColor));
+        out.add(new Line("Ping " + ping, pingColor));
+        // v2.4.0：图形增强状态（渲染技术 + 动态分辨率 + 时段）。
+        com.chaos.nation.client.graphics.GraphicsRuntime rt =
+                com.chaos.nation.client.graphics.GraphicsRuntime.current();
+        out.add(new Line("──────────", C.divider()));
+        out.add(new Line(rt.statusLine(), C.muted()));
+        if (rt.bridge().hasDlssFrameGenRayTracing()) {
+            out.add(new Line("DLSS/帧生成/光追 已启用", C.accent()));
+        }
+        return out;
     }
 
     private static List<Line> gameplayLines(GameplayClientStore g) {

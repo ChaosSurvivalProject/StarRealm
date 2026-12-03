@@ -9,6 +9,7 @@
   "key.starrealm.toggle_perf": "性能监控 FPS/Ping",
   "key.starrealm.zoom_out": "缩小地图",
   "key.starrealm.zoom_in": "放大地图",
+  "key.starrealm.toggle_graphics": "切换图形增强（分辨率/锐化/光照）",
   "category.starrealm.hud": "星穹国度 HUD",
   "category.starrealm.map": "星穹国度地图",
   "screen.starrealm.markers": "地点标记管理",

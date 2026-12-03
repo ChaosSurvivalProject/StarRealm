@@ -28,6 +28,10 @@ public final class SettingsScreen extends Screen {
     private ButtonWidget chatBtn;
     private ButtonWidget hudBtn;
     private ButtonWidget zoomBtn;
+    private ButtonWidget dynResBtn;
+    private ButtonWidget sharpenBtn;
+    private ButtonWidget lightingBtn;
+    private ButtonWidget targetFpsBtn;
 
     private int panelX, panelY, panelW, panelH;
 
@@ -40,7 +44,7 @@ public final class SettingsScreen extends Screen {
     @Override
     protected void init() {
         panelW = 260;
-        panelH = 250;
+        panelH = 354;
         panelX = (width - panelW) / 2;
         panelY = (height - panelH) / 2;
         int bx = panelX + 16;
@@ -65,6 +69,14 @@ public final class SettingsScreen extends Screen {
                 b -> { settings.showChat(!settings.showChat()); refresh(); });
         hudBtn = addButton(bx, panelY + row + 208, bw, "",
                 b -> { settings.hudEnabled(!settings.hudEnabled()); refresh(); });
+        dynResBtn = addButton(bx, panelY + row + 234, bw, "",
+                b -> { settings.dynamicResolution(!settings.dynamicResolution()); refresh(); });
+        sharpenBtn = addButton(bx, panelY + row + 260, bw, "",
+                b -> { settings.sharpening(!settings.sharpening()); refresh(); });
+        lightingBtn = addButton(bx, panelY + row + 286, bw, "",
+                b -> { settings.lightingMood(!settings.lightingMood()); refresh(); });
+        targetFpsBtn = addButton(bx, panelY + row + 312, bw, "",
+                b -> { settings.cycleTargetFps(); refresh(); });
 
         addDrawableChild(ButtonWidget.builder(Text.literal("完成"), b -> close())
                 .dimensions(panelX + panelW / 2 - 40, panelY + panelH - 26, 80, 20).build());
@@ -87,6 +99,10 @@ public final class SettingsScreen extends Screen {
         infoBtn.setMessage(Text.literal("信息面板：" + onOff(settings.showInfo())));
         chatBtn.setMessage(Text.literal("聊天显示：" + onOff(settings.showChat())));
         hudBtn.setMessage(Text.literal("整套HUD：" + onOff(settings.hudEnabled())));
+        dynResBtn.setMessage(Text.literal("动态分辨率：" + onOff(settings.dynamicResolution())));
+        sharpenBtn.setMessage(Text.literal("锐化(FSR式)：" + onOff(settings.sharpening())));
+        lightingBtn.setMessage(Text.literal("昼夜光照氛围：" + onOff(settings.lightingMood())));
+        targetFpsBtn.setMessage(Text.literal("目标帧率：" + settings.targetFps() + " FPS"));
         onChange.accept(settings);
     }
 
@@ -102,6 +118,8 @@ public final class SettingsScreen extends Screen {
         context.fill(panelX, panelY + panelH - 1, panelX + panelW, panelY + panelH, C.border());
         context.fill(panelX + panelW - 1, panelY, panelX + panelW, panelY + panelH, C.border());
         context.fill(panelX + 8, panelY + 20, panelX + panelW - 8, panelY + 21, C.divider());
+        // 图形增强区分隔线（位于 hudBtn 与 dynResBtn 之间）。
+        context.fill(panelX + 8, panelY + 230, panelX + panelW - 8, panelY + 231, C.divider());
 
         context.drawTextWithShadow(MinecraftClient.getInstance().textRenderer,
                 Text.literal("§6StarRealm 客户端设置"), panelX + 16, panelY + 8, C.title());

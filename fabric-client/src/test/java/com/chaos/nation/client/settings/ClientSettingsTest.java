@@ -45,6 +45,10 @@ class ClientSettingsTest {
         s.showPerf(true);
         s.showCompass(false);
         s.zoom(5);
+        s.dynamicResolution(false);
+        s.sharpening(false);
+        s.lightingMood(false);
+        s.targetFps(120);
         String text = s.serialize();
 
         ClientSettings loaded = new ClientSettings();
@@ -54,6 +58,10 @@ class ClientSettingsTest {
         assertTrue(loaded.showPerf());
         assertFalse(loaded.showCompass());
         assertEquals(5, loaded.zoom());
+        assertFalse(loaded.dynamicResolution());
+        assertFalse(loaded.sharpening());
+        assertFalse(loaded.lightingMood());
+        assertEquals(120, loaded.targetFps());
     }
 
     @Test
@@ -70,6 +78,17 @@ class ClientSettingsTest {
         ClientSettings s = new ClientSettings();
         assertEquals(ClientQuality.HIGH, s.cycleQuality());
         assertEquals(LayoutPreset.RICH, s.cycleLayout());
+    }
+
+    @Test
+    void targetFpsCycleAndClamp() {
+        ClientSettings s = new ClientSettings();
+        assertEquals(60, s.targetFps());
+        assertEquals(90, s.cycleTargetFps());
+        s.targetFps(999);
+        assertEquals(144, s.targetFps());
+        s.targetFps(-5);
+        assertEquals(30, s.targetFps());
     }
 
     @Test

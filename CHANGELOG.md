@@ -2,6 +2,19 @@
 
 All notable changes to this project.
 
+## [2.4.0] - 2026-12-03
+
+### Added — 客户端图形增强（联动层 + 动态分辨率 + 锐化 + 昼夜光照）
+> 说明：DLSS/帧生成/硬件光追依赖闭源 SDK 与独立渲染模组（RTX Remix），普通 Fabric mod 无法"加进去"。本版本做**联动与增强**，不伪造能力；官方安装指引见 `docs/GRAPHICS.md`。
+- **显卡技术联动层 `GraphicsBridge` / `RenderEnhancement`**：探测 Iris / OptiFine / Sodium / RTX Remix，分级为原版/性能优化/光影/RTX；HUD 性能面板显示渲染增强状态，按环境给画质建议但不覆盖玩家选择。Fabric 适配 `FabricGraphicsProbe`。
+- **动态分辨率 `DynamicResolution`**：类 FSR 决策引擎，目标帧率驱动 scale（0.5~1.0），迟滞区间 + 1.5s 冷却防抖；作用于小地图缓存分辨率，不碰主画面 framebuffer，零兼容风险。目标帧率可循环 30~144。
+- **FSR 式锐化 `SharpenKernel`**：3x3 对比度自适应锐化（unsharp mask），强度随放大倍率与画质自适应，作用于小地图低分辨率缓存。
+- **昼夜光照氛围 `LightingMood`**：按世界 tick 计算黎明/白昼/黄昏/夜晚，2D 色调压暗与冷暖偏置，小地图相位变化时自动重建调色。
+- **运行时编排 `GraphicsRuntime`**：串联上述模块，每帧由 HUD 回调喂入 FPS 与世界 tick；渲染层只读。`R` 键一键开关三项增强（`G` 已用于地点标记），`P` 设置面板单独开关，`F` 查看状态。
+- **设置持久化**：ClientSettings 新增 `dynamicResolution`/`sharpening`/`lightingMood`/`targetFps`，向前兼容旧配置。
+- **文档**：`docs/GRAPHICS.md`（RTX Remix 官方安装步骤、硬件要求、与 StarRealm 共存的光追档/性能档配置、三方案对比）。
+- 测试：新增 20 项纯 Java 单测（联动/动态分辨率/锐化/光照/运行时/设置），客户端全量 80 项通过。服务端/代理逻辑无变更。
+
 ## [2.3.0] - 2026-12-03
 
 ### Added — 路网升级：借鉴 RoadWeaver 的路径生成（MIT，独立重写为纯 Java）
