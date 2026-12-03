@@ -10,7 +10,9 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
+import net.minecraft.client.input.KeyInput;
 import net.minecraft.text.Text;
+import org.lwjgl.glfw.GLFW;
 
 /**
  * 全局菜单参数输入屏幕：为需输入参数的命令逐项填写，全部点击/键入完成。
@@ -115,9 +117,12 @@ public final class MenuInputScreen extends Screen {
     private void execute() {
         MenuIntent intent = MenuIntent.resolve(entry, collectValues());
         if (intent != null) {
+            // 与 GlobalMenuScreen 一致：先关闭本屏再执行意图，避免打开新屏幕时被覆盖。
+            close();
             onIntent.handle(intent);
+        } else {
+            close();
         }
-        close();
     }
 
     private void goBack() {
@@ -145,11 +150,32 @@ public final class MenuInputScreen extends Screen {
         var tr = MinecraftClient.getInstance().textRenderer;
         context.drawTextWithShadow(tr, Text.literal("§6§l" + entry.label()),
                 panelX + 20, panelY + 10, C.title());
-        context.drawTextWithShadow(tr, Text.literal("§7" + entry.description()),
-                panelX + 20, panelY + 38 + Math.max(0, entry.args().size() - 1) * 38 + 26, C.muted());
+        // 执行/返回按钮占据 panelY+44+rows*38（高 22）。描述行放在按钮下方，但仅在
+        // 面板有足够空间容纳它且不与底部预览行重叠时才绘制，避免小屏/多参数时文字叠压。
+        int rows = entry.args().size();
+        int actionY = panelY + 44 + rows * 38;
+        int descY = actionY + 28;
+        int previewY = panelY + panelH - 16;
+        if (descY + 10 < previewY - 12) {
+            context.drawTextWithShadow(tr, Text.literal("§7" + entry.description()),
+                    panelX + 20, descY, C.muted());
+        }
         context.drawTextWithShadow(tr, Text.literal("§8预览：" + entry.commandTemplate()),
-                panelX + 20, panelY + panelH - 40, C.muted());
+                panelX + 20, previewY, C.muted());
         super.render(context, mouseX, mouseY, delta);
+    }
+
+    /**
+     * ESC 返回上一级菜单而不是直接关掉整个界面，与“返回”按钮行为一致。
+     * 注意：执行按钮用的是 {@link #close()}，不受此处影响，执行后照常回到游戏。
+     */
+    @Override
+    public boolean keyPressed(KeyInput input) {
+        if (input.key() == GLFW.GLFW_KEY_ESCAPE) {
+            goBack();
+            return true;
+        }
+        return super.keyPressed(input);
     }
 
     @Override

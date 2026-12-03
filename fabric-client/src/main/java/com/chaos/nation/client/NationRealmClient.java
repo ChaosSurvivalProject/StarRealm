@@ -19,6 +19,7 @@ import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.KeyBinding;
+import net.minecraft.client.tutorial.TutorialStep;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.util.Identifier;
 import org.lwjgl.glfw.GLFW;
@@ -34,6 +35,8 @@ public final class NationRealmClient implements ClientModInitializer {
     private final FactionMapStore factions = new FactionMapStore();
     private final ClientNetworkHandler network = new ClientNetworkHandler(store);
     private static final MapRenderer MAP_RENDERER = new MapRenderer();
+    /** 原版教程是否已关闭（每次进世界只需关一次）。 */
+    private static boolean tutorialDisabled = false;
 
     public static final KeyBinding OPEN_MAP = new KeyBinding(
             "key.starrealm.open_map", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_M,
@@ -182,6 +185,18 @@ public final class NationRealmClient implements ClientModInitializer {
 
         // 按键处理：视图/色盲/HUD/画质/设置/性能/缩放。
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            // StarRealm 是多人整合包，原版“砍树/合成”教程无意义，且教程 toast 会浮在
+            // 自定义菜单/设置界面上方遮挡按钮。进世界后一次性把教程设为 NONE，退世界重置。
+            if (client.world == null) {
+                tutorialDisabled = false;
+            } else if (!tutorialDisabled) {
+                tutorialDisabled = true;
+                try {
+                    client.getTutorialManager().setStep(TutorialStep.NONE);
+                } catch (Throwable ignored) {
+                    // 教程管理器未就绪时忽略，不影响玩法。
+                }
+            }
             // v2.5.0：每 2 tick 采样一次移动光源（手持物 + 附近发光实体），降低遍历开销。
             if (settings.mobileLights() && client.world != null
                     && client.world.getTime() % 2L == 0L) {

@@ -15,6 +15,18 @@ All notable changes to this project.
 - **CHOICE 参数索引越界隐患**：`MenuInputScreen` 用参数全局位置 `i` 访问只存 CHOICE 项的 `choiceIndex`，TEXT/CHOICE 混合时会越界；改为用 CHOICE 序号。
 - 验证：nation-core 全量测试通过（含 HudLayoutTest 8 项）；fabric-client `build` 成功（100 项测试）；生成物 jar 已更新并校验。
 
+## [2.6.2] - 2026-12-03
+
+### Fixed — 第二轮深度测试：教程遮挡 / 输入界面 / 返回层级（稳定性加固）
+> 承接 2.6.1，继续逐界面实机点击测试，修复以下稳定性与体验问题。
+
+- **原版教程提示遮挡自定义界面**：新玩家的「Move with W,A,S,D / Jump with Space」教程 toast 会浮在全局菜单与设置界面上方遮挡按钮。在 `NationRealmClient` 的 `END_CLIENT_TICK` 中，进世界后一次性把教程设为 `TutorialStep.NONE`（退世界重置），多人整合包不需要原版单人教程。实测进游戏后教程提示不再出现，菜单/设置无遮挡。
+- **参数输入界面文字叠压隐患**：`MenuInputScreen` 的描述行/预览行原本用固定偏移计算，参数增多或矮屏时可能与执行/返回按钮重叠。改为按实际行数与面板高度计算位置，空间不足时自动省略描述行，预览行贴底边。实测「创建阵营」「切换频道」界面各元素不重叠、不裁切。
+- **CHOICE 选项切换验证**：实机点击「切换频道」的 global/local 循环按钮，快速连点 3 次正常往返，无越界/崩溃；命令直发「f create」成功在服务端创建阵营并收到反馈。
+- **ESC 返回层级**：`MenuInputScreen` 原本按 ESC 直接关掉整个界面回游戏。覆写 `keyPressed(KeyInput)` 让 ESC 调用 `goBack()` 返回上一级菜单，与「返回」按钮一致；执行按钮的 `close()` 不受影响，执行后照常回游戏。
+- **execute 顺序防御**：`MenuInputScreen.execute()` 统一为先 `close()` 再执行意图，与 `GlobalMenuScreen` 一致，避免未来「带参数的客户端动作」打开新屏时被覆盖。
+- 验证：根项目 `./gradlew test` 全量通过；fabric-client `test` + `build` 通过；生成物 jar 已更新，SHA256 三项校验 OK。
+
 ## [2.6.0] - 2026-12-03
 
 ### Added — 全局菜单：所有操作点击完成，无需记忆指令
