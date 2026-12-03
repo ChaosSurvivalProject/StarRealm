@@ -75,6 +75,10 @@ public final class NationRealmClient implements ClientModInitializer {
     public static final KeyBinding TOGGLE_MOBILE_LIGHTS = new KeyBinding(
             "key.starrealm.toggle_mobile_lights", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_L,
             KeyBinding.Category.create(Identifier.of("starrealm", "hud")));
+    /** N 键：打开全局菜单（所有操作点击完成，无需记忆指令）。 */
+    public static final KeyBinding OPEN_MENU = new KeyBinding(
+            "key.starrealm.open_menu", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_N,
+            KeyBinding.Category.create(Identifier.of("starrealm", "hud")));
 
     @Override
     public void onInitializeClient() {
@@ -89,6 +93,7 @@ public final class NationRealmClient implements ClientModInitializer {
         KeyBindingHelper.registerKeyBinding(ZOOM_IN);
         KeyBindingHelper.registerKeyBinding(TOGGLE_GRAPHICS);
         KeyBindingHelper.registerKeyBinding(TOGGLE_MOBILE_LIGHTS);
+        KeyBindingHelper.registerKeyBinding(OPEN_MENU);
         network.register();
 
         // ---- 本地设置加载与绑定 ----
@@ -130,7 +135,9 @@ public final class NationRealmClient implements ClientModInitializer {
             }
         };
         SimpleMinimapClient.init(overlay);
-        ScrollBridge.install(settings, store, settingsChanged -> {
+
+        // 统一设置变更回调：快捷键、设置界面、滚轮、全局菜单共用，避免各处逻辑分叉。
+        java.util.function.Consumer<ClientSettings> applySettings = settingsChanged -> {
             storeIO.save(settingsChanged);
             hudStore.syncFromSettings();
             throttle.applyQuality(settingsChanged.quality());
@@ -138,7 +145,24 @@ public final class NationRealmClient implements ClientModInitializer {
             store.zoom(settingsChanged.zoom());
             graphics.syncSettings(settingsChanged);
             mobileLights.syncSettings(settingsChanged);
-        });
+        };
+        ScrollBridge.install(settings, store, applySettings);
+
+        // v2.6.0：全局菜单意图执行器（命令直发服务端 + 客户端动作复用设置逻辑）。
+        com.chaos.nation.client.menu.MenuIntentExecutor menuExecutor =
+                new com.chaos.nation.client.menu.MenuIntentExecutor(
+                        new com.chaos.nation.client.menu.MenuIntentExecutor.Context() {
+                            @Override public ClientSettings settings() { return settings; }
+                            @Override public MapDataStore mapStore() { return store; }
+                            @Override public com.chaos.nation.client.hud.HudClientStore hudStore() {
+                                return hudStore;
+                            }
+                            @Override public ClientSettingsStore settingsStore() { return storeIO; }
+                            @Override public RedrawThrottle throttle() { return throttle; }
+                            @Override public java.util.function.Consumer<ClientSettings> changeCallback() {
+                                return applySettings;
+                            }
+                        });
 
         // 统一 HUD 渲染入口：单一回调，磨砂玻璃面板 + 画质分级 + 分时重绘。
         final long[] lastFrameMs = {-1};
@@ -220,15 +244,13 @@ public final class NationRealmClient implements ClientModInitializer {
                 storeIO.save(settings);
             }
             if (OPEN_SETTINGS.wasPressed() && client.currentScreen == null) {
-                client.setScreen(new SettingsScreen(settings, s -> {
-                    hudStore.syncFromSettings();
-                    throttle.applyQuality(s.quality());
-                    throttle.invalidateAll();
-                    store.zoom(s.zoom());
-                    graphics.syncSettings(s);
-                    mobileLights.syncSettings(s);
-                    storeIO.save(s);
-                }));
+                client.setScreen(new SettingsScreen(settings, applySettings));
+            }
+            // v2.6.0：N 键打开全局菜单（仅单人/联机世界中，避免在主菜单误触）。
+            if (OPEN_MENU.wasPressed() && client.currentScreen == null && client.player != null) {
+                // 客户端仅凭 OP 等级近似判断；真正的权限仍由服务端命令权威校验。
+                boolean admin = client.player.isCreativeLevelTwoOp();
+                client.setScreen(new com.chaos.nation.client.menu.GlobalMenuScreen(menuExecutor, admin));
             }
             // 每秒采样一次 Ping（仅联机时）。
             if (client.player != null && client.world != null && client.getNetworkHandler() != null

@@ -11,6 +11,7 @@
   "key.starrealm.zoom_in": "放大地图",
   "key.starrealm.toggle_graphics": "切换图形增强（分辨率/锐化/光照）",
   "key.starrealm.toggle_mobile_lights": "切换移动光源（手持火把/发光实体）",
+  "key.starrealm.open_menu": "打开全局菜单（点击操作）",
   "category.starrealm.hud": "星穹国度 HUD",
   "category.starrealm.map": "星穹国度地图",
   "screen.starrealm.markers": "地点标记管理",

@@ -12,6 +12,7 @@ import com.chaos.nation.plugin.command.CityCommand;
 import com.chaos.nation.plugin.command.EconomyCommand;
 import com.chaos.nation.plugin.command.ExpeditionCommand;
 import com.chaos.nation.plugin.command.FactionCommand;
+import com.chaos.nation.plugin.command.MenuCommand;
 import com.chaos.nation.plugin.command.NationCommand;
 import com.chaos.nation.plugin.command.QuestCommand;
 import com.chaos.nation.plugin.command.RadioCommand;
@@ -95,6 +96,14 @@ public final class NationPlugin extends JavaPlugin {
       return;
     }
     saveConfig();
+
+    // 全局菜单：/menu 聊天菜单，三端统一目录，未装客户端模组也能点击操作。
+    var menuCommand = getCommand("menu");
+    if (menuCommand != null) {
+      MenuCommand mc = new MenuCommand();
+      menuCommand.setExecutor(mc);
+      menuCommand.setTabCompleter(mc);
+    }
 
     // 客户端模组协商（三端分工之服务端权威检测 + 提醒）：注册双向通道，进服延迟检测未装模组。
     clientModGate = new ClientModGate(this, config.clientMod(), config.server().serverId());

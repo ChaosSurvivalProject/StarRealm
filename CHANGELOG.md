@@ -2,6 +2,16 @@
 
 All notable changes to this project.
 
+## [2.6.0] - 2026-12-03
+
+### Added — 全局菜单：所有操作点击完成，无需记忆指令
+- **纯 Java 菜单目录 `menu` 包（nation-core）**：`MenuEntry`（服务端命令 / 客户端动作互斥）、`MenuArg`（TEXT/INTEGER/CHOICE + 占位符）、`MenuCategory`（按权限过滤）、`MenuCatalog`（13 分组 70+ 项，单一事实源）。参数统一 `sanitize` 净化防注入。三端共用，新增命令只改一处。
+- **服务端 `/menu` 可点击聊天菜单**：`MenuChatView`（纯 Java 可单测）+ `MenuCommand`（Adventure ClickEvent）。`/menu` 主菜单、`/menu open <id>` 展开、`/menu admin` 管理项、`/menu help`。无参命令 runCommand 直接执行，带参命令 suggestCommand 预填模板。**原版客户端无需模组也能用**，彻底告别记指令。
+- **客户端 N 键图形菜单**：`GlobalMenuScreen`（磨砂玻璃、左侧分组 + 右侧操作、分页、悬停说明）+ `MenuInputScreen`（输入框/整数过滤/选择循环按钮/命令预览）+ `MenuIntent`/`MenuIntentExecutor`。命令直发 `CommandExecutionC2SPacket`（绕过客户端本地命令树，避免自定义命令确认框），客户端动作复用设置逻辑并持久化。
+- **按键与文案**：新增 `N` 键「打开全局菜单」；zh_cn/en_us 语言键。
+- **文档**：`docs/GLOBAL_MENU.md`（双端入口、共享目录、命令直发包原因、安全边界）。
+- 测试：新增 19 项单测（目录 9 + 聊天视图 5 + 意图 5），客户端全量 **100 项**通过（原 95）；服务端 `./gradlew build` 无回归。
+
 ## [2.5.0] - 2026-12-03
 
 ### Added — 客户端移动光源（小地图/ HUD 联动，纯 2D，零管线冲突）
