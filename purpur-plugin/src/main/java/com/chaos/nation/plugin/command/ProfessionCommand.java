@@ -26,9 +26,10 @@ public final class ProfessionCommand implements CommandExecutor, TabCompleter {
       return true;
     }
     String sub = args.length == 0 ? "view" : args[0].toLowerCase();
-    var book = progression != null
-        ? progression.skills().book(player.getUniqueId())
-        : new com.chaos.nation.core.skills.SkillBook();
+    var book =
+        progression != null
+            ? progression.skills().book(player.getUniqueId())
+            : new com.chaos.nation.core.skills.SkillBook();
     switch (sub) {
       case "view", "list" -> {
         player.sendMessage("§6[职业专精]§r 主技能等级决定专精等级，每 40 级一个里程碑。");
@@ -37,8 +38,12 @@ public final class ProfessionCommand implements CommandExecutor, TabCompleter {
         }
         var cur = service.current(player.getUniqueId());
         if (cur != null) {
-          player.sendMessage("§a当前称号: " + service.title(player.getUniqueId(), cur, book)
-              + " §7加成×" + String.format("%.2f", service.bonusMultiplier(player.getUniqueId(), cur, book)));
+          player.sendMessage(
+              "§a当前称号: "
+                  + service.title(player.getUniqueId(), cur, book)
+                  + " §7加成×"
+                  + String.format(
+                      "%.2f", service.bonusMultiplier(player.getUniqueId(), cur, book)));
         }
       }
       case "select", "set" -> {
@@ -55,14 +60,13 @@ public final class ProfessionCommand implements CommandExecutor, TabCompleter {
           player.sendMessage("§a已选择专精: " + p.display() + "（7 天后可免费切换）");
         } else {
           long remain = service.switchCooldownRemainingMs(player.getUniqueId());
-          player.sendMessage("§c切换冷却中，剩余 " + (remain / 3600000) + " 小时"
-              + ((remain % 3600000) / 60000) + " 分钟。");
+          player.sendMessage(
+              "§c切换冷却中，剩余 " + (remain / 3600000) + " 小时" + ((remain % 3600000) / 60000) + " 分钟。");
         }
       }
       case "cooldown" -> {
         long remain = service.switchCooldownRemainingMs(player.getUniqueId());
-        player.sendMessage(remain == 0 ? "§a可以切换专精。"
-            : "§7切换冷却剩余 " + (remain / 3600000) + " 小时。");
+        player.sendMessage(remain == 0 ? "§a可以切换专精。" : "§7切换冷却剩余 " + (remain / 3600000) + " 小时。");
       }
       default -> player.sendMessage("用法: /profession [view|select <路线>|cooldown]");
     }

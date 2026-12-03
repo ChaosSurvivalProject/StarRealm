@@ -11,26 +11,40 @@ import java.util.function.LongSupplier;
 /**
  * PvE 随机地牢（纯 Java 领域层）：种子确定性生成地牢布局、组队、进度、战利品结算。
  *
- * <p>领域层只产出"地牢规格"（房间数、难度、怪物等级、战利品表），实际方块生成与实体
- * 由服务端适配层完成。支持：
+ * <p>领域层只产出"地牢规格"（房间数、难度、怪物等级、战利品表），实际方块生成与实体 由服务端适配层完成。支持：
+ *
  * <ul>
- *   <li>按 seed 确定性生成，同一 seed 的地牢布局一致；</li>
- *   <li>组队（2~4 人），难度随人数与地牢深度提升；</li>
- *   <li>进度（清怪/机关/Boss），通关结算战利品意图。</li>
+ *   <li>按 seed 确定性生成，同一 seed 的地牢布局一致；
+ *   <li>组队（2~4 人），难度随人数与地牢深度提升；
+ *   <li>进度（清怪/机关/Boss），通关结算战利品意图。
  * </ul>
  */
 public final class DungeonService {
 
-  public enum Difficulty { EASY, NORMAL, HARD, NIGHTMARE }
+  public enum Difficulty {
+    EASY,
+    NORMAL,
+    HARD,
+    NIGHTMARE
+  }
 
   /** 地牢规格。 */
   public record Dungeon(
-      long id, long seed, Difficulty difficulty, int rooms,
-      int mobLevel, int bossLevel, int maxPlayers, long createdMs) {}
+      long id,
+      long seed,
+      Difficulty difficulty,
+      int rooms,
+      int mobLevel,
+      int bossLevel,
+      int maxPlayers,
+      long createdMs) {}
 
   /** 队伍进度。 */
   public record Party(
-      long dungeonId, List<String> members, int clearedRooms, boolean bossDefeated,
+      long dungeonId,
+      List<String> members,
+      int clearedRooms,
+      boolean bossDefeated,
       boolean completed) {
     public Party {
       members = List.copyOf(members);
@@ -56,17 +70,19 @@ public final class DungeonService {
   /** 生成地牢；depth 越大难度越高。 */
   public synchronized Dungeon generate(long seed, int depth) {
     int d = Math.max(1, Math.min(20, depth));
-    Difficulty difficulty = switch ((d - 1) / 5) {
-      case 0 -> Difficulty.EASY;
-      case 1 -> Difficulty.NORMAL;
-      case 2 -> Difficulty.HARD;
-      default -> Difficulty.NIGHTMARE;
-    };
+    Difficulty difficulty =
+        switch ((d - 1) / 5) {
+          case 0 -> Difficulty.EASY;
+          case 1 -> Difficulty.NORMAL;
+          case 2 -> Difficulty.HARD;
+          default -> Difficulty.NIGHTMARE;
+        };
     int rooms = 4 + (int) (Math.abs(seed) % 5) + d;
     int mobLevel = 5 + d * 3;
     int bossLevel = mobLevel + 5;
     long id = nextId.getAndIncrement();
-    Dungeon dung = new Dungeon(id, seed, difficulty, rooms, mobLevel, bossLevel, 4, clock.getAsLong());
+    Dungeon dung =
+        new Dungeon(id, seed, difficulty, rooms, mobLevel, bossLevel, 4, clock.getAsLong());
     dungeons.put(id, dung);
     parties.put(id, new Party(id, List.of(), 0, false, false));
     return dung;
@@ -78,8 +94,10 @@ public final class DungeonService {
     Dungeon d = dungeons.get(dungeonId);
     if (p == null || d == null || p.completed() || p.members().contains(player)) return false;
     if (p.members().size() >= d.maxPlayers()) return false;
-    parties.put(dungeonId, new Party(dungeonId,
-        concat(p.members(), player), p.clearedRooms(), p.bossDefeated(), false));
+    parties.put(
+        dungeonId,
+        new Party(
+            dungeonId, concat(p.members(), player), p.clearedRooms(), p.bossDefeated(), false));
     return true;
   }
 
@@ -122,9 +140,20 @@ public final class DungeonService {
     Dungeon d = dungeons.get(dungeonId);
     Party p = parties.get(dungeonId);
     if (d == null || p == null) return "地牢不存在";
-    return "§6[地牢 #" + d.id() + "]§r 难度=" + d.difficulty() + " 房间=" + d.rooms()
-        + " 队伍=" + p.members().size() + "/" + d.maxPlayers()
-        + " 进度=" + p.clearedRooms() + "/" + d.rooms()
+    return "§6[地牢 #"
+        + d.id()
+        + "]§r 难度="
+        + d.difficulty()
+        + " 房间="
+        + d.rooms()
+        + " 队伍="
+        + p.members().size()
+        + "/"
+        + d.maxPlayers()
+        + " 进度="
+        + p.clearedRooms()
+        + "/"
+        + d.rooms()
         + (p.bossDefeated() ? " §a[已通关]" : "");
   }
 

@@ -77,8 +77,8 @@ class NoiseHeightFieldTest {
 
   @Test
   void fromConfigUsesFoundationHeight() {
-    WorldGenConfig cfg = new WorldGenConfig(11L, 2048, 340, 520, 96, 5, 3, 10,
-        NetworkSettings.defaults());
+    WorldGenConfig cfg =
+        new WorldGenConfig(11L, 2048, 340, 520, 96, 5, 3, 10, NetworkSettings.defaults());
     NoiseHeightField f = NoiseHeightField.fromConfig(cfg);
     assertThat(f.seaLevel()).isEqualTo(74);
   }

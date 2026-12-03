@@ -3,9 +3,8 @@ package com.chaos.nation.ai;
 /**
  * NPC AI 驱动示例：演示如何把模型输出安全地转成服务端意图。
  *
- * <p>真实链路：环境变量读密钥 → {@link AiClient} 调用 OpenAI 兼容网关（默认 Agnes AI）→
- * {@link IntentValidator} 严格校验 JSON 意图 → 服务端状态机做二次验证（距离/权限/成本/冷却）。
- * 本类只做「示例 + 自检」，密钥绝不写入仓库；NPC 的最终行为判定始终在服务端。
+ * <p>真实链路：环境变量读密钥 → {@link AiClient} 调用 OpenAI 兼容网关（默认 Agnes AI）→ {@link IntentValidator} 严格校验 JSON
+ * 意图 → 服务端状态机做二次验证（距离/权限/成本/冷却）。 本类只做「示例 + 自检」，密钥绝不写入仓库；NPC 的最终行为判定始终在服务端。
  *
  * <p>用法：
  *
@@ -51,15 +50,13 @@ public final class NpcDriver {
       System.err.println("[NPC-AI] 未设置 NATION_AI_KEY，无法自检。");
       return;
     }
-    String baseUrl =
-        System.getenv().getOrDefault("NATION_AI_BASE_URL", AiClient.DEFAULT_BASE_URL);
+    String baseUrl = System.getenv().getOrDefault("NATION_AI_BASE_URL", AiClient.DEFAULT_BASE_URL);
     String model = System.getenv().getOrDefault("NATION_AI_MODEL", AiClient.DEFAULT_MODEL_KEY);
     AiClient client =
         new AiClient(baseUrl, key, model, 1, new com.chaos.nation.ai.CircuitBreaker(3, 10_000));
     NpcDriver driver = new NpcDriver(client);
 
-    String situation =
-        "你是一名城镇守卫 NPC。一名陌生玩家携带武器快速靠近哨位，周围没有其他守卫。请决策。";
+    String situation = "你是一名城镇守卫 NPC。一名陌生玩家携带武器快速靠近哨位，周围没有其他守卫。请决策。";
     System.out.println("[NPC-AI] 网关=" + baseUrl + " 模型=" + model);
     Intent intent = driver.decide(situation);
     if (intent == null) {

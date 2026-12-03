@@ -31,13 +31,12 @@ import org.bukkit.scheduler.BukkitTask;
 /**
  * 地形生成编排：把纯 Java 规划投影到 Bukkit 世界。
  *
- * <p><b>极大兼容性</b>：只用稳定 Bukkit API（{@code World.getBlockAt}/{@code setType}），不碰 NMS、不替换区块生成器。
- * 材料键经 {@code Material.matchMaterial} 解析，未知材料跳过（记入统计）而非崩溃，跨版本安全。
+ * <p><b>极大兼容性</b>：只用稳定 Bukkit API（{@code World.getBlockAt}/{@code setType}），不碰 NMS、不替换区块生成器。 材料键经
+ * {@code Material.matchMaterial} 解析，未知材料跳过（记入统计）而非崩溃，跨版本安全。
  *
- * <p><b>v2.7 异步化（P0）</b>：此前 A* 寻路用 {@link BukkitHeightField} 在主线程调用
- * {@code getHighestBlockYAt}，会同步加载未生成区块，触发 Purpur watchdog 停服；且每 tick 放 24000
- * 方块远超安全预算。现在改为：异步线程用纯 Java {@link NoiseHeightField} 估算高度并预计算全部
- * 路径/桥隧/装饰，产出有界的 BlockOp 列表；主线程只做限量 {@code setType}，零寻路、零区块加载。
+ * <p><b>v2.7 异步化（P0）</b>：此前 A* 寻路用 {@link BukkitHeightField} 在主线程调用 {@code
+ * getHighestBlockYAt}，会同步加载未生成区块，触发 Purpur watchdog 停服；且每 tick 放 24000 方块远超安全预算。现在改为：异步线程用纯 Java
+ * {@link NoiseHeightField} 估算高度并预计算全部 路径/桥隧/装饰，产出有界的 BlockOp 列表；主线程只做限量 {@code setType}，零寻路、零区块加载。
  *
  * <p>手动生成（{@code /city generate}）与可选新区块填充（{@link CityChunkPopulator}）共用同一 {@link
  * CityLayout}，保证确定性一致。
@@ -119,10 +118,7 @@ public final class WorldGenManager {
         + (settings.decorations() ? "开" : "关");
   }
 
-  /**
-   * 异步规划全部投影单元：每个单元是一组 BlockOp（纯数据），高度用噪声场估算，
-   * 完全不接触 Bukkit World，因此绝不会触发区块加载。
-   */
+  /** 异步规划全部投影单元：每个单元是一组 BlockOp（纯数据），高度用噪声场估算， 完全不接触 Bukkit World，因此绝不会触发区块加载。 */
   private List<List<TerrainPainter.BlockOp>> planUnits() {
     List<List<TerrainPainter.BlockOp>> units = new ArrayList<>();
     int budget = MAX_PLANNED_OPS;
@@ -162,8 +158,11 @@ public final class WorldGenManager {
               : null;
       boolean[] tunnels = new boolean[finalPath.size()];
       List<TerrainPainter.BlockOp> roadOps =
-          collect(budget, sink -> TerrainPainter.paintRoadPath(
-              finalPath, settings.roadWidth(), field, bridges, tunnels, sink));
+          collect(
+              budget,
+              sink ->
+                  TerrainPainter.paintRoadPath(
+                      finalPath, settings.roadWidth(), field, bridges, tunnels, sink));
       units.add(roadOps);
       budget -= roadOps.size();
       if (settings.decorations() && budget > 0) {
@@ -178,8 +177,11 @@ public final class WorldGenManager {
     for (CitySite city : layout.cities()) {
       if (budget <= 0) break;
       List<TerrainPainter.BlockOp> cityOps =
-          collect(budget, sink -> TerrainPainter.paintCity(
-              city, layout.config(), surface, settings.clearHeight(), sink));
+          collect(
+              budget,
+              sink ->
+                  TerrainPainter.paintCity(
+                      city, layout.config(), surface, settings.clearHeight(), sink));
       units.add(cityOps);
       budget -= cityOps.size();
     }
@@ -219,51 +221,78 @@ public final class WorldGenManager {
     reporter.sendMessage("§a[StarRealm] 正在异步规划地形（不阻塞主线程）…");
 
     // 异步线程：纯计算规划全部 BlockOp；完成后回主线程分批投影。
-    plugin.getServer().getScheduler().runTaskAsynchronously(plugin, () -> {
-      final List<List<TerrainPainter.BlockOp>> plan;
-      try {
-        plan = planUnits();
-      } catch (Throwable t) {
-        final String msg = t.getMessage();
-        plugin.getServer().getScheduler().runTask(plugin, () -> {
-          running = false;
-          reporter.sendMessage("§c[StarRealm] 地形规划失败: " + msg);
-        });
-        return;
-      }
-      final int totalUnits = plan.size();
-      final Deque<List<TerrainPainter.BlockOp>> queue = new ArrayDeque<>(plan);
-      plugin.getServer().getScheduler().runTask(plugin, () -> {
-        if (canceled) {
-          running = false;
-          return;
-        }
-        reporter.sendMessage("§a[StarRealm] 规划完成，共 " + totalUnits
-            + " 个作业单元，开始投影（每 tick " + OPS_PER_TICK + " 方块）。");
-        task = plugin.getServer().getScheduler().runTaskTimer(plugin, () -> {
-          if (canceled) {
-            finishCancel();
-            return;
-          }
-          int budget = OPS_PER_TICK;
-          while (budget > 0 && !queue.isEmpty()) {
-            List<TerrainPainter.BlockOp> ops = queue.poll();
-            int i = 0;
-            for (; i < ops.size() && budget > 0; i++) {
-              applyOp(ops.get(i), world);
-              budget--;
-            }
-            if (i < ops.size()) {
-              // 本 unit 未画完，剩余部分放回队首下个 tick 继续（游标索引，不重复）。
-              queue.addFirst(ops.subList(i, ops.size()));
-            }
-          }
-          if (queue.isEmpty()) {
-            finish(reporter, totalUnits);
-          }
-        }, 1L, 1L);
-      });
-    });
+    plugin
+        .getServer()
+        .getScheduler()
+        .runTaskAsynchronously(
+            plugin,
+            () -> {
+              final List<List<TerrainPainter.BlockOp>> plan;
+              try {
+                plan = planUnits();
+              } catch (Throwable t) {
+                final String msg = t.getMessage();
+                plugin
+                    .getServer()
+                    .getScheduler()
+                    .runTask(
+                        plugin,
+                        () -> {
+                          running = false;
+                          reporter.sendMessage("§c[StarRealm] 地形规划失败: " + msg);
+                        });
+                return;
+              }
+              final int totalUnits = plan.size();
+              final Deque<List<TerrainPainter.BlockOp>> queue = new ArrayDeque<>(plan);
+              plugin
+                  .getServer()
+                  .getScheduler()
+                  .runTask(
+                      plugin,
+                      () -> {
+                        if (canceled) {
+                          running = false;
+                          return;
+                        }
+                        reporter.sendMessage(
+                            "§a[StarRealm] 规划完成，共 "
+                                + totalUnits
+                                + " 个作业单元，开始投影（每 tick "
+                                + OPS_PER_TICK
+                                + " 方块）。");
+                        task =
+                            plugin
+                                .getServer()
+                                .getScheduler()
+                                .runTaskTimer(
+                                    plugin,
+                                    () -> {
+                                      if (canceled) {
+                                        finishCancel();
+                                        return;
+                                      }
+                                      int budget = OPS_PER_TICK;
+                                      while (budget > 0 && !queue.isEmpty()) {
+                                        List<TerrainPainter.BlockOp> ops = queue.poll();
+                                        int i = 0;
+                                        for (; i < ops.size() && budget > 0; i++) {
+                                          applyOp(ops.get(i), world);
+                                          budget--;
+                                        }
+                                        if (i < ops.size()) {
+                                          // 本 unit 未画完，剩余部分放回队首下个 tick 继续（游标索引，不重复）。
+                                          queue.addFirst(ops.subList(i, ops.size()));
+                                        }
+                                      }
+                                      if (queue.isEmpty()) {
+                                        finish(reporter, totalUnits);
+                                      }
+                                    },
+                                    1L,
+                                    1L);
+                      });
+            });
     return true;
   }
 

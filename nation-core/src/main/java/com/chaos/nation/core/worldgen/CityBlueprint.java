@@ -25,13 +25,15 @@ public final class CityBlueprint {
 
   /** 城市的建筑结构（相对城市中心的局部坐标）。 */
   public static List<Structure> structures(CitySite site) {
-    List<Structure> out = new ArrayList<>(switch (site.kind()) {
-      case MEDIEVAL -> medieval(site);
-      case PORT -> port(site);
-      case FORTRESS -> fortress(site);
-      case METROPOLIS -> metropolis(site);
-      case FUTURE -> future(site);
-    });
+    List<Structure> out =
+        new ArrayList<>(
+            switch (site.kind()) {
+              case MEDIEVAL -> medieval(site);
+              case PORT -> port(site);
+              case FORTRESS -> fortress(site);
+              case METROPOLIS -> metropolis(site);
+              case FUTURE -> future(site);
+            });
     // v2.7 城市功能化：每座城市在中心广场四侧放 4 类功能建筑，服务端据 type 放置交互招牌/传送阵。
     // 位置确定性，不与中央广场(-5,-5,10x10)重叠（放在广场外圈 8~13 格处）。
     String wall = site.kind().wallKey();

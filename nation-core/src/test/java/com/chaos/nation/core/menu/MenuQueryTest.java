@@ -35,12 +35,13 @@ class MenuQueryTest {
 
   @Test
   void favoritesRespectsValidityAndPermission() {
-    List<MenuEntry> fav = MenuQuery.favorites(
-        List.of("f.create", "ghost.entry", "city.generate"), true);
-    assertThat(fav).hasSize(2).extracting(MenuEntry::id)
+    List<MenuEntry> fav =
+        MenuQuery.favorites(List.of("f.create", "ghost.entry", "city.generate"), true);
+    assertThat(fav)
+        .hasSize(2)
+        .extracting(MenuEntry::id)
         .containsExactly("f.create", "city.generate");
-    List<MenuEntry> favNormal = MenuQuery.favorites(
-        List.of("f.create", "city.generate"), false);
+    List<MenuEntry> favNormal = MenuQuery.favorites(List.of("f.create", "city.generate"), false);
     assertThat(favNormal).hasSize(1).extracting(MenuEntry::id).containsExactly("f.create");
     assertThat(MenuQuery.favorites(List.of(), false)).isEmpty();
   }

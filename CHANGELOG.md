@@ -2,6 +2,34 @@
 
 All notable changes to this project.
 
+## [3.1.0] - 2026-12-04
+
+### Added — AI NPC：真实性格 + 记忆 + 四层保险
+> 让每个 NPC 都有独立人格、记忆与 AI 驱动决策，云端双保险 + 本地小模型 + 行为树兜底。
+
+#### 四层故障转移链（FallbackChain）
+- ① **Agnes AI**（免费主）：`agnes-2.5-flash`，OpenAI 兼容网关，实测可用。
+- ② **Groq**（免费备）：`llama-3.1-8b-instant`，永久免费档、无需绑卡，OpenAI 兼容（无缝切换）。
+- ③ **Ollama 本地 7B**（终极降级）：`qwen2.5:7b`（约 7B），全挂时本地推理，完全免费。
+- ④ **确定性行为树**（最终兜底）：`NpcStateMachine.decide`，NPC 绝不集体静止。
+- GitHub Models 官方 2026-07-30 已退役，故不采用。密钥只走环境变量，绝不入仓。
+
+#### 真实性格（NpcPersonality）
+- 五维 0-100：勇敢/勤劳/社交/谨慎/贪婪，注入 system prompt 决定同一情境不同反应；reason 第一人称体现口吻。
+- 四种预设：守卫/商人/斥候/工匠。持久化到 `npcs.personality`。
+
+#### 记忆（NpcMemory）
+- 环形缓冲最近 32 条摘要，权重 1-10，决策按权重取前 6 条注入；对应 `npc_memories` 表，只存摘要不含敏感信息。
+
+#### 服务端权威
+- `NpcBrain` 整合性格+记忆+状态 → AI → `IntentValidator` 白名单/越权键名校验 → `NpcStateMachine.allowAiSuggestion` 二次验证（生存约束不可越过）。
+- 修复越权检测：从裸子串匹配改为只匹配 JSON 键名，避免 reason 里 opponent/open 等普通英文词被误判越权。
+- 插件侧 `NpcManager` + `/npc list|view|create|think|remember|help`，异步定时驱动（30 秒），关停清理。
+
+#### 验证
+- ai-worker 全量单测通过（新增 NpcBrainTest 8 项：性格注入/记忆权重/故障转移切换/全挂抛错/AI 采纳/违反生存约束回落/行为树兜底/本地响应解析）。
+- 真实 Agnes 密钥端到端：`agnes-2.5-flash` 输出 DEFEND 意图，Java 校验 + 状态机二次验证通过。
+
 ## [3.0.0] - 2026-12-03
 
 ### Fixed — 稳定版：修复协议层双向帧错位（阻断级）

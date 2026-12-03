@@ -61,13 +61,16 @@ public final class HudLayout {
     scale = Math.max(0.5, scale);
     List<HudElementSpec> scaled = new ArrayList<>();
     for (HudElementSpec s : specs) {
-      scaled.add(new HudElementSpec(
-          s.id(), s.anchor(),
-          Math.max(4, (int) Math.round(s.width() * scale)),
-          Math.max(4, (int) Math.round(s.height() * scale)),
-          Math.max(1, (int) Math.round(s.margin() * scale)),
-          Math.max(1, (int) Math.round(s.gap() * scale)),
-          s.priority(), s.enabled()));
+      scaled.add(
+          new HudElementSpec(
+              s.id(),
+              s.anchor(),
+              Math.max(4, (int) Math.round(s.width() * scale)),
+              Math.max(4, (int) Math.round(s.height() * scale)),
+              Math.max(1, (int) Math.round(s.margin() * scale)),
+              Math.max(1, (int) Math.round(s.gap() * scale)),
+              s.priority(),
+              s.enabled()));
     }
 
     List<HudElementSpec> enabled = new ArrayList<>();

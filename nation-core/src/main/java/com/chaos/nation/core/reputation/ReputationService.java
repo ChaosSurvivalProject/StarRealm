@@ -8,8 +8,7 @@ import java.util.Map;
 /**
  * 声望/势力关系（纯 Java）：玩家对各势力刷声望，达标解锁商店、任务、传送点。
  *
- * <p>势力（faction）在这里指 NPC/世界势力，与玩家阵营体系独立。声望分 6 档，
- * 从敌对到崇拜；每档解锁不同权益。服务端权威，适配层在交互时查询等级决定是否放行。
+ * <p>势力（faction）在这里指 NPC/世界势力，与玩家阵营体系独立。声望分 6 档， 从敌对到崇拜；每档解锁不同权益。服务端权威，适配层在交互时查询等级决定是否放行。
  */
 public final class ReputationService {
 
@@ -36,11 +35,25 @@ public final class ReputationService {
       this.teleport = teleport;
     }
 
-    public int threshold() { return threshold; }
-    public String display() { return display; }
-    public boolean canShop() { return shop; }
-    public boolean canQuest() { return quests; }
-    public boolean canTeleport() { return teleport; }
+    public int threshold() {
+      return threshold;
+    }
+
+    public String display() {
+      return display;
+    }
+
+    public boolean canShop() {
+      return shop;
+    }
+
+    public boolean canQuest() {
+      return quests;
+    }
+
+    public boolean canTeleport() {
+      return teleport;
+    }
 
     /** 按分值判定等级。 */
     public static Tier of(int value) {
@@ -54,7 +67,8 @@ public final class ReputationService {
 
   /** 增减声望（playerUuid → 势力 key → 分值），返回新分值。 */
   public int change(String playerUuid, String power, int delta) {
-    Map<String, Integer> byPower = reputation.computeIfAbsent(playerUuid, k -> new LinkedHashMap<>());
+    Map<String, Integer> byPower =
+        reputation.computeIfAbsent(playerUuid, k -> new LinkedHashMap<>());
     int next = Math.max(-3000, Math.min(5000, byPower.getOrDefault(power, 0) + delta));
     byPower.put(power, next);
     return next;

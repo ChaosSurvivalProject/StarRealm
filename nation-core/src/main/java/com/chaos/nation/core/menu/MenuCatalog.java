@@ -101,12 +101,24 @@ public final class MenuCatalog {
                 "f joinmode",
                 choice("mode", "方式", "open|invite")),
             cmd("f.leave", "退出阵营", "离开当前阵营", "f leave"),
-            cmd("treaty.propose", "发起条约", "向另一阵营发起条约提案", "treaty propose",
+            cmd(
+                "treaty.propose",
+                "发起条约",
+                "向另一阵营发起条约提案",
+                "treaty propose",
                 arg("id", "对方阵营ID", "整数", INTEGER),
                 arg("terms", "条款标签", "例如：互不侵犯", TEXT)),
-            cmd("treaty.confirm", "确认条约", "确认待生效的条约", "treaty confirm",
+            cmd(
+                "treaty.confirm",
+                "确认条约",
+                "确认待生效的条约",
+                "treaty confirm",
                 arg("id", "条约号", "整数", INTEGER)),
-            cmd("treaty.view", "查看条约", "查看条约状态与有效期", "treaty view",
+            cmd(
+                "treaty.view",
+                "查看条约",
+                "查看条约状态与有效期",
+                "treaty view",
                 arg("id", "条约号", "整数", INTEGER))));
 
     grouped.put(
@@ -134,15 +146,27 @@ public final class MenuCatalog {
             cmd("econ.dividend", "领取分红", "领取阵营金库分红", "econ dividend"),
             cmd("econ.site", "当前资源点", "查看脚下区块的资源点", "econ site"),
             cmd("econ.sites", "阵营资源点", "列出阵营全部资源点", "econ sites"),
-            cmd("auction.sell", "拍卖挂卖", "挂单出售物品", "auction sell",
+            cmd(
+                "auction.sell",
+                "拍卖挂卖",
+                "挂单出售物品",
+                "auction sell",
                 arg("item", "物品 ID", "例如：diamond", TEXT),
                 arg("price", "单价", "整数", INTEGER),
                 arg("amount", "数量", "整数", INTEGER)),
-            cmd("auction.buy", "拍卖挂买", "挂单收购物品", "auction buy",
+            cmd(
+                "auction.buy",
+                "拍卖挂买",
+                "挂单收购物品",
+                "auction buy",
                 arg("item", "物品 ID", "例如：diamond", TEXT),
                 arg("price", "单价", "整数", INTEGER),
                 arg("amount", "数量", "整数", INTEGER)),
-            cmd("auction.book", "订单簿/指导价", "查看某物品订单簿与动态指导价", "auction book",
+            cmd(
+                "auction.book",
+                "订单簿/指导价",
+                "查看某物品订单簿与动态指导价",
+                "auction book",
                 arg("item", "物品 ID", "例如：diamond", TEXT)),
             cmd("auction.orders", "我的挂单", "查看我当前的挂单", "auction orders")));
 
@@ -238,7 +262,11 @@ public final class MenuCatalog {
             cmd("ach.list", "成就列表", "查看成就（可选分类）", "ach list"),
             cmd("ach.top", "成就排行", "查看成就点排行榜", "ach top"),
             cmd("profession.view", "职业专精", "查看四条专精路线与当前加成", "profession view"),
-            cmd("profession.select", "选择专精", "选择/切换专精路线（7天冷却）", "profession select",
+            cmd(
+                "profession.select",
+                "选择专精",
+                "选择/切换专精路线（7天冷却）",
+                "profession select",
                 choice("route", "路线", "warrior|artisan|gatherer|explorer"))));
 
     grouped.put(
@@ -261,7 +289,11 @@ public final class MenuCatalog {
             admin("city.generate", "生成城市/道路", "把城市与道路投影到世界（谨慎）", "city generate"),
             admin("city.cancel", "取消生成", "取消进行中的生成任务", "city cancel"),
             cmd("wildevent.list", "世界事件", "查看进行中的全服事件与倒计时", "wildevent list"),
-            cmd("dungeon.generate", "生成地牢", "生成并进入一座 PvE 地牢", "dungeon generate",
+            cmd(
+                "dungeon.generate",
+                "生成地牢",
+                "生成并进入一座 PvE 地牢",
+                "dungeon generate",
                 arg("depth", "地牢深度", "整数 1-20", INTEGER))));
 
     grouped.put(

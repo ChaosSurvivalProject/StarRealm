@@ -9,6 +9,8 @@ dependencies {
     api(libs.jackson.databind)
     api(libs.jackson.dataclass)
     implementation(project(":common-protocol"))
+    // NpcBrain 复用 nation-core 的确定性状态机做二次验证与最终兜底（无循环依赖）。
+    implementation(project(":nation-core"))
 
     testImplementation(libs.bundles.test)
 }

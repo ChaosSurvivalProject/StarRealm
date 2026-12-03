@@ -18,6 +18,8 @@ public final class IntentValidator {
     if (rawJson == null || rawJson.isBlank()) {
       return new Result.Rejected("空响应");
     }
+    // 兼容模型用 ```json ... ``` 包裹输出：统一剥离代码块围栏再校验。
+    rawJson = AiClient.stripCodeFence(rawJson);
     if (Intent.containsForbiddenField(rawJson)) {
       return new Result.Rejected("检测到越权字段");
     }

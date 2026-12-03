@@ -8,7 +8,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -21,9 +20,9 @@ import java.util.zip.ZipOutputStream;
  * 工程加固适配层：把纯 Java 的 metrics/backup 核心接到 Bukkit。
  *
  * <ul>
- *   <li>metrics：每 tick 采样耗时（主线程），各玩法可 inc 计数；/starrealm metrics 输出摘要。</li>
- *   <li>backup：定时把插件数据目录打成 zip 快照，按 BackupPolicy 轮转；关服前强制备份一次。</li>
- *   <li>config guard：重载前校验配置，通过才 reloadConfig，失败保留旧配置。</li>
+ *   <li>metrics：每 tick 采样耗时（主线程），各玩法可 inc 计数；/starrealm metrics 输出摘要。
+ *   <li>backup：定时把插件数据目录打成 zip 快照，按 BackupPolicy 轮转；关服前强制备份一次。
+ *   <li>config guard：重载前校验配置，通过才 reloadConfig，失败保留旧配置。
  * </ul>
  */
 public final class OpsManager {
@@ -80,7 +79,8 @@ public final class OpsManager {
     try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(target))) {
       List<Path> files = new ArrayList<>();
       try (var stream = Files.walk(dataFolder.toPath())) {
-        stream.filter(Files::isRegularFile)
+        stream
+            .filter(Files::isRegularFile)
             .filter(p -> !p.startsWith(backupsDir.toPath()))
             .forEach(files::add);
       }
@@ -121,7 +121,8 @@ public final class OpsManager {
     StringBuilder sb = new StringBuilder();
     sb.append("§6[StarRealm 运行指标]§r\n");
     sb.append("  §7TPS: §f").append(String.format("%.2f", metrics.tps())).append('\n');
-    sb.append("  §7Tick p95: §f").append(String.format("%.2f", metrics.tickPercentileMs(0.95)))
+    sb.append("  §7Tick p95: §f")
+        .append(String.format("%.2f", metrics.tickPercentileMs(0.95)))
         .append(" ms\n");
     sb.append("  §7事件计数:§r\n");
     var snap = metrics.snapshot();

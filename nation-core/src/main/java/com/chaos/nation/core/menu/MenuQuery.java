@@ -7,17 +7,13 @@ import java.util.Locale;
 /**
  * 全局菜单查询辅助（纯 Java，可单测）：跨分组搜索条目 + 收藏（常用项）管理。
  *
- * <p>让 70+ 项菜单不必逐页翻找：搜索按 id/label/description 子串匹配（大小写不敏感），
- * 收藏按条目 id 记录，客户端持久化后显示为"★ 常用"虚拟分组。
+ * <p>让 70+ 项菜单不必逐页翻找：搜索按 id/label/description 子串匹配（大小写不敏感）， 收藏按条目 id 记录，客户端持久化后显示为"★ 常用"虚拟分组。
  */
 public final class MenuQuery {
 
   private MenuQuery() {}
 
-  /**
-   * 跨分组搜索：返回 id/label/description 命中 query 的条目（去重、保序）。
-   * query 为空或 null 返回空列表。
-   */
+  /** 跨分组搜索：返回 id/label/description 命中 query 的条目（去重、保序）。 query 为空或 null 返回空列表。 */
   public static List<MenuEntry> search(String query, boolean admin) {
     if (query == null || query.isBlank()) return List.of();
     String q = query.trim().toLowerCase(Locale.ROOT);
@@ -31,7 +27,9 @@ public final class MenuQuery {
   }
 
   private static boolean matches(MenuEntry e, String q) {
-    return contains(e.id(), q) || contains(e.label(), q) || contains(e.description(), q)
+    return contains(e.id(), q)
+        || contains(e.label(), q)
+        || contains(e.description(), q)
         || (e.command() != null && contains(e.command(), q));
   }
 

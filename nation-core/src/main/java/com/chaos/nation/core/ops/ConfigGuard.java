@@ -7,11 +7,9 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * 配置热重载守卫（纯 Java）：对配置内容做校验和，并校验关键键的存在与范围，
- * 用于"校验通过才应用、失败则回滚"的安全热重载。
+ * 配置热重载守卫（纯 Java）：对配置内容做校验和，并校验关键键的存在与范围， 用于"校验通过才应用、失败则回滚"的安全热重载。
  *
- * <p>领域层只处理字符串配置（Map），Bukkit 的 FileConfiguration 由适配层转成 Map 后传入。
- * 这样校验规则可单测，且不依赖 Bukkit API。
+ * <p>领域层只处理字符串配置（Map），Bukkit 的 FileConfiguration 由适配层转成 Map 后传入。 这样校验规则可单测，且不依赖 Bukkit API。
  */
 public final class ConfigGuard {
 
@@ -25,8 +23,8 @@ public final class ConfigGuard {
   /** 由有序键值对计算稳定校验和（SHA-256 前 16 位十六进制）。 */
   public static String checksum(Map<String, String> config) {
     StringBuilder sb = new StringBuilder();
-    new java.util.TreeMap<>(config).forEach((k, v) ->
-        sb.append(k).append('=').append(v).append('\n'));
+    new java.util.TreeMap<>(config)
+        .forEach((k, v) -> sb.append(k).append('=').append(v).append('\n'));
     try {
       MessageDigest md = MessageDigest.getInstance("SHA-256");
       byte[] digest = md.digest(sb.toString().getBytes(StandardCharsets.UTF_8));
@@ -40,9 +38,10 @@ public final class ConfigGuard {
   }
 
   /** 校验：必填键存在、整数键可解析且在区间内。 */
-  public static Result validate(Map<String, String> config,
-                                java.util.List<String> requiredKeys,
-                                Map<String, int[]> intRanges) {
+  public static Result validate(
+      Map<String, String> config,
+      java.util.List<String> requiredKeys,
+      Map<String, int[]> intRanges) {
     java.util.List<String> errors = new java.util.ArrayList<>();
     for (String key : requiredKeys) {
       if (!config.containsKey(key) || config.get(key) == null || config.get(key).isBlank()) {

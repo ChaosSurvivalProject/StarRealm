@@ -18,7 +18,13 @@ public final class PluginConfig {
 
   public record MapSettings(int refreshIntervalMs, int maxPacketBytes) {}
 
-  public record NpcSettings(int maxPerNation, String aiModelKey, long dailyCostLimitUnits) {}
+  /** NPC 设置：maxPerNation 服务端硬限制；memoryCapacity/memoryPromptLimit 控制记忆规模。 */
+  public record NpcSettings(
+      int maxPerNation,
+      String aiModelKey,
+      long dailyCostLimitUnits,
+      int memoryCapacity,
+      int memoryPromptLimit) {}
 
   /**
    * 客户端模组协商设置（三端分工的服务端部分）。
@@ -153,8 +159,10 @@ public final class PluginConfig {
     this.npc =
         new NpcSettings(
             c.getInt("npc.max-per-nation", 80),
-            c.getString("npc.ai-model-key", "deepseek-flash-4.1"),
-            c.getLong("npc.daily-cost-limit-units", 100000));
+            c.getString("npc.ai-model-key", "agnes-2.5-flash"),
+            c.getLong("npc.daily-cost-limit-units", 100000),
+            c.getInt("npc.memory-capacity", 32),
+            c.getInt("npc.memory-prompt-limit", 6));
     this.radio =
         new RadioSettings(
             c.getBoolean("radio.enabled", true),

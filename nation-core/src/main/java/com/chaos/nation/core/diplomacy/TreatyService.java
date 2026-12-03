@@ -11,13 +11,19 @@ import java.util.function.LongSupplier;
 /**
  * 条约生命周期服务（纯 Java）：基于 {@link Diplomacy.Treaty} 补齐"双方确认 → 生效 → 到期/违约"流程。
  *
- * <p>{@link Diplomacy} 现有状态机管的是"关系"（ALLY/WAR 等），本服务管的是"书面条约"：
- * 条款哈希、版本、有效期、双方确认、违约审计。服务端权威，适配层在 /f ally 等命令里调用。
+ * <p>{@link Diplomacy} 现有状态机管的是"关系"（ALLY/WAR 等），本服务管的是"书面条约"： 条款哈希、版本、有效期、双方确认、违约审计。服务端权威，适配层在 /f
+ * ally 等命令里调用。
  */
 public final class TreatyService {
 
   /** 条约提案状态。 */
-  public enum Status { PROPOSED, ACTIVE, EXPIRED, VIOLATED, VOID }
+  public enum Status {
+    PROPOSED,
+    ACTIVE,
+    EXPIRED,
+    VIOLATED,
+    VOID
+  }
 
   private record Entry(Diplomacy.Treaty treaty, Status status) {}
 
@@ -40,9 +46,18 @@ public final class TreatyService {
   public synchronized long propose(long nationA, long nationB, String termsHash) {
     long now = clock.getAsLong();
     long id = nextId.getAndIncrement();
-    Diplomacy.Treaty t = new Diplomacy.Treaty(
-        id, nationA, nationB, 1, termsHash == null ? "" : termsHash,
-        now, now + defaultDurationMs, false, false, false);
+    Diplomacy.Treaty t =
+        new Diplomacy.Treaty(
+            id,
+            nationA,
+            nationB,
+            1,
+            termsHash == null ? "" : termsHash,
+            now,
+            now + defaultDurationMs,
+            false,
+            false,
+            false);
     treaties.put(id, new Entry(t, Status.PROPOSED));
     return id;
   }
@@ -57,9 +72,18 @@ public final class TreatyService {
     boolean a = t.confirmedA(), b = t.confirmedB();
     if (t.nationA() == nationId) a = true;
     if (t.nationB() == nationId) b = true;
-    Diplomacy.Treaty updated = new Diplomacy.Treaty(
-        t.id(), t.nationA(), t.nationB(), t.version(), t.termsHash(),
-        t.effectiveFromUtc(), t.expiresAtUtc(), a, b, t.violated());
+    Diplomacy.Treaty updated =
+        new Diplomacy.Treaty(
+            t.id(),
+            t.nationA(),
+            t.nationB(),
+            t.version(),
+            t.termsHash(),
+            t.effectiveFromUtc(),
+            t.expiresAtUtc(),
+            a,
+            b,
+            t.violated());
     Status status = (a && b) ? Status.ACTIVE : Status.PROPOSED;
     treaties.put(treatyId, new Entry(updated, status));
     return status;
@@ -70,9 +94,18 @@ public final class TreatyService {
     Entry e = treaties.get(treatyId);
     if (e == null || (e.status() != Status.ACTIVE && e.status() != Status.PROPOSED)) return false;
     Diplomacy.Treaty t = e.treaty();
-    Diplomacy.Treaty updated = new Diplomacy.Treaty(
-        t.id(), t.nationA(), t.nationB(), t.version(), t.termsHash(),
-        t.effectiveFromUtc(), t.expiresAtUtc(), t.confirmedA(), t.confirmedB(), true);
+    Diplomacy.Treaty updated =
+        new Diplomacy.Treaty(
+            t.id(),
+            t.nationA(),
+            t.nationB(),
+            t.version(),
+            t.termsHash(),
+            t.effectiveFromUtc(),
+            t.expiresAtUtc(),
+            t.confirmedA(),
+            t.confirmedB(),
+            true);
     treaties.put(treatyId, new Entry(updated, Status.VIOLATED));
     return true;
   }

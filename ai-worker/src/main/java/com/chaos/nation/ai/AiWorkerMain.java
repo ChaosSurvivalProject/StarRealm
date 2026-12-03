@@ -4,8 +4,7 @@ package com.chaos.nation.ai;
 public final class AiWorkerMain {
   public static void main(String[] args) {
     String key = System.getenv("NATION_AI_KEY");
-    String baseUrl =
-        System.getenv().getOrDefault("NATION_AI_BASE_URL", AiClient.DEFAULT_BASE_URL);
+    String baseUrl = System.getenv().getOrDefault("NATION_AI_BASE_URL", AiClient.DEFAULT_BASE_URL);
     String model = System.getenv().getOrDefault("NATION_AI_MODEL", AiClient.DEFAULT_MODEL_KEY);
 
     if (key == null || key.isBlank()) {

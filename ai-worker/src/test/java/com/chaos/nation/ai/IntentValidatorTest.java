@@ -34,7 +34,8 @@ class IntentValidatorTest {
   @Test
   void forbiddenKeyStillRejected_despiteEnglishReason() {
     IntentValidator.Result r =
-        validator.validate("{\"action\":\"move\",\"reason\":\"routine patrol\",\"api_key\":\"leak\"}");
+        validator.validate(
+            "{\"action\":\"move\",\"reason\":\"routine patrol\",\"api_key\":\"leak\"}");
     assertThat(r).isInstanceOf(IntentValidator.Result.Rejected.class);
   }
 

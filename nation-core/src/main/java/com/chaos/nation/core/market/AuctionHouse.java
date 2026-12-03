@@ -14,23 +14,32 @@ import java.util.concurrent.atomic.AtomicLong;
 /**
  * 全局拍卖行（纯 Java 领域层）：挂单、撮合、撤单、价格历史与动态指导价。
  *
- * <p>服务端权威：本类只维护内存订单簿与账本意图，实际物品/货币流转由适配层调用经济系统完成
- * （撮合结果作为意图返回，适配层校验后执行）。支持：
+ * <p>服务端权威：本类只维护内存订单簿与账本意图，实际物品/货币流转由适配层调用经济系统完成 （撮合结果作为意图返回，适配层校验后执行）。支持：
+ *
  * <ul>
- *   <li>买卖双向订单簿，按价格优先 + 时间优先撮合；</li>
- *   <li>动态指导价：最近成交价的指数移动平均（EMA），供 UI 展示与物价分析；</li>
- *   <li>手续费：成交价 {@code feeRate}，防止零成本刷金；</li>
- *   <li>订单上限：每人最多 active 单，防刷单占内存。</li>
+ *   <li>买卖双向订单簿，按价格优先 + 时间优先撮合；
+ *   <li>动态指导价：最近成交价的指数移动平均（EMA），供 UI 展示与物价分析；
+ *   <li>手续费：成交价 {@code feeRate}，防止零成本刷金；
+ *   <li>订单上限：每人最多 active 单，防刷单占内存。
  * </ul>
  */
 public final class AuctionHouse {
 
-  public enum Side { BUY, SELL }
+  public enum Side {
+    BUY,
+    SELL
+  }
 
   /** 订单：id、卖家/买家、物品、数量、单价、剩余数量。 */
   public record Order(
-      long id, String owner, String item, Side side,
-      int pricePerUnit, int amount, int remaining, long createdMs) {
+      long id,
+      String owner,
+      String item,
+      Side side,
+      int pricePerUnit,
+      int amount,
+      int remaining,
+      long createdMs) {
     public Order {
       if (pricePerUnit <= 0 || amount <= 0) {
         throw new IllegalArgumentException("价格和数量必须为正");
@@ -39,7 +48,8 @@ public final class AuctionHouse {
   }
 
   /** 成交记录。 */
-  public record Trade(long askId, long bidId, String item, int pricePerUnit, int amount, long atMs) {}
+  public record Trade(
+      long askId, long bidId, String item, int pricePerUnit, int amount, long atMs) {}
 
   /** 撮合结果：成交列表 + 指导价。 */
   public record MatchResult(List<Trade> trades, int guidePrice) {
@@ -50,7 +60,8 @@ public final class AuctionHouse {
 
   private final Map<Long, Order> orders = new LinkedHashMap<>();
   private final TreeMap<Integer, List<Long>> asksByPrice = new TreeMap<>(); // 卖单：低价优先
-  private final TreeMap<Integer, List<Long>> bidsByPrice = new TreeMap<>(Comparator.reverseOrder()); // 买单：高价优先
+  private final TreeMap<Integer, List<Long>> bidsByPrice =
+      new TreeMap<>(Comparator.reverseOrder()); // 买单：高价优先
   private final Map<String, java.util.Deque<Integer>> priceHistory = new HashMap<>();
   private final Map<String, Integer> guidePrices = new HashMap<>();
   private final AtomicLong nextId = new AtomicLong(1);
@@ -58,7 +69,8 @@ public final class AuctionHouse {
   private final int maxActivePerPlayer;
   private final java.util.function.LongSupplier clock;
 
-  public AuctionHouse(java.util.function.LongSupplier clock, int feeRateBps, int maxActivePerPlayer) {
+  public AuctionHouse(
+      java.util.function.LongSupplier clock, int feeRateBps, int maxActivePerPlayer) {
     if (feeRateBps < 0 || feeRateBps > 2000) throw new IllegalArgumentException("手续费率需在 0~20%");
     if (maxActivePerPlayer < 1) throw new IllegalArgumentException("单量上限必须 >= 1");
     this.clock = Objects.requireNonNull(clock, "clock");
@@ -81,7 +93,8 @@ public final class AuctionHouse {
     Order order = new Order(id, owner, item, side, price, amount, amount, clock.getAsLong());
     orders.put(id, order);
     (side == Side.SELL ? asksByPrice : bidsByPrice)
-        .computeIfAbsent(price, k -> new ArrayList<>()).add(id);
+        .computeIfAbsent(price, k -> new ArrayList<>())
+        .add(id);
     return id;
   }
 
@@ -145,14 +158,24 @@ public final class AuctionHouse {
         if (bucket.isEmpty()) book.remove(o.pricePerUnit());
       }
     } else {
-      orders.put(o.id(), new Order(o.id(), o.owner(), o.item(), o.side(),
-          o.pricePerUnit(), o.amount(), remaining, o.createdMs()));
+      orders.put(
+          o.id(),
+          new Order(
+              o.id(),
+              o.owner(),
+              o.item(),
+              o.side(),
+              o.pricePerUnit(),
+              o.amount(),
+              remaining,
+              o.createdMs()));
     }
   }
 
   /** 更新指导价 EMA（α=0.2）。 */
   private void recordPrice(String item, int price) {
-    java.util.Deque<Integer> hist = priceHistory.computeIfAbsent(item, k -> new java.util.ArrayDeque<>());
+    java.util.Deque<Integer> hist =
+        priceHistory.computeIfAbsent(item, k -> new java.util.ArrayDeque<>());
     hist.addLast(price);
     if (hist.size() > 100) hist.removeFirst();
     Integer prev = guidePrices.get(item);
@@ -176,9 +199,16 @@ public final class AuctionHouse {
   public String bookSummary(String item) {
     int lowestAsk = asksByPrice.isEmpty() ? 0 : asksByPrice.firstKey();
     int highestBid = bidsByPrice.isEmpty() ? 0 : bidsByPrice.firstKey();
-    return "物品=" + item + " 指导价=" + guidePrice(item)
-        + " 最低卖=" + lowestAsk + " 最高买=" + highestBid
-        + " 挂单数=" + orders.size();
+    return "物品="
+        + item
+        + " 指导价="
+        + guidePrice(item)
+        + " 最低卖="
+        + lowestAsk
+        + " 最高买="
+        + highestBid
+        + " 挂单数="
+        + orders.size();
   }
 
   public int feeRateBps() {

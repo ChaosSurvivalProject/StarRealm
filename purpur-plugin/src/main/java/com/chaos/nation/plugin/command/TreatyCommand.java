@@ -62,8 +62,8 @@ public final class TreatyCommand implements CommandExecutor, TabCompleter {
         }
         try {
           TreatyService.Status st = treaties.confirm(Long.parseLong(args[1]), myId);
-          sender.sendMessage("§a条约状态: " + st
-              + (st == TreatyService.Status.ACTIVE ? "（已生效）" : "（等待另一方确认）"));
+          sender.sendMessage(
+              "§a条约状态: " + st + (st == TreatyService.Status.ACTIVE ? "（已生效）" : "（等待另一方确认）"));
         } catch (NumberFormatException e) {
           sender.sendMessage("§c条约号必须是数字。");
         }
@@ -92,11 +92,25 @@ public final class TreatyCommand implements CommandExecutor, TabCompleter {
           if (t == null) {
             sender.sendMessage("§c条约不存在。");
           } else {
-            sender.sendMessage("§6[条约 #" + t.id() + "]§r 阵营 " + t.nationA() + " ↔ " + t.nationB()
-                + " 版本=" + t.version() + " 条款=" + t.termsHash());
-            sender.sendMessage("  状态=" + treaties.status(t.id())
-                + " 确认A=" + t.confirmedA() + " 确认B=" + t.confirmedB()
-                + (t.violated() ? " §c[已违约]" : ""));
+            sender.sendMessage(
+                "§6[条约 #"
+                    + t.id()
+                    + "]§r 阵营 "
+                    + t.nationA()
+                    + " ↔ "
+                    + t.nationB()
+                    + " 版本="
+                    + t.version()
+                    + " 条款="
+                    + t.termsHash());
+            sender.sendMessage(
+                "  状态="
+                    + treaties.status(t.id())
+                    + " 确认A="
+                    + t.confirmedA()
+                    + " 确认B="
+                    + t.confirmedB()
+                    + (t.violated() ? " §c[已违约]" : ""));
           }
         } catch (NumberFormatException e) {
           sender.sendMessage("§c条约号必须是数字。");

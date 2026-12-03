@@ -56,6 +56,7 @@ StarRealm 取两者之长：**以 nation-realm 的干净架构承载 ImprovedFac
 - ✅ **全维度大版本改进**（v2.7.0）：世界生成异步化（watchdog 零停服）+ 工程加固（metrics/backup/reload）；玩法闭环（职业专精 / 拍卖行 / 外交条约 / 赛季主题）与新玩法线（世界事件 / PvE 地牢 / 声望 / 坐骑 / 跨服市场 / 城市功能化）；客户端体验（菜单搜索 `🔍` + 常用项置顶 + 战斗模式 `C` + 小地图导航箭头 + 采集乐观预测）。详见 [CHANGELOG](CHANGELOG.md)
 - ✅ **客户端移动光源**（v2.5.0）：手持火把/灵魂火把/灯笼/萤石与附近发光生物、飞行抛射物在小地图上呈现随实体移动的彩色光晕，夜间自动增强；三档光源强度、`L` 键开关、HUD 显示光源数。纯 2D 渲染层，不碰 3D 光照管线，与 Iris/Sodium/RTX Remix/LambDynamicLights 共存。真·空间动态光请装 LambDynamicLights/Iris。详见 [移动光源文档](docs/MOBILE_LIGHTS.md)
 - ✅ **地形生成：五种城市 + RoadWeaver 式路网**（v2.3.0）：在原版地形上程序化生成中世纪集镇/港口城镇/山地要塞/现代都市/未来都市五种城市，抖动网格保证间距合理；路网借鉴 RoadWeaver（MIT，独立重写）实现 **5 种拓扑算法**（MST/RNG/KNN/Delaunay/GRID，GRID 主打南北东西正交主干）、**地形感知 A* 寻路**（绕山绕水）、**Catmull-Rom 曲线平滑**、**桥隧**、**距离场路宽**与**路灯里程牌**；`axis-bias` 可调笔直主干比例；极大兼容（不替换区块生成器、不碰 NMS），默认关闭，`/city` 命令管理。详见 [地形生成文档](docs/WORLDGEN.md)
+- ✅ **AI NPC：真实性格 + 记忆 + 四层保险**（v3.1.0）：每个 NPC 有五维性格与加权摘要记忆，全部由 AI 驱动；免费云端双保险（Agnes `agnes-2.5-flash` 主 → Groq `llama-3.1-8b-instant` 备）→ 本地 Ollama `qwen2.5:7b`（约 7B）终极降级 → 确定性行为树兜底。GitHub Models 已退役故不采用。服务端状态机二次验证 + 越权键名检测 + 预算/熔断，AI 全挂 NPC 也不静止。`/npc` 管理。详见 [AI NPC 文档](docs/AI_NPC.md)
 - ✅ 三端生成物：服务端 `starrealm.jar`、客户端 `starrealm-fabric-1.0.0.jar`、代理 `starrealm-velocity.jar`
 - ✅ **自动化测试全部通过**（含技能/成就/HUD/模组协商/五套玩法/画质设置测试）
 
@@ -160,7 +161,7 @@ cd velocity-proxy && ./gradlew build --no-daemon
 
 ## 文档
 
-[架构](docs/ARCHITECTURE.md) · [协议](docs/PROTOCOL.md) · [数据库](docs/DATABASE.md) · [经济](docs/ECONOMY.md) · [领土](docs/TERRITORY.md) · [NPC 与 AI](docs/NPC_AI.md) · [阵营玩法](docs/FACTIONS.md) · [死亡播报](docs/DEATH.md) · [技能与成就](docs/PROGRESSION.md) · [精修 HUD](docs/HUD.md) · [地形生成](docs/WORLDGEN.md) · [图形增强](docs/GRAPHICS.md) · [移动光源](docs/MOBILE_LIGHTS.md) · [管理](docs/ADMIN.md) · [玩家指南](docs/PLAYER_GUIDE.md) · **[按键与指令速查表](docs/KEYS_AND_COMMANDS.md)**
+[架构](docs/ARCHITECTURE.md) · [协议](docs/PROTOCOL.md) · [数据库](docs/DATABASE.md) · [经济](docs/ECONOMY.md) · [领土](docs/TERRITORY.md) · [NPC 与 AI](docs/NPC_AI.md) · **[AI NPC 性格/记忆/故障转移](docs/AI_NPC.md)** · [阵营玩法](docs/FACTIONS.md) · [死亡播报](docs/DEATH.md) · [技能与成就](docs/PROGRESSION.md) · [精修 HUD](docs/HUD.md) · [地形生成](docs/WORLDGEN.md) · [图形增强](docs/GRAPHICS.md) · [移动光源](docs/MOBILE_LIGHTS.md) · [管理](docs/ADMIN.md) · [玩家指南](docs/PLAYER_GUIDE.md) · **[按键与指令速查表](docs/KEYS_AND_COMMANDS.md)**
 
 ## 许可
 

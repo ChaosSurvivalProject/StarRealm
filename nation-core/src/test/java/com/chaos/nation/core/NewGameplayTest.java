@@ -37,8 +37,10 @@ class NewGameplayTest {
     AtomicLong c1 = new AtomicLong(0), c2 = new AtomicLong(0);
     WorldEventService a = new WorldEventService(c1::get, 7L, 100, 50);
     WorldEventService b = new WorldEventService(c2::get, 7L, 100, 50);
-    c1.set(100); c2.set(100);
-    a.tick(); b.tick();
+    c1.set(100);
+    c2.set(100);
+    a.tick();
+    b.tick();
     assertThat(a.activeEvents().get(0).kind()).isEqualTo(b.activeEvents().get(0).kind());
   }
 

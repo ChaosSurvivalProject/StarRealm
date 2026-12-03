@@ -89,8 +89,8 @@ class OpsCoreTest {
   @Test
   void configValidateCatchesMissingAndRange() {
     Map<String, String> cfg = Map.of("world", "gentest", "radius", "9999");
-    ConfigGuard.Result r = ConfigGuard.validate(
-        cfg, List.of("world", "seed"), Map.of("radius", new int[]{1, 2048}));
+    ConfigGuard.Result r =
+        ConfigGuard.validate(cfg, List.of("world", "seed"), Map.of("radius", new int[] {1, 2048}));
     assertThat(r.ok()).isFalse();
     assertThat(r.errors()).anyMatch(e -> e.contains("seed"));
     assertThat(r.errors()).anyMatch(e -> e.contains("radius"));
@@ -100,8 +100,8 @@ class OpsCoreTest {
   @Test
   void configValidatePasses() {
     Map<String, String> cfg = Map.of("world", "gentest", "radius", "700");
-    ConfigGuard.Result r = ConfigGuard.validate(
-        cfg, List.of("world"), Map.of("radius", new int[]{1, 2048}));
+    ConfigGuard.Result r =
+        ConfigGuard.validate(cfg, List.of("world"), Map.of("radius", new int[] {1, 2048}));
     assertThat(r.ok()).isTrue();
     assertThat(r.errors()).isEmpty();
   }

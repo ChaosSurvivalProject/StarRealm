@@ -6,7 +6,10 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 
-/** AI 工作器核心：通过 HTTPS 调用 OpenAI 兼容接口（默认 Agnes AI）；API Key 从构造参数注入（来自环境变量）， 绝不写入仓库/日志/数据库/客户端。支持超时、重试预算与熔断。 */
+/**
+ * AI 工作器核心：通过 HTTPS 调用 OpenAI 兼容接口（默认 Agnes AI）；API Key 从构造参数注入（来自环境变量），
+ * 绝不写入仓库/日志/数据库/客户端。支持超时、重试预算与熔断。
+ */
 public final class AiClient {
   /** 厂商标识与默认接入点：Agnes AI（OpenAI 兼容网关）。可用 NATION_AI_BASE_URL / NATION_AI_MODEL 覆盖。 */
   public static final String VENDOR = "Agnes AI";
@@ -91,7 +94,40 @@ public final class AiClient {
     if (response.statusCode() >= 400) {
       throw new AiUnavailableException("HTTP " + response.statusCode());
     }
-    return response.body();
+    // 关键：必须从 OpenAI 兼容响应体中提取 choices[0].message.content，
+    // 而不是把整个响应 JSON 交给 IntentValidator（否则 action 字段为空，意图永远被拒）。
+    return extractMessageContent(response.body());
+  }
+
+  /** 从 chat/completions 响应提取 assistant 文本；兼容 reasoning 模型与 markdown 代码块包裹。 */
+  static String extractMessageContent(String responseJson) throws AiUnavailableException {
+    try {
+      com.fasterxml.jackson.databind.JsonNode root =
+          new com.fasterxml.jackson.databind.ObjectMapper().readTree(responseJson);
+      com.fasterxml.jackson.databind.JsonNode choices = root.path("choices");
+      if (!choices.isArray() || choices.isEmpty()) {
+        throw new AiUnavailableException("响应无 choices");
+      }
+      String content = choices.get(0).path("message").path("content").asText("");
+      if (content.isBlank()) throw new AiUnavailableException("响应 content 为空");
+      return stripCodeFence(content);
+    } catch (AiUnavailableException e) {
+      throw e;
+    } catch (Exception e) {
+      throw new AiUnavailableException("响应解析失败: " + e.getClass().getSimpleName());
+    }
+  }
+
+  /** 剥离模型常见的 ```json ... ``` 代码块包裹，返回裸 JSON。 */
+  static String stripCodeFence(String text) {
+    String s = text.trim();
+    if (s.startsWith("```")) {
+      int nl = s.indexOf('\n');
+      if (nl > 0) s = s.substring(nl + 1);
+      int end = s.lastIndexOf("```");
+      if (end > 0) s = s.substring(0, end);
+    }
+    return s.trim();
   }
 
   private static String jsonEscape(String s) {

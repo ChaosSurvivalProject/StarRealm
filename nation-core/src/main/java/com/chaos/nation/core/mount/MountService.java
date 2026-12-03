@@ -8,15 +8,16 @@ import java.util.Map;
 /**
  * 坐骑/载具（纯 Java 领域层）：解锁、召唤、耐力、升级。
  *
- * <p>服务端权威：领域层维护坐骑定义与玩家解锁/耐力，适配层负责实体生成与骑行控制。
- * 坐骑不改变世界物理，与移动光源/小地图联动由客户端增强层处理。
+ * <p>服务端权威：领域层维护坐骑定义与玩家解锁/耐力，适配层负责实体生成与骑行控制。 坐骑不改变世界物理，与移动光源/小地图联动由客户端增强层处理。
  */
 public final class MountService {
 
   /** 坐骑定义。 */
-  public record Mount(String key, String display, double speed, int stamina, String requiresPrivilege) {}
+  public record Mount(
+      String key, String display, double speed, int stamina, String requiresPrivilege) {}
 
   private static final Map<String, Mount> CATALOG = new java.util.LinkedHashMap<>();
+
   static {
     CATALOG.put("horse", new Mount("horse", "战马", 1.2, 100, null));
     CATALOG.put("wolf", new Mount("wolf", "坐骑狼", 1.3, 90, "hunt"));
@@ -42,7 +43,8 @@ public final class MountService {
     Mount m = CATALOG.get(mountKey);
     if (m == null) return false;
     if (m.requiresPrivilege() != null && !privilegeOk) return false;
-    Map<String, MountState> byMount = playerMounts.computeIfAbsent(playerUuid, k -> new LinkedHashMap<>());
+    Map<String, MountState> byMount =
+        playerMounts.computeIfAbsent(playerUuid, k -> new LinkedHashMap<>());
     byMount.putIfAbsent(mountKey, new MountState(mountKey, m.stamina(), 1, false));
     return true;
   }
@@ -76,8 +78,9 @@ public final class MountService {
     if (s == null) return;
     Mount m = CATALOG.get(mountKey);
     int max = m == null ? 100 : m.stamina();
-    byMount.put(mountKey, new MountState(s.mountKey(),
-        Math.min(max, s.stamina() + amount), s.level(), s.summoned()));
+    byMount.put(
+        mountKey,
+        new MountState(s.mountKey(), Math.min(max, s.stamina() + amount), s.level(), s.summoned()));
   }
 
   /** 升级坐骑（提升耐力上限与速度，速度倍率由适配层读 level 计算）。 */
@@ -105,9 +108,14 @@ public final class MountService {
     for (Map.Entry<String, MountState> e : byMount.entrySet()) {
       Mount m = CATALOG.get(e.getKey());
       MountState s = e.getValue();
-      out.add("  §f" + (m == null ? e.getKey() : m.display())
-          + " §7Lv" + s.level() + " 耐力" + s.stamina()
-          + (s.summoned() ? " §a[已召唤]" : ""));
+      out.add(
+          "  §f"
+              + (m == null ? e.getKey() : m.display())
+              + " §7Lv"
+              + s.level()
+              + " 耐力"
+              + s.stamina()
+              + (s.summoned() ? " §a[已召唤]" : ""));
     }
     return out;
   }

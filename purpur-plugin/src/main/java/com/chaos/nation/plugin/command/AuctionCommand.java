@@ -12,8 +12,8 @@ import org.bukkit.entity.Player;
 /**
  * /auction 全局拍卖行：挂单、撤单、撮合、看簿、看指导价。
  *
- * <p>订单簿与撮合由纯 Java {@link AuctionHouse} 权威维护；本命令负责参数解析与展示，
- * 成交事件写入 metrics。物品/货币的真实流转由服务端在成交回调中完成（本命令返回成交意图）。
+ * <p>订单簿与撮合由纯 Java {@link AuctionHouse} 权威维护；本命令负责参数解析与展示， 成交事件写入
+ * metrics。物品/货币的真实流转由服务端在成交回调中完成（本命令返回成交意图）。
  */
 public final class AuctionCommand implements CommandExecutor, TabCompleter {
   private final AuctionHouse house;
@@ -45,8 +45,13 @@ public final class AuctionCommand implements CommandExecutor, TabCompleter {
           sender.sendMessage("§c单价和数量必须是整数。");
           return true;
         }
-        long id = house.place(p.getUniqueId().toString(), args[1].toLowerCase(),
-            sub.equals("sell") ? AuctionHouse.Side.SELL : AuctionHouse.Side.BUY, price, amount);
+        long id =
+            house.place(
+                p.getUniqueId().toString(),
+                args[1].toLowerCase(),
+                sub.equals("sell") ? AuctionHouse.Side.SELL : AuctionHouse.Side.BUY,
+                price,
+                amount);
         if (id < 0) {
           sender.sendMessage("§c挂单失败：参数非法或超过每人挂单上限。");
           return true;
@@ -96,16 +101,26 @@ public final class AuctionCommand implements CommandExecutor, TabCompleter {
           sender.sendMessage("该命令只能由玩家执行。");
           return true;
         }
-        var mine = house.allOrders().stream()
-            .filter(o -> o.owner().equals(p.getUniqueId().toString())).toList();
+        var mine =
+            house.allOrders().stream()
+                .filter(o -> o.owner().equals(p.getUniqueId().toString()))
+                .toList();
         if (mine.isEmpty()) {
           sender.sendMessage("§7你当前没有挂单。");
         } else {
           sender.sendMessage("§6[我的挂单]§r");
           for (var o : mine) {
-            sender.sendMessage("  #" + o.id() + " " + o.item() + " "
-                + (o.side() == AuctionHouse.Side.SELL ? "卖" : "买")
-                + " ×" + o.remaining() + " @" + o.pricePerUnit());
+            sender.sendMessage(
+                "  #"
+                    + o.id()
+                    + " "
+                    + o.item()
+                    + " "
+                    + (o.side() == AuctionHouse.Side.SELL ? "卖" : "买")
+                    + " ×"
+                    + o.remaining()
+                    + " @"
+                    + o.pricePerUnit());
           }
         }
         return true;
@@ -130,15 +145,26 @@ public final class AuctionCommand implements CommandExecutor, TabCompleter {
       return;
     }
     for (var t : r.trades()) {
-      p.sendMessage("§a成交 " + t.item() + " ×" + t.amount() + " @" + t.pricePerUnit()
-          + "（订单 #" + t.askId() + " ↔ #" + t.bidId() + "）");
+      p.sendMessage(
+          "§a成交 "
+              + t.item()
+              + " ×"
+              + t.amount()
+              + " @"
+              + t.pricePerUnit()
+              + "（订单 #"
+              + t.askId()
+              + " ↔ #"
+              + t.bidId()
+              + "）");
     }
   }
 
   @Override
   public List<String> onTabComplete(
       CommandSender sender, Command command, String alias, String[] args) {
-    if (args.length == 1) return List.of("sell", "buy", "cancel", "match", "book", "orders", "help");
+    if (args.length == 1)
+      return List.of("sell", "buy", "cancel", "match", "book", "orders", "help");
     return List.of();
   }
 }

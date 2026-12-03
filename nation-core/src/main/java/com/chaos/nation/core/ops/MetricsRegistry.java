@@ -11,9 +11,9 @@ import java.util.concurrent.atomic.LongAdder;
 /**
  * 轻量可观测性核心：玩法事件计数 + TPS 环形缓冲，纯 Java 可单测。
  *
- * <p>服务端适配层在 onEnable 注册一个每 tick 回调写入 tick 耗时，本类按窗口计算 TPS；
- * 各玩法服务在关键动作处 {@link #inc(String)} 计数（如 faction.create / auction.bid）。
- * {@link #prometheusText(String)} 输出标准 Prometheus 文本格式，可直接被 deploy/prometheus.yml 抓取。
+ * <p>服务端适配层在 onEnable 注册一个每 tick 回调写入 tick 耗时，本类按窗口计算 TPS； 各玩法服务在关键动作处 {@link #inc(String)} 计数（如
+ * faction.create / auction.bid）。 {@link #prometheusText(String)} 输出标准 Prometheus 文本格式，可直接被
+ * deploy/prometheus.yml 抓取。
  *
  * <p>线程安全：计数用 LongAdder，TPS 缓冲用同步块，读快照无锁竞争。
  */
@@ -108,17 +108,27 @@ public final class MetricsRegistry {
       sb.append(p).append("_events_total{event=\"none\"} 0\n");
     } else {
       for (Map.Entry<String, Long> e : snap.entrySet()) {
-        sb.append(p).append("_events_total{event=\"")
-            .append(sanitize(e.getKey())).append("\"} ").append(e.getValue()).append('\n');
+        sb.append(p)
+            .append("_events_total{event=\"")
+            .append(sanitize(e.getKey()))
+            .append("\"} ")
+            .append(e.getValue())
+            .append('\n');
       }
     }
-    sb.append("# HELP ").append(p).append("_tps Server ticks per second (window=")
-        .append(WINDOW).append(")\n");
+    sb.append("# HELP ")
+        .append(p)
+        .append("_tps Server ticks per second (window=")
+        .append(WINDOW)
+        .append(")\n");
     sb.append("# TYPE ").append(p).append("_tps gauge\n");
     sb.append(p).append("_tps ").append(String.format("%.2f", tps())).append('\n');
     sb.append("# HELP ").append(p).append("_uptime_ms Time since metrics start\n");
     sb.append("# TYPE ").append(p).append("_uptime_ms gauge\n");
-    sb.append(p).append("_uptime_ms ").append(System.currentTimeMillis() - startedAtMs).append('\n');
+    sb.append(p)
+        .append("_uptime_ms ")
+        .append(System.currentTimeMillis() - startedAtMs)
+        .append('\n');
     return sb.toString();
   }
 

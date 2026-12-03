@@ -1,13 +1,11 @@
 package com.chaos.nation.core.season;
 
 import java.util.List;
-import java.util.Objects;
 
 /**
  * 赛季主题规则轮换（纯 Java）：每赛季应用一套规则修正，让老玩家有新鲜感。
  *
- * <p>主题按赛季号确定性轮转（无需外部状态）。规则以"倍率/开关"表达，适配层读取后叠加到
- * 经济产出、技能经验、据点战积分等。服务端权威，客户端仅展示当前主题。
+ * <p>主题按赛季号确定性轮转（无需外部状态）。规则以"倍率/开关"表达，适配层读取后叠加到 经济产出、技能经验、据点战积分等。服务端权威，客户端仅展示当前主题。
  */
 public enum SeasonTheme {
   STANDARD("标准赛季", "资源/经验/积分按基准值", 1.0, 1.0, 1.0, false),
@@ -23,8 +21,13 @@ public enum SeasonTheme {
   private final double scoreMultiplier;
   private final boolean warFocus;
 
-  SeasonTheme(String display, String description, double economyMultiplier,
-              double xpMultiplier, double scoreMultiplier, boolean warFocus) {
+  SeasonTheme(
+      String display,
+      String description,
+      double economyMultiplier,
+      double xpMultiplier,
+      double scoreMultiplier,
+      boolean warFocus) {
     this.display = display;
     this.description = description;
     this.economyMultiplier = economyMultiplier;
@@ -33,12 +36,29 @@ public enum SeasonTheme {
     this.warFocus = warFocus;
   }
 
-  public String display() { return display; }
-  public String description() { return description; }
-  public double economyMultiplier() { return economyMultiplier; }
-  public double xpMultiplier() { return xpMultiplier; }
-  public double scoreMultiplier() { return scoreMultiplier; }
-  public boolean warFocus() { return warFocus; }
+  public String display() {
+    return display;
+  }
+
+  public String description() {
+    return description;
+  }
+
+  public double economyMultiplier() {
+    return economyMultiplier;
+  }
+
+  public double xpMultiplier() {
+    return xpMultiplier;
+  }
+
+  public double scoreMultiplier() {
+    return scoreMultiplier;
+  }
+
+  public boolean warFocus() {
+    return warFocus;
+  }
 
   private static final List<SeasonTheme> ROTATION =
       List.of(STANDARD, SCARCE, WAR, PROSPERITY, EXPLORATION);
@@ -66,9 +86,20 @@ public enum SeasonTheme {
 
   /** 主题摘要（供 /season 与 HUD 展示）。 */
   public String summary(int seasonNumber) {
-    return "§6第 " + seasonNumber + " 赛季 · " + display + "§r\n"
-        + "  §7" + description + "\n"
-        + "  §7经济×" + economyMultiplier + " 经验×" + xpMultiplier
-        + " 积分×" + scoreMultiplier + (warFocus ? " §c[战争聚焦]" : "");
+    return "§6第 "
+        + seasonNumber
+        + " 赛季 · "
+        + display
+        + "§r\n"
+        + "  §7"
+        + description
+        + "\n"
+        + "  §7经济×"
+        + economyMultiplier
+        + " 经验×"
+        + xpMultiplier
+        + " 积分×"
+        + scoreMultiplier
+        + (warFocus ? " §c[战争聚焦]" : "");
   }
 }

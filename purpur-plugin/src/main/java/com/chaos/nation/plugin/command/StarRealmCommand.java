@@ -66,7 +66,7 @@ public final class StarRealmCommand implements CommandExecutor, TabCompleter {
         }
         return true;
       }
-      default -> { }
+      default -> {}
     }
 
     if (!(sender instanceof Player player)) {

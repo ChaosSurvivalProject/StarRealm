@@ -61,6 +61,11 @@ commands:
     description: 电台与客户端下载提示（可选功能）
     usage: /radio
     permission: starrealm.use
+  npc:
+    description: AI NPC 管理（性格/记忆/多供应商决策，全挂回落行为树）
+    usage: /npc [list|view <id>|create <名>|think <id> <情境>|remember <id> <摘要>|help]
+    aliases: [npcs, ai]
+    permission: starrealm.use
   chat:
     description: 跨服聊天（msg/reply/ignore/channel）
     usage: /chat [sub]
