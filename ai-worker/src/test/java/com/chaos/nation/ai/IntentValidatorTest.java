@@ -23,6 +23,22 @@ class IntentValidatorTest {
   }
 
   @Test
+  void englishReasonWithForbiddenSubstrings_isAccepted() {
+    // reason 里出现 opponent/open/nearby database 等普通英文词，不应被误判越权。
+    IntentValidator.Result r =
+        validator.validate(
+            "{\"action\":\"defend\",\"reason\":\"opponent approaching, keep the gate open near the database tile\"}");
+    assertThat(r).isInstanceOf(IntentValidator.Result.Valid.class);
+  }
+
+  @Test
+  void forbiddenKeyStillRejected_despiteEnglishReason() {
+    IntentValidator.Result r =
+        validator.validate("{\"action\":\"move\",\"reason\":\"routine patrol\",\"api_key\":\"leak\"}");
+    assertThat(r).isInstanceOf(IntentValidator.Result.Rejected.class);
+  }
+
+  @Test
   void unknownAction_isRejected() {
     IntentValidator.Result r = validator.validate("{\"action\":\"destroy_everything\"}");
     assertThat(r).isInstanceOf(IntentValidator.Result.Rejected.class);

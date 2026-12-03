@@ -6,12 +6,16 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 
-/** AI 工作器核心：通过 HTTPS 调用 DeepSeek 兼容接口；API Key 从构造参数注入（来自环境变量）， 绝不写入仓库/日志/数据库/客户端。支持超时、重试预算与熔断。 */
+/** AI 工作器核心：通过 HTTPS 调用 OpenAI 兼容接口（默认 Agnes AI）；API Key 从构造参数注入（来自环境变量）， 绝不写入仓库/日志/数据库/客户端。支持超时、重试预算与熔断。 */
 public final class AiClient {
-  /** 厂商标识固定为 DeepSeek；默认模型配置键 deepseek-flash-4.1（存在性未经核实，仅作配置）。 */
-  public static final String VENDOR = "DeepSeek";
+  /** 厂商标识与默认接入点：Agnes AI（OpenAI 兼容网关）。可用 NATION_AI_BASE_URL / NATION_AI_MODEL 覆盖。 */
+  public static final String VENDOR = "Agnes AI";
 
-  public static final String DEFAULT_MODEL_KEY = "deepseek-flash-4.1";
+  /** 默认轻量模型：agnes-2.5-flash（免费额度，适合 NPC 高频短请求；已实测可用）。 */
+  public static final String DEFAULT_MODEL_KEY = "agnes-2.5-flash";
+
+  /** 默认 OpenAI 兼容网关；与 AiWorkerMain 共用，避免两处默认值漂移。 */
+  public static final String DEFAULT_BASE_URL = "https://apihub.agnes-ai.com/v1/chat/completions";
 
   private final HttpClient http;
   private final String baseUrl;

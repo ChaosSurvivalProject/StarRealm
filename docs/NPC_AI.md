@@ -1,8 +1,14 @@
 # NPC 与 AI
 
 ## 身份透明（硬性）
-- AI 默认厂商标识 **DeepSeek**；默认模型配置键 `deepseek-flash-4.1`（存在性与接口可达性未经核实，仅作配置）。
+- AI 默认厂商标识 **Agnes AI**（OpenAI 兼容网关）；默认 Base URL `https://apihub.agnes-ai.com/v1/chat/completions`，默认模型 `agnes-2.5-flash`（免费额度、低延迟，适合 NPC 高频短请求，2026-12-03 实测可用）。
+- 二者均可用环境变量覆盖：`NATION_AI_BASE_URL`、`NATION_AI_MODEL`、`NATION_AI_KEY`。也兼容 DeepSeek / OpenAI / 智谱等任意 OpenAI 兼容网关，只需改 Base URL 与模型名。
 - 模型调用通过用户授权的 Base URL / API Key / 可用模型列表校验；启动只警告，不阻断离线玩法。
+
+## 端到端自检（NpcDriver）
+- `ai-worker` 提供 `com.chaos.nation.ai.NpcDriver`：环境变量读密钥 → `AiClient` 调网关 → `IntentValidator` 严格校验 → 白名单二次验证，失败一律回落确定性行为树。
+- 运行：`NATION_AI_KEY=sk-xxx ./gradlew :ai-worker:run --args="npc"`（需把 `application` 主类临时指向 `NpcDriver`，或直接用 `java -cp` 运行）。
+- 2026-12-03 实测：Agnes `agnes-2.5-flash` 对「持武陌生人靠近哨位」返回 `{"action":"DEFEND","reason":"...","target_chunk":[0,0],"priority":4}`，Java 侧 `IntentValidator` 校验通过、白名单二次验证通过。
 - NPC 永久带 AI 标记（Tab 前缀、聊天标签、资料页、`ai_visible` 字段）。禁止不可见字符、同形字符冒名、绕过重名检查、隐藏 AI 身份。
 - 随机姓名用可显示合法字符 + 国家文化词库 + 唯一编号；重名追加可见编号；结果可审计。
 

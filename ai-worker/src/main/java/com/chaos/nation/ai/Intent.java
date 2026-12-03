@@ -27,16 +27,35 @@ public final class Intent {
   @JsonProperty("priority")
   public int priority;
 
-  /** 模型原始输出中若含这些字段，会被服务端安全层拒绝（越权尝试）。 */
+  /**
+   * 模型原始输出中若含这些「JSON 键名」会被服务端安全层拒绝（越权尝试）。
+   *
+   * <p>只匹配键名（形如 {@code "op":}），不再用裸子串扫描整个文本——否则模型在 reason 里写
+   * "opponent"/"open"/"database nearby" 等正常英文词都会被误判越权，导致合法意图被拒。
+   */
   public static boolean containsForbiddenField(String rawJson) {
+    if (rawJson == null || rawJson.isBlank()) return false;
     String lower = rawJson.toLowerCase();
-    return lower.contains("op")
-        || lower.contains("console")
-        || lower.contains("permission")
-        || lower.contains("api_key")
-        || lower.contains("apikey")
-        || lower.contains("database")
-        || lower.contains("shell");
+    for (String key :
+        new String[] {
+          "op", "console", "permission", "api_key", "apikey", "database", "shell"
+        }) {
+      // 匹配引号包裹的键名后跟冒号，容忍键名与冒号之间的空白。
+      if (matchesJsonKey(lower, key)) return true;
+    }
+    return false;
+  }
+
+  private static boolean matchesJsonKey(String lower, String key) {
+    String needle = "\"" + key + "\"";
+    int from = 0;
+    while ((from = lower.indexOf(needle, from)) >= 0) {
+      int i = from + needle.length();
+      while (i < lower.length() && Character.isWhitespace(lower.charAt(i))) i++;
+      if (i < lower.length() && lower.charAt(i) == ':') return true;
+      from += needle.length();
+    }
+    return false;
   }
 
   public static boolean isActionAllowed(Action action) {
