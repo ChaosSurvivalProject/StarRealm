@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.IntConsumer;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
@@ -20,26 +21,36 @@ import net.minecraft.text.Text;
  * <p>左侧分组、右侧操作，磨砂玻璃质感，与客户端设置风格一致。命令条目直接把意图交给
  * {@link #onIntent}（由入口发包/执行本地动作）；需输入参数的条目打开 {@link MenuInputScreen}。
  * 管理员条目按传入权限过滤。纯展示，不改玩法规则。</p>
+ *
+ * <p>布局自适应：面板按当前逻辑分辨率计算，左右两栏都支持分页，低分辨率（如 427x240）
+ * 下也能访问全部分组与操作，关闭按钮移到标题栏，不再遮挡列表。</p>
  */
 public final class GlobalMenuScreen extends Screen {
     private static final HudTheme.Palette C = HudTheme.frosted();
-    private static final int MAX_ROWS = 11;
 
     /** 意图回调：命令由入口直接发包，客户端动作由入口分发。 */
     public interface IntentHandler {
         void handle(MenuIntent intent);
     }
 
+    private static final int CAT_PITCH = 24;
+    private static final int ENTRY_PITCH = 23;
+    private static final int TITLE_H = 24;
+    private static final int PAGE_BAR_Y = 30;
+    private static final int ROWS_TOP = 48;
+    private static final int BOTTOM_PAD = 8;
+
     private final IntentHandler onIntent;
     private final boolean admin;
     private final List<MenuCategory> categories;
-    private final Map<ButtonWidget, MenuEntry> entryButtons = new HashMap<>();
     private final Map<ButtonWidget, String> tooltips = new HashMap<>();
 
     private int selected = 0;
-    private int page = 0;
+    private int catPage = 0;
+    private int entryPage = 0;
     private int panelX, panelY, panelW, panelH;
-    private int listX, listY, listW;
+    private int catX, catW, listX, listW;
+    private int catRows, entryRows;
 
     public GlobalMenuScreen(IntentHandler onIntent, boolean admin) {
         super(Text.literal("StarRealm 全局菜单"));
@@ -53,42 +64,54 @@ public final class GlobalMenuScreen extends Screen {
 
     @Override
     protected void init() {
-        entryButtons.clear();
         tooltips.clear();
-        panelW = Math.min(720, width - 40);
-        panelH = Math.min(470, height - 40);
+        panelW = Math.min(720, width - 16);
+        panelH = Math.min(470, height - 16);
         panelX = (width - panelW) / 2;
         panelY = (height - panelH) / 2;
-        int colW = 150;
-        int gap = 12;
-        listX = panelX + colW + gap;
-        listY = panelY + 34;
-        listW = panelW - colW - gap * 2;
 
-        // 左栏：分组按钮。
-        int catY = panelY + 34;
-        int catH = 24;
-        int catGap = 2;
-        for (int i = 0; i < categories.size(); i++) {
+        int availableH = Math.max(CAT_PITCH, panelH - ROWS_TOP - BOTTOM_PAD);
+        catRows = Math.max(1, availableH / CAT_PITCH);
+        entryRows = Math.max(1, availableH / ENTRY_PITCH);
+
+        catW = Math.min(160, Math.max(96, panelW / 3));
+        catX = panelX + 8;
+        listX = catX + catW + 12;
+        listW = panelX + panelW - 8 - listX;
+
+        // 关闭按钮放在标题栏右上角，不再压住列表。
+        addDrawableChild(ButtonWidget.builder(Text.literal("×"), b -> close())
+                .dimensions(panelX + panelW - 24, panelY + 4, 20, 16).build());
+
+        // 左栏：分组（分页）。
+        int catPages = Math.max(1, (categories.size() + catRows - 1) / catRows);
+        if (catPage >= catPages) catPage = catPages - 1;
+        addPageBar(catX, panelY + PAGE_BAR_Y, catW, catPage, catPages,
+                page -> { catPage = page; rebuild(); });
+        int catFrom = catPage * catRows;
+        int catTo = Math.min(categories.size(), catFrom + catRows);
+        for (int i = catFrom; i < catTo; i++) {
             final int idx = i;
             MenuCategory category = categories.get(i);
+            int row = i - catFrom;
             String prefix = i == selected ? "§6▸ " : "§7  ";
             ButtonWidget btn = addDrawableChild(ButtonWidget.builder(
                             Text.literal(prefix + category.title()),
-                            b -> { selected = idx; page = 0; rebuild(); })
-                    .dimensions(panelX + 10, catY + i * (catH + catGap), colW - 4, catH)
+                            b -> { selected = idx; entryPage = 0; rebuild(); })
+                    .dimensions(catX, panelY + ROWS_TOP + row * CAT_PITCH, catW, CAT_PITCH - 2)
                     .build());
             tooltips.put(btn, category.description());
         }
 
-        // 右栏：当前分组的操作按钮（分页）。
+        // 右栏：当前分组的操作（分页）。
         if (selected >= 0 && selected < categories.size()) {
             List<MenuEntry> entries = categories.get(selected).entries();
-            int pages = Math.max(1, (entries.size() + MAX_ROWS - 1) / MAX_ROWS);
-            if (page >= pages) page = pages - 1;
-            int from = page * MAX_ROWS;
-            int to = Math.min(entries.size(), from + MAX_ROWS);
-            int rowH = 24;
+            int entryPages = Math.max(1, (entries.size() + entryRows - 1) / entryRows);
+            if (entryPage >= entryPages) entryPage = entryPages - 1;
+            addPageBar(listX, panelY + PAGE_BAR_Y, listW, entryPage, entryPages,
+                    page -> { entryPage = page; rebuild(); });
+            int from = entryPage * entryRows;
+            int to = Math.min(entries.size(), from + entryRows);
             for (int i = from; i < to; i++) {
                 MenuEntry entry = entries.get(i);
                 int row = i - from;
@@ -96,28 +119,23 @@ public final class GlobalMenuScreen extends Screen {
                 ButtonWidget btn = addDrawableChild(ButtonWidget.builder(
                                 Text.literal(label + entry.label()),
                                 b -> activate(entry))
-                        .dimensions(listX, listY + row * rowH, listW, rowH - 2)
+                        .dimensions(listX, panelY + ROWS_TOP + row * ENTRY_PITCH, listW, ENTRY_PITCH - 2)
                         .build());
-                entryButtons.put(btn, entry);
                 tooltips.put(btn, entry.description());
             }
-            // 分页按钮。
-            if (pages > 1) {
-                addDrawableChild(ButtonWidget.builder(Text.literal("« 上一页"),
-                                b -> { if (page > 0) { page--; rebuild(); } })
-                        .dimensions(listX, listY + MAX_ROWS * rowH + 2, 80, 18).build());
-                addDrawableChild(ButtonWidget.builder(
-                                Text.literal("第 " + (page + 1) + "/" + pages + " 页"),
-                                b -> {})
-                        .dimensions(listX + 86, listY + MAX_ROWS * rowH + 2, 80, 18).build());
-                addDrawableChild(ButtonWidget.builder(Text.literal("下一页 »"),
-                                b -> { if (page < pages - 1) { page++; rebuild(); } })
-                        .dimensions(listX + 172, listY + MAX_ROWS * rowH + 2, 80, 18).build());
-            }
         }
+    }
 
-        addDrawableChild(ButtonWidget.builder(Text.literal("关闭 (Esc)"), b -> close())
-                .dimensions(panelX + panelW / 2 - 50, panelY + panelH - 26, 100, 20).build());
+    /** 分页条：左箭头 / 页码 / 右箭头。 */
+    private void addPageBar(int x, int y, int w, int page, int pages, IntConsumer onPage) {
+        addDrawableChild(ButtonWidget.builder(Text.literal("«"),
+                        b -> { if (page > 0) onPage.accept(page - 1); })
+                .dimensions(x, y, 18, 16).build());
+        addDrawableChild(ButtonWidget.builder(Text.literal((page + 1) + "/" + pages), b -> {})
+                .dimensions(x + 21, y, Math.max(10, w - 42), 16).build());
+        addDrawableChild(ButtonWidget.builder(Text.literal("»"),
+                        b -> { if (page < pages - 1) onPage.accept(page + 1); })
+                .dimensions(x + w - 18, y, 18, 16).build());
     }
 
     private void rebuild() {
@@ -130,10 +148,12 @@ public final class GlobalMenuScreen extends Screen {
         } else {
             MenuIntent intent = MenuIntent.resolve(entry, List.of());
             if (intent != null) {
+                // 先关闭本菜单再执行意图：否则 open_settings/open_markers 打开的新屏幕
+                // 会被随后的 close() 覆盖掉（表现为点击后毫无反应）。
+                if (intent.isClientAction()) {
+                    close();
+                }
                 onIntent.handle(intent);
-            }
-            if (intent != null && intent.isClientAction()) {
-                close();
             }
         }
     }
@@ -148,22 +168,24 @@ public final class GlobalMenuScreen extends Screen {
         context.fill(panelX, panelY + panelH - 1, panelX + panelW, panelY + panelH, C.border());
         context.fill(panelX + panelW - 1, panelY, panelX + panelW, panelY + panelH, C.border());
         // 标题栏分隔线。
-        context.fill(panelX + 8, panelY + 28, panelX + panelW - 8, panelY + 29, C.divider());
+        context.fill(panelX + 8, panelY + TITLE_H, panelX + panelW - 8, panelY + TITLE_H + 1, C.divider());
         // 左右分栏线。
-        int sepX = panelX + 158;
-        context.fill(sepX, panelY + 34, sepX + 1, panelY + panelH - 32, C.divider());
+        int sepX = catX + catW + 5;
+        context.fill(sepX, panelY + PAGE_BAR_Y, sepX + 1, panelY + panelH - BOTTOM_PAD, C.divider());
 
         var tr = MinecraftClient.getInstance().textRenderer;
         context.drawTextWithShadow(tr, Text.literal("§6§lStarRealm 全局菜单"),
-                panelX + 12, panelY + 10, C.title());
-        String hint = admin ? "§8全部操作点击完成 · 含管理员项" : "§8全部操作点击完成 · 悬停查看说明";
-        context.drawTextWithShadow(tr, Text.literal(hint),
-                panelX + 262, panelY + 12, C.muted());
+                panelX + 10, panelY + 7, C.title());
+        if (panelW > 380) {
+            String hint = admin ? "§8点击操作 · 含管理项" : "§8点击操作 · 悬停说明";
+            context.drawTextWithShadow(tr, Text.literal(hint),
+                    panelX + panelW - 150, panelY + 8, C.muted());
+        }
 
         if (selected >= 0 && selected < categories.size()) {
             MenuCategory category = categories.get(selected);
             context.drawTextWithShadow(tr, Text.literal("§e§l" + category.title()),
-                    listX, panelY + 16, C.title());
+                    listX, panelY + 7, C.title());
         }
 
         super.render(context, mouseX, mouseY, delta);

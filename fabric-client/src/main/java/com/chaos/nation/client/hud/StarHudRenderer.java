@@ -84,11 +84,8 @@ public final class StarHudRenderer {
         // 2. 统一布局解析（纯函数，保证无重叠）。
         HudLayout.Result layout = store.hud().arrange(
                 context.getScaledWindowWidth(), context.getScaledWindowHeight(), store.layoutSpecs());
-        if (!layout.clean()) {
-            for (String conflict : layout.conflicts()) {
-                System.out.println("[StarRealm HUD] 布局冲突已跳过: " + conflict);
-            }
-        }
+        // v2.6.1 修复：此前这里每帧打印冲突日志造成刷屏。HudLayout 已在小屏自适应缩放，
+        // 冲突属于极端情况，这里不再刷屏；布局层已保证放不下的元素进入 dropped。
 
         // 3. 小地图（布局分配原点；画质档位控制分辨率与刷新，见 MinimapRenderer）。
         HudRect mapRect = layout.rect("minimap");

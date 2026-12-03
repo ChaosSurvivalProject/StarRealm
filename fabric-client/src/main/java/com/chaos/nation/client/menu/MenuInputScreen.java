@@ -52,12 +52,14 @@ public final class MenuInputScreen extends Screen {
         int bw = panelW - 40;
 
         for (int i = 0; i < rows; i++) {
-            final int idx = i;
             MenuArg arg = entry.args().get(i);
             int y = panelY + 40 + i * 38;
             var tr = MinecraftClient.getInstance().textRenderer;
             if (arg.isChoice()) {
                 String[] choices = arg.choices();
+                // choiceIndex 只存 CHOICE 项，索引必须是"第几个 CHOICE"，不能用参数全局位置 i，
+                // 否则 TEXT/CHOICE 混合时 get(i) 越界。
+                final int idx = choiceIndex.size();
                 choiceIndex.add(0);
                 ButtonWidget btn = addDrawableChild(ButtonWidget.builder(
                                 Text.literal("§b" + arg.label() + "：" + safeChoice(choices, 0)),

@@ -51,8 +51,10 @@ public enum LayoutPreset {
                         sz(160, scale), sz(12, scale)).withEnabled(showCompass),
                 HudElementSpec.of("info", HudAnchor.TOP_RIGHT,
                         sz(150, scale), sz(116, scale)).withEnabled(showInfo),
+                // 性能面板需容纳标题 + FPS + Ping + 图形/光源状态共 6~8 行（每行 10px），
+                // 原 26px 只能画一行标题。宽度也需容纳较长的状态行文本。
                 HudElementSpec.of("perf", HudAnchor.TOP_RIGHT,
-                        sz(110, scale), sz(26, scale)).withEnabled(showPerf && showInfo),
+                        sz(168, scale), sz(92, scale)).withEnabled(showPerf),
                 HudElementSpec.of("chat", HudAnchor.BOTTOM_LEFT,
                         sz(220, scale), sz(90, scale)).withEnabled(showChat),
                 HudElementSpec.of("status", HudAnchor.BOTTOM_CENTER,

@@ -55,8 +55,23 @@ public final class HudLayout {
       throw new IllegalArgumentException("屏幕尺寸必须为正");
     }
 
+    // 小屏自适应：设计尺寸按 700x420 标定，窗口更小时按比例收缩元素与边距。
+    // 大屏（含 1280x720/1920x1080）scale=1，行为与既有测试完全一致。
+    double scale = Math.min(1.0, Math.min(screenWidth / 700.0, screenHeight / 420.0));
+    scale = Math.max(0.5, scale);
+    List<HudElementSpec> scaled = new ArrayList<>();
+    for (HudElementSpec s : specs) {
+      scaled.add(new HudElementSpec(
+          s.id(), s.anchor(),
+          Math.max(4, (int) Math.round(s.width() * scale)),
+          Math.max(4, (int) Math.round(s.height() * scale)),
+          Math.max(1, (int) Math.round(s.margin() * scale)),
+          Math.max(1, (int) Math.round(s.gap() * scale)),
+          s.priority(), s.enabled()));
+    }
+
     List<HudElementSpec> enabled = new ArrayList<>();
-    for (HudElementSpec s : specs) if (s.enabled()) enabled.add(s);
+    for (HudElementSpec s : scaled) if (s.enabled()) enabled.add(s);
     // 优先级高者排前面（先分配，靠近边缘）；同优先级按 id 保证确定性。
     enabled.sort(
         Comparator.comparing((HudElementSpec s) -> s.anchor().horizontal())

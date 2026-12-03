@@ -2,6 +2,19 @@
 
 All notable changes to this project.
 
+## [2.6.1] - 2026-12-03
+
+### Fixed — 实机深度测试 UI 专项修复（Purpur 1.21.11 服务端 + Fabric 1.21.11 客户端离线实测）
+> 本地搭建 854x480 窗口（GUI 自动缩放 → 逻辑分辨率仅 427x240）实机进入游戏，逐界面点击测试，定位并修复以下 bug。
+
+- **设置界面点击无反应（核心）**：`GlobalMenuScreen.activate()` 原先先 `onIntent.handle()`（打开 SettingsScreen）再 `close()`，后者把新屏幕覆盖关闭。改为客户端动作先 `close()` 再执行意图；实测从菜单点击「客户端设置」已能正常打开。
+- **全局菜单 13 分组只显示 7 个、无分页**：重写 `GlobalMenuScreen` 为自适应分页布局——左右两栏各带 `« 页码 »` 翻页，低分辨率下也能访问全部 13 分组与 70+ 操作；关闭按钮从列表底部移到标题栏右上角，不再压住内容。
+- **设置面板固定 406px 高溢出屏幕**：重写 `SettingsScreen` 为统一设置项列表 + 3 页自适应分页，面板高度按逻辑分辨率计算，按钮完整显示不裁切；分隔线随分组绘制。
+- **HUD 在低分辨率下几乎空白（日志每帧刷屏冲突）**：日志显示 `compass↔info`、`status↔perf`、`chat↔status` 持续冲突，渲染层据此把冲突元素全部跳过。`HudLayout.resolve()` 新增小屏自适应缩放（按 700x420 标定等比收缩，下限 0.5；大屏 scale=1 不变），冲突归零；`StarHudRenderer` 移除每帧冲突日志刷屏。实测 FPS/Ping、信息面板、罗盘、小地图全部正常显示。
+- **性能面板文本被裁切**：原高度仅 26px 只能画一行标题，而 `perfLines()` 有 6~8 行；高度提到 92px、宽度 168px，且不再依赖信息面板开关。
+- **CHOICE 参数索引越界隐患**：`MenuInputScreen` 用参数全局位置 `i` 访问只存 CHOICE 项的 `choiceIndex`，TEXT/CHOICE 混合时会越界；改为用 CHOICE 序号。
+- 验证：nation-core 全量测试通过（含 HudLayoutTest 8 项）；fabric-client `build` 成功（100 项测试）；生成物 jar 已更新并校验。
+
 ## [2.6.0] - 2026-12-03
 
 ### Added — 全局菜单：所有操作点击完成，无需记忆指令
