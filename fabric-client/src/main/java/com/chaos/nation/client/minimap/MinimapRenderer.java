@@ -4,6 +4,8 @@ import com.chaos.nation.client.MapRenderer;
 import com.chaos.nation.client.graphics.GraphicsRuntime;
 import com.chaos.nation.client.graphics.LightingMood;
 import com.chaos.nation.client.graphics.SharpenKernel;
+import com.chaos.nation.client.mobilelight.LightSource;
+import com.chaos.nation.client.mobilelight.MobileLightRuntime;
 import com.chaos.nation.client.settings.ClientQuality;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
@@ -41,6 +43,7 @@ public final class MinimapRenderer {
     private static int cachedSize = -1;
     private static int cachedIsoRadius = -1;
     private static String cachedPhase = null; // 昼夜相位变化触发重建
+    private static long cachedLightEpoch = -1L; // 移动光源位置变化触发重建（限频）
     private static long lastRebuildMs = -1L;
 
     private MinimapRenderer() {}
@@ -83,11 +86,15 @@ public final class MinimapRenderer {
         long overlayRev = overlayRevision(overlay, centerX >> 4, centerZ >> 4);
         long generation = session.generation();
         String phase = rt.lightingEnabled() ? rt.phaseName() : "关";
+        // v2.5.0：移动光源存在时，按世界 tick/4 的 epoch 触发限频重建（约 5 次/秒）。
+        MobileLightRuntime lights = MobileLightRuntime.current();
+        long lightEpoch = lights.enabled() && !lights.lightsNear(centerX, centerZ).isEmpty()
+                ? rt.worldTick() / 4L : 0L;
         boolean stateChanged = generation != cachedGeneration || revision != cachedRevision
                 || heightRev != cachedHeightRevision || overlayRev != cachedOverlayRevision
                 || centerX != cachedCenterX || centerZ != cachedCenterZ || mode != cachedMode
                 || size != cachedSize || isoRadius != cachedIsoRadius
-                || !phase.equals(cachedPhase);
+                || !phase.equals(cachedPhase) || lightEpoch != cachedLightEpoch;
 
         // 时间节流：低画质下即便状态变了，也按 tick 间隔降频重建，降低主线程开销。
         long now = System.currentTimeMillis();
@@ -103,6 +110,8 @@ public final class MinimapRenderer {
                 rebuild2D(session, overlay, centerX, centerZ, size);
                 // v2.4.0：重建后对缓存做昼夜调色 + FSR 式锐化（纯 2D，安全）。
                 applyGraphicsEnhancements(size, q, rt);
+                // v2.5.0：叠加移动光源光晕（手持火把/发光实体/抛射物），随实体移动。
+                applyMobileLights(size, centerX, centerZ);
             }
             cachedGeneration = generation;
             cachedRevision = revision;
@@ -114,6 +123,7 @@ public final class MinimapRenderer {
             cachedSize = size;
             cachedIsoRadius = isoRadius;
             cachedPhase = phase;
+            cachedLightEpoch = lightEpoch;
             lastRebuildMs = now;
         }
 
@@ -167,6 +177,27 @@ public final class MinimapRenderer {
         if (amount > 0f) {
             SharpenKernel.sharpen(COLOR_CACHE, size, size, amount);
         }
+    }
+
+    /**
+     * v2.5.0：把附近的移动光源叠加到已重建的 2D 缓存。
+     * 纯 2D 数组操作，坐标映射与 {@link #rebuild2D} 一致（1 像素 = 1 方块，中心为玩家）。
+     */
+    private static void applyMobileLights(int size, int centerX, int centerZ) {
+        MobileLightRuntime lights = MobileLightRuntime.current();
+        if (!lights.enabled()) {
+            lights.noteTouched(0);
+            return;
+        }
+        java.util.List<LightSource> near = lights.lightsNear(centerX, centerZ);
+        if (near.isEmpty()) {
+            lights.noteTouched(0);
+            return;
+        }
+        int touched = com.chaos.nation.client.mobilelight.LightOverlay.apply(
+                COLOR_CACHE, size, centerX, centerZ, near,
+                lights.radiusScale(), lights.nightFactor(), lights.model());
+        lights.noteTouched(touched);
     }
 
     /** 把 size×size 像素缓存按行游程合并绘制到 targetSize 目标区域（±1px 误差内）。 */

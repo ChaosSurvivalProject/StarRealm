@@ -49,6 +49,8 @@ class ClientSettingsTest {
         s.sharpening(false);
         s.lightingMood(false);
         s.targetFps(120);
+        s.mobileLights(false);
+        s.mobileLightTier(2);
         String text = s.serialize();
 
         ClientSettings loaded = new ClientSettings();
@@ -62,6 +64,8 @@ class ClientSettingsTest {
         assertFalse(loaded.sharpening());
         assertFalse(loaded.lightingMood());
         assertEquals(120, loaded.targetFps());
+        assertFalse(loaded.mobileLights());
+        assertEquals(2, loaded.mobileLightTier());
     }
 
     @Test
@@ -89,6 +93,22 @@ class ClientSettingsTest {
         assertEquals(144, s.targetFps());
         s.targetFps(-5);
         assertEquals(30, s.targetFps());
+    }
+
+    @Test
+    void mobileLightTierCycleAndClamp() {
+        ClientSettings s = new ClientSettings();
+        assertEquals(1, s.mobileLightTier());
+        assertEquals("标准", s.mobileLightTierDisplay());
+        assertEquals(2, s.cycleMobileLightTier());
+        assertEquals("明亮", s.mobileLightTierDisplay());
+        assertEquals(0, s.cycleMobileLightTier());
+        assertEquals("省电", s.mobileLightTierDisplay());
+        assertEquals(1, s.cycleMobileLightTier()); // 回到标准
+        s.mobileLightTier(999);
+        assertEquals(2, s.mobileLightTier());
+        s.mobileLightTier(-5);
+        assertEquals(0, s.mobileLightTier());
     }
 
     @Test

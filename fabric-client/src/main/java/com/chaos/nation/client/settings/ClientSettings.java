@@ -26,6 +26,10 @@ public final class ClientSettings {
     private boolean lightingMood = true;
     private int targetFps = 60;
 
+    // v2.5.0 移动光源：开关 + 强度档位（0=省电 1=标准 2=明亮）。
+    private boolean mobileLights = true;
+    private int mobileLightTier = 1;
+
     // --------------------------------------------------------------- 访问器
     public ClientQuality quality() { return quality; }
     public void quality(ClientQuality q) { this.quality = q == null ? this.quality : q; }
@@ -55,6 +59,23 @@ public final class ClientSettings {
     public void lightingMood(boolean v) { lightingMood = v; }
     public int targetFps() { return targetFps; }
     public void targetFps(int v) { this.targetFps = Math.max(30, Math.min(144, v)); }
+
+    public boolean mobileLights() { return mobileLights; }
+    public void mobileLights(boolean v) { mobileLights = v; }
+    public int mobileLightTier() { return mobileLightTier; }
+    public void mobileLightTier(int v) { this.mobileLightTier = Math.max(0, Math.min(2, v)); }
+    /** 循环移动光源强度档位：标准→明亮→省电→标准。 */
+    public int cycleMobileLightTier() {
+        mobileLightTier = (mobileLightTier + 1) % 3;
+        return mobileLightTier;
+    }
+    public String mobileLightTierDisplay() {
+        return switch (mobileLightTier) {
+            case 0 -> "省电";
+            case 2 -> "明亮";
+            default -> "标准";
+        };
+    }
     /** 循环目标帧率：30→45→60→90→120→144→30。 */
     public int cycleTargetFps() {
         int[] steps = {30, 45, 60, 90, 120, 144};
@@ -86,6 +107,8 @@ public final class ClientSettings {
         m.put("sharpening", Boolean.toString(sharpening));
         m.put("lightingMood", Boolean.toString(lightingMood));
         m.put("targetFps", Integer.toString(targetFps));
+        m.put("mobileLights", Boolean.toString(mobileLights));
+        m.put("mobileLightTier", Integer.toString(mobileLightTier));
         StringBuilder sb = new StringBuilder("# StarRealm client settings\n");
         m.forEach((k, v) -> sb.append(k).append('=').append(v).append('\n'));
         return sb.toString();
@@ -116,6 +139,8 @@ public final class ClientSettings {
                     case "sharpening" -> sharpening(Boolean.parseBoolean(v));
                     case "lightingMood" -> lightingMood(Boolean.parseBoolean(v));
                     case "targetFps" -> targetFps(Integer.parseInt(v));
+                    case "mobileLights" -> mobileLights(Boolean.parseBoolean(v));
+                    case "mobileLightTier" -> mobileLightTier(Integer.parseInt(v));
                     default -> { /* 未知键忽略，向前兼容 */ }
                 }
             } catch (NumberFormatException ignored) {

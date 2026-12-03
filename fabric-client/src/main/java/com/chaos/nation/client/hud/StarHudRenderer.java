@@ -192,6 +192,9 @@ public final class StarHudRenderer {
                 com.chaos.nation.client.graphics.GraphicsRuntime.current();
         out.add(new Line("──────────", C.divider()));
         out.add(new Line(rt.statusLine(), C.muted()));
+        // v2.5.0：移动光源状态。
+        out.add(new Line(com.chaos.nation.client.mobilelight.MobileLightRuntime.current().statusLine(),
+                C.muted()));
         if (rt.bridge().hasDlssFrameGenRayTracing()) {
             out.add(new Line("DLSS/帧生成/光追 已启用", C.accent()));
         }

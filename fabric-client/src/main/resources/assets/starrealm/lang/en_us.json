@@ -10,6 +10,7 @@
   "key.starrealm.zoom_out": "Zoom Out Map",
   "key.starrealm.zoom_in": "Zoom In Map",
   "key.starrealm.toggle_graphics": "Toggle Graphics (Resolution/Sharpen/Lighting)",
+  "key.starrealm.toggle_mobile_lights": "Toggle Mobile Lights (Torch/Glowing Entities)",
   "category.starrealm.hud": "StarRealm HUD",
   "category.starrealm.map": "StarRealm Map",
   "screen.starrealm.markers": "Waypoint Manager",

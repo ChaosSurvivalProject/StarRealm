@@ -32,6 +32,8 @@ public final class SettingsScreen extends Screen {
     private ButtonWidget sharpenBtn;
     private ButtonWidget lightingBtn;
     private ButtonWidget targetFpsBtn;
+    private ButtonWidget mobileLightsBtn;
+    private ButtonWidget mobileLightTierBtn;
 
     private int panelX, panelY, panelW, panelH;
 
@@ -44,7 +46,7 @@ public final class SettingsScreen extends Screen {
     @Override
     protected void init() {
         panelW = 260;
-        panelH = 354;
+        panelH = 406;
         panelX = (width - panelW) / 2;
         panelY = (height - panelH) / 2;
         int bx = panelX + 16;
@@ -77,6 +79,10 @@ public final class SettingsScreen extends Screen {
                 b -> { settings.lightingMood(!settings.lightingMood()); refresh(); });
         targetFpsBtn = addButton(bx, panelY + row + 312, bw, "",
                 b -> { settings.cycleTargetFps(); refresh(); });
+        mobileLightsBtn = addButton(bx, panelY + row + 338, bw, "",
+                b -> { settings.mobileLights(!settings.mobileLights()); refresh(); });
+        mobileLightTierBtn = addButton(bx, panelY + row + 364, bw, "",
+                b -> { settings.cycleMobileLightTier(); refresh(); });
 
         addDrawableChild(ButtonWidget.builder(Text.literal("完成"), b -> close())
                 .dimensions(panelX + panelW / 2 - 40, panelY + panelH - 26, 80, 20).build());
@@ -103,6 +109,8 @@ public final class SettingsScreen extends Screen {
         sharpenBtn.setMessage(Text.literal("锐化(FSR式)：" + onOff(settings.sharpening())));
         lightingBtn.setMessage(Text.literal("昼夜光照氛围：" + onOff(settings.lightingMood())));
         targetFpsBtn.setMessage(Text.literal("目标帧率：" + settings.targetFps() + " FPS"));
+        mobileLightsBtn.setMessage(Text.literal("移动光源：" + onOff(settings.mobileLights())));
+        mobileLightTierBtn.setMessage(Text.literal("光源强度：" + settings.mobileLightTierDisplay()));
         onChange.accept(settings);
     }
 
@@ -120,6 +128,8 @@ public final class SettingsScreen extends Screen {
         context.fill(panelX + 8, panelY + 20, panelX + panelW - 8, panelY + 21, C.divider());
         // 图形增强区分隔线（位于 hudBtn 与 dynResBtn 之间）。
         context.fill(panelX + 8, panelY + 230, panelX + panelW - 8, panelY + 231, C.divider());
+        // 移动光源区分隔线（位于 targetFpsBtn 与 mobileLightsBtn 之间）。
+        context.fill(panelX + 8, panelY + 360, panelX + panelW - 8, panelY + 361, C.divider());
 
         context.drawTextWithShadow(MinecraftClient.getInstance().textRenderer,
                 Text.literal("§6StarRealm 客户端设置"), panelX + 16, panelY + 8, C.title());

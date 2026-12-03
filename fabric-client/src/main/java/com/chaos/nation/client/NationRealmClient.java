@@ -3,6 +3,8 @@ package com.chaos.nation.client;
 import com.chaos.nation.client.graphics.FabricGraphicsProbe;
 import com.chaos.nation.client.graphics.GraphicsBridge;
 import com.chaos.nation.client.graphics.GraphicsRuntime;
+import com.chaos.nation.client.mobilelight.FabricLightSampler;
+import com.chaos.nation.client.mobilelight.MobileLightRuntime;
 import com.chaos.nation.client.minimap.MapOverlaySource;
 import com.chaos.nation.client.minimap.SimpleMinimapClient;
 import com.chaos.nation.client.settings.ClientSettings;
@@ -69,6 +71,10 @@ public final class NationRealmClient implements ClientModInitializer {
     public static final KeyBinding TOGGLE_GRAPHICS = new KeyBinding(
             "key.starrealm.toggle_graphics", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_R,
             KeyBinding.Category.create(Identifier.of("starrealm", "hud")));
+    /** L 键：切换移动光源开关。 */
+    public static final KeyBinding TOGGLE_MOBILE_LIGHTS = new KeyBinding(
+            "key.starrealm.toggle_mobile_lights", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_L,
+            KeyBinding.Category.create(Identifier.of("starrealm", "hud")));
 
     @Override
     public void onInitializeClient() {
@@ -82,6 +88,7 @@ public final class NationRealmClient implements ClientModInitializer {
         KeyBindingHelper.registerKeyBinding(ZOOM_OUT);
         KeyBindingHelper.registerKeyBinding(ZOOM_IN);
         KeyBindingHelper.registerKeyBinding(TOGGLE_GRAPHICS);
+        KeyBindingHelper.registerKeyBinding(TOGGLE_MOBILE_LIGHTS);
         network.register();
 
         // ---- 本地设置加载与绑定 ----
@@ -102,6 +109,9 @@ public final class NationRealmClient implements ClientModInitializer {
         GraphicsBridge graphicsBridge = FabricGraphicsProbe.probe();
         GraphicsRuntime graphics = GraphicsRuntime.current();
         graphics.configure(settings, graphicsBridge);
+        // v2.5.0：移动光源运行时按设置配置。
+        MobileLightRuntime mobileLights = MobileLightRuntime.current();
+        mobileLights.configure(settings);
         System.out.println("[StarRealm] " + graphicsBridge.statusLine());
         System.out.println("[StarRealm] " + graphicsBridge.adviceLine());
 
@@ -127,6 +137,7 @@ public final class NationRealmClient implements ClientModInitializer {
             throttle.invalidateAll();
             store.zoom(settingsChanged.zoom());
             graphics.syncSettings(settingsChanged);
+            mobileLights.syncSettings(settingsChanged);
         });
 
         // 统一 HUD 渲染入口：单一回调，磨砂玻璃面板 + 画质分级 + 分时重绘。
@@ -147,6 +158,11 @@ public final class NationRealmClient implements ClientModInitializer {
 
         // 按键处理：视图/色盲/HUD/画质/设置/性能/缩放。
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            // v2.5.0：每 2 tick 采样一次移动光源（手持物 + 附近发光实体），降低遍历开销。
+            if (settings.mobileLights() && client.world != null
+                    && client.world.getTime() % 2L == 0L) {
+                FabricLightSampler.sample(mobileLights);
+            }
             if (TOGGLE_3D.wasPressed()) {
                 store.view3d(!store.view3d());
                 System.out.println("[StarRealm] 视图切换为 " + (store.view3d() ? "3D 等距" : "2D 顶视"));
@@ -186,6 +202,13 @@ public final class NationRealmClient implements ClientModInitializer {
                 storeIO.save(settings);
                 System.out.println("[StarRealm] 图形增强 " + (next ? "开" : "关"));
             }
+            if (TOGGLE_MOBILE_LIGHTS.wasPressed()) {
+                boolean next = !settings.mobileLights();
+                settings.mobileLights(next);
+                mobileLights.syncSettings(settings);
+                storeIO.save(settings);
+                System.out.println("[StarRealm] 移动光源 " + (next ? "开" : "关"));
+            }
             if (ZOOM_OUT.wasPressed()) {
                 settings.zoom(settings.zoom() - 1);
                 store.zoom(settings.zoom());
@@ -203,6 +226,7 @@ public final class NationRealmClient implements ClientModInitializer {
                     throttle.invalidateAll();
                     store.zoom(s.zoom());
                     graphics.syncSettings(s);
+                    mobileLights.syncSettings(s);
                     storeIO.save(s);
                 }));
             }
