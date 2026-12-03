@@ -205,7 +205,8 @@ public final class StarHudRenderer {
         }
         if (!g.sites().isEmpty()) {
             int total = 0;
-            for (var s : g.sites()) total += s.remaining();
+            // v2.7：用乐观展示值（权威值 + 未校正的本地预测），采集后数字即时变化。
+            for (var s : g.sites()) total += g.displayRemaining(s.siteId());
             lines.add("§a资源点 §f" + g.sites().size() + " 处 / 储量 " + total);
         }
         if (g.siegeState() != null) {

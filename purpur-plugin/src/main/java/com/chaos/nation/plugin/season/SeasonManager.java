@@ -2,6 +2,7 @@ package com.chaos.nation.plugin.season;
 
 import com.chaos.nation.core.domain.Money;
 import com.chaos.nation.core.season.SeasonService;
+import com.chaos.nation.core.season.SeasonTheme;
 import com.chaos.nation.plugin.economy.EconomyManager;
 import com.chaos.nation.protocol.*;
 import com.chaos.nation.protocol.packets.SeasonPackets;
@@ -31,9 +32,15 @@ public final class SeasonManager {
     return seasons;
   }
 
-  /** 积分联动入口：各玩法事件调用。 */
+  /** 当前赛季主题（按赛季号确定性轮换）。 */
+  public SeasonTheme currentTheme() {
+    return SeasonTheme.forSeason(seasons.currentSeason());
+  }
+
+  /** 积分联动入口：各玩法事件调用。按当前赛季主题套用积分倍率（战争季翻倍）。 */
   public void award(String playerUuid, SeasonService.ScoreSource source, long points) {
-    seasons.addScore(playerUuid, source, points);
+    long adjusted = currentTheme().applyScore(points);
+    seasons.addScore(playerUuid, source, adjusted);
   }
 
   /** 进服下发赛季状态 + 排行榜。 */
@@ -57,6 +64,9 @@ public final class SeasonManager {
                   seasons.totalScore(player.getUniqueId().toString()),
                   seasons.rankOf(player.getUniqueId().toString()),
                   version.get())));
+      // v2.7：随赛季状态下发主题摘要，玩家直接看到本季规则（经济/经验/积分倍率）。
+      SeasonTheme theme = currentTheme();
+      player.sendMessage("§6[赛季主题] " + theme.display() + "§r §7" + theme.description());
       sendBoard(player);
     } catch (Exception ignored) {
     }

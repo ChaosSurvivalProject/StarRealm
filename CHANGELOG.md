@@ -2,7 +2,44 @@
 
 All notable changes to this project.
 
-## [2.6.1] - 2026-12-03
+## [2.7.0] - 2026-12-03
+
+### Added/Improved — 全维度大版本改进（工程 / 世界 / 玩法 / 客户端）
+> 按「四个方面改进方案」全量落地，服务端权威不变，客户端只做展示与意图。
+
+#### P0 世界生成异步化
+- `WorldGenManager` 重写：A* 规划从主线程移到异步线程，用纯 Java `NoiseHeightField` 替代 `BukkitHeightField`，杜绝 `getHighestBlockYAt` 同步加载未生成区块触发 watchdog 停服；主线程只限量投影方块（`OPS_PER_TICK=4096`），支持任务取消。
+- 新增 `NoiseHeightField`：确定性噪声高度场，7 项单测通过。
+
+#### 工程加固
+- 新增 `MetricsRegistry`（事件计数 + TPS 环形窗口 + 分位数 + Prometheus 文本）、`BackupPolicy`（快照命名/时隔/轮转）、`ConfigGuard`（校验和/扁平化/校验）。
+- `OpsManager` 适配层：每 tick 采样、定时 zip 快照、`/starrealm metrics` 状态输出。
+- `StarRealmCommand` 新增 `metrics` / `backup` / `reload` 子命令；`NationPlugin` 安全重载回调、关停强制备份、取消遗留任务。
+
+#### 玩法闭环
+- 职业专精 `ProfessionService`（4 条路线、7 天切换冷却、里程碑加成）。
+- 全局拍卖行 `AuctionHouse`（订单簿、价格优先撮合、指导价 EMA、手续费、挂单上限）。
+- 外交条约 `TreatyService`（提案→双方确认→生效→到期/违约）。
+- 赛季主题 `SeasonTheme`（5 套主题确定性轮转，经济/经验/积分倍率），`SeasonManager.award` 应用到积分。
+
+#### 新玩法线
+- 世界事件 `WorldEventService`（世界 BOSS / 资源丰收 / 商队护送 / 天气异象，排程+参与+结算）。
+- PvE 地牢 `DungeonService`（生成/组队/房间进度/Boss/战利品）。
+- 声望 `ReputationService`（6 档，按等级解锁 shop/quest/teleport）。
+- 坐骑 `MountService`（horse/wolf/boat/elytra，解锁/召唤/耐力/升级）。
+- 跨服市场 `GlobalPriceBoard` + `VelocityMarketBridge`（版本仲裁、防旧包回退、广播行情）。
+- 城市功能化：`Structure.Type` 新增 MARKET/GUILD/QUEST_BOARD/PORTAL，`CityBlueprint` 每城配齐 4 类功能建筑，`TerrainPainter` 放标识方块。
+
+#### 客户端体验
+- **全局菜单搜索**：新增纯 Java `MenuQuery`（跨分组关键字过滤 + 收藏查询）；`SearchScreen` 输入即搜、点结果直达、每行 `★/☆` 收藏；全局菜单标题栏新增 `🔍` 按钮。
+- **常用项置顶**：`ClientSettings.favorites` 本地持久化（最多 12 个）；全局菜单虚拟「★ 常用」分组；收藏/搜索返回后即时重建界面。
+- **战斗模式一键预设**：`C` 键或菜单「⚙ 客户端 → 战斗模式」一键收敛信息/聊天、突出性能/罗盘/小地图，退出自动恢复进入前开关。
+- **小地图导航箭头**：纯 Java `NavArrow` 把目标坐标按玩家位姿换算成地图像素/罗盘角/距离（含边缘钳制）；标记界面可「设为导航目标」，2D/3D 小地图叠加指向箭头，边缘目标标注距离。
+- **客户端乐观预测 + 回包校正**：纯 Java `OptimisticTracker`（预测/校正/偏差统计/超时清理）；采集时本地即时扣减储量显示，`HarvestAck` 到达以权威值校正并写回，杜绝显示回退。
+- 新增命令：`profession` / `auction` / `treaty` / `wildevent` / `dungeon` / `reputation` / `mount`，全部并入全局菜单目录。
+- 验证：nation-core 全量测试通过（新增 NavArrow 8 项、OptimisticTracker 7 项、NewGameplay/GameplayLoop/OpsCore/MenuQuery/NoiseHeightField 等）；velocity-proxy 测试通过；fabric-client 104+ 项测试通过；三端 jar 重建并 SHA256 校验 OK。
+
+## [2.6.2] - 2026-12-03
 
 ### Fixed — 实机深度测试 UI 专项修复（Purpur 1.21.11 服务端 + Fabric 1.21.11 客户端离线实测）
 > 本地搭建 854x480 窗口（GUI 自动缩放 → 逻辑分辨率仅 427x240）实机进入游戏，逐界面点击测试，定位并修复以下 bug。

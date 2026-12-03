@@ -76,6 +76,12 @@ public final class MenuIntentExecutor implements GlobalMenuScreen.IntentHandler 
                 settings.hudEnabled(!settings.hudEnabled());
                 commit();
             }
+            case "toggle_combat" -> {
+                boolean on = settings.toggleCombatMode();
+                ctx.hudStore().syncFromSettings();
+                System.out.println("[StarRealm] 战斗模式 " + (on ? "开" : "关"));
+                commit();
+            }
             case "cycle_quality" -> {
                 settings.cycleQuality();
                 ctx.throttle().applyQuality(settings.quality());

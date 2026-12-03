@@ -47,11 +47,17 @@ public final class SeasonCommand implements CommandExecutor, org.bukkit.command.
               "§f#" + (i + 1) + " " + e.playerUuid().substring(0, 8) + " — " + e.total() + " 分");
         }
       }
+      case "theme" -> {
+        for (String line : manager.currentTheme().summary(s.currentSeason()).split("\n")) {
+          player.sendMessage(line);
+        }
+      }
       case "help" -> {
         player.sendMessage("/season info — 赛季信息");
         player.sendMessage("/season board — 荣耀榜");
+        player.sendMessage("/season theme — 本季主题规则");
       }
-      default -> player.sendMessage("用法: /season [info|board|help]");
+      default -> player.sendMessage("用法: /season [info|board|theme|help]");
     }
     return true;
   }
@@ -59,6 +65,6 @@ public final class SeasonCommand implements CommandExecutor, org.bukkit.command.
   @Override
   public List<String> onTabComplete(
       CommandSender sender, Command command, String alias, String[] args) {
-    return args.length == 1 ? List.of("info", "board", "help") : List.of();
+    return args.length == 1 ? List.of("info", "board", "theme", "help") : List.of();
   }
 }

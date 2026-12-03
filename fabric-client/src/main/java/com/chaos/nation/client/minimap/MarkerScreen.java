@@ -20,6 +20,7 @@ public final class MarkerScreen extends Screen {
     private ButtonWidget nextButton;
     private ButtonWidget renameButton;
     private ButtonWidget deleteButton;
+    private ButtonWidget navButton;
     private int index;
 
     public MarkerScreen(ClientWorldSession session) {
@@ -93,6 +94,16 @@ public final class MarkerScreen extends Screen {
                 .build();
         this.addDrawableChild(this.deleteButton);
 
+        // v2.7：设为导航目标 / 清除导航（小地图会出现指向箭头）。
+        this.navButton = ButtonWidget.builder(
+                        Text.literal("➤ 设为导航目标"),
+                        button -> toggleNavTarget()
+                )
+                .position(centerX - 102, 150)
+                .width(204)
+                .build();
+        this.addDrawableChild(this.navButton);
+
         if (!this.markers.isEmpty()) {
             this.nameField.setText(this.markers.get(this.index).name());
         }
@@ -112,7 +123,15 @@ public final class MarkerScreen extends Screen {
                 this.textRenderer,
                 Text.literal(currentName),
                 this.width / 2,
-                154,
+                176,
+                0xffffffff
+        );
+        String nav = this.session.markers().navTarget();
+        context.drawCenteredTextWithShadow(
+                this.textRenderer,
+                Text.literal(nav == null ? "§7导航：未设置" : "§b导航目标：➤ " + nav),
+                this.width / 2,
+                190,
                 0xffffffff
         );
     }
@@ -160,7 +179,8 @@ public final class MarkerScreen extends Screen {
             return;
         }
 
-        this.markers.remove(this.index);
+        Marker removed = this.markers.remove(this.index);
+        this.session.markers().clearNavTargetIf(removed.name());
         if (this.markers.isEmpty()) {
             this.index = 0;
             this.nameField.setText("");
@@ -180,6 +200,16 @@ public final class MarkerScreen extends Screen {
         refreshButtons();
     }
 
+    /** 把当前选中标记设为导航目标；已是目标则清除。 */
+    private void toggleNavTarget() {
+        if (this.markers.isEmpty()) return;
+        String current = this.session.markers().navTarget();
+        String selected = this.markers.get(this.index).name();
+        this.session.markers().setNavTarget(current != null && current.equals(selected) ? null : selected);
+        this.session.saveAsync();
+        refreshButtons();
+    }
+
     private void commit() {
         this.session.markers().replaceAll(this.markers);
         this.session.saveAsync();
@@ -192,5 +222,14 @@ public final class MarkerScreen extends Screen {
         this.nextButton.active = hasMarkers && this.markers.size() > 1;
         this.renameButton.active = hasMarkers;
         this.deleteButton.active = hasMarkers;
+        this.navButton.active = hasMarkers;
+        if (hasMarkers) {
+            String nav = this.session.markers().navTarget();
+            String selected = this.markers.get(this.index).name();
+            this.navButton.setMessage(Text.literal(
+                    nav != null && nav.equals(selected) ? "✕ 清除导航目标" : "➤ 设为导航目标"));
+        } else {
+            this.navButton.setMessage(Text.literal("➤ 设为导航目标"));
+        }
     }
 }

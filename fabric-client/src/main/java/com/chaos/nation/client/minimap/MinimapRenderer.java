@@ -136,6 +136,79 @@ public final class MinimapRenderer {
         } else {
             render2D(context, originX, originY, drawnSize, targetSize);
         }
+
+        // v2.7：在小地图上层绘制指向导航目标的箭头（纯数学在 NavArrow 领域层）。
+        drawNavArrow(context, session, player, originX, originY,
+                mode == MapRenderer.ViewMode.THREE_D ? 64 : targetSize);
+    }
+
+    /**
+     * 绘制导航箭头：目标来自玩家标记的导航目标；无目标时不绘制。
+     * 3D 模式下用一个固定的屏幕半径近似，2D 模式用实际目标边长。
+     */
+    private static void drawNavArrow(DrawContext context, ClientWorldSession session,
+                                     net.minecraft.client.network.ClientPlayerEntity player,
+                                     int originX, int originY, int targetSize) {
+        var markers = session.markers();
+        if (markers == null) return;
+        Marker target = markers.navMarker();
+        if (target == null) return;
+
+        int center = targetSize / 2;
+        int radius = Math.max(8, center - 2);
+        double worldSpan = Math.max(1.0, radius / 0.5); // 约 2 像素/方块的可视比例
+        com.chaos.nation.core.nav.NavArrow arrow =
+                com.chaos.nation.core.nav.NavArrow.compute(
+                        player.getX(), player.getZ(), player.getYaw(),
+                        target.x(), target.z(), center, radius, worldSpan);
+        int ax = originX + center + arrow.offsetX();
+        int ay = originY + center + arrow.offsetY();
+
+        int color = arrow.onEdge() ? 0xFFFFC23A : 0xFF4FE0FF;
+        // 三角箭头：尖端朝 bearing 方向。用三个像素块近似，避免依赖矩阵旋转 API。
+        float rad = (float) Math.toRadians(arrow.angleDeg());
+        double dirX = Math.sin(rad);
+        double dirY = -Math.cos(rad); // 屏幕 y 向下，北=上故取负
+        double perpX = -dirY, perpY = dirX;
+        int tipX = Math.round(ax + (float) dirX * 5);
+        int tipY = Math.round(ay + (float) dirY * 5);
+        int bx = Math.round(ax - (float) dirX * 3 + (float) perpX * 4);
+        int by = Math.round(ay - (float) dirY * 3 + (float) perpY * 4);
+        int cx = Math.round(ax - (float) dirX * 3 - (float) perpX * 4);
+        int cy = Math.round(ay - (float) dirY * 3 - (float) perpY * 4);
+        fillTriangle(context, tipX, tipY, bx, by, cx, cy, color);
+        // 边缘目标标注距离，方便判断还有多远。
+        if (arrow.onEdge()) {
+            context.drawTextWithShadow(MinecraftClient.getInstance().textRenderer,
+                    net.minecraft.text.Text.literal(arrow.distanceLabel()),
+                    originX + 2, originY + targetSize + 1, 0xFFFFC23A);
+        }
+    }
+
+    /** 扫描线近似填充三角形（小尺寸，开销可忽略）。 */
+    private static void fillTriangle(DrawContext c, int x1, int y1, int x2, int y2,
+                                     int x3, int y3, int color) {
+        int minY = Math.min(y1, Math.min(y2, y3));
+        int maxY = Math.max(y1, Math.max(y2, y3));
+        for (int y = minY; y <= maxY; y++) {
+            int[] xs = new int[3];
+            int n = 0;
+            n = edgeX(xs, n, x1, y1, x2, y2, y);
+            n = edgeX(xs, n, x2, y2, x3, y3, y);
+            n = edgeX(xs, n, x3, y3, x1, y1, y);
+            if (n >= 2) {
+                java.util.Arrays.sort(xs, 0, n);
+                c.fill(xs[0], y, Math.max(xs[0] + 1, xs[n - 1]), y + 1, color);
+            }
+        }
+    }
+
+    private static int edgeX(int[] out, int n, int x1, int y1, int x2, int y2, int y) {
+        if (y < Math.min(y1, y2) || y > Math.max(y1, y2)) return n;
+        if (y1 == y2) { if (n < out.length) out[n++] = x1; return n; }
+        int x = x1 + (x2 - x1) * (y - y1) / (y2 - y1);
+        if (n < out.length) out[n++] = x;
+        return n;
     }
 
     // --------------------------------------------------------------- 2D

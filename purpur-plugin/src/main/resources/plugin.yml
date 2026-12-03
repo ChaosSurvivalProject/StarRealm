@@ -81,6 +81,41 @@ commands:
     usage: /ach [panel|list [分类]|top]
     aliases: [achievement, achievements]
     permission: starrealm.use
+  profession:
+    description: 职业专精（战士/工匠/采集者/探险家）
+    usage: /profession [view|select <路线>|cooldown]
+    aliases: [prof, spec]
+    permission: starrealm.use
+  auction:
+    description: 全局拍卖行（挂单/撮合/指导价）
+    usage: /auction [sell|buy|cancel|match|book|orders]
+    aliases: [ah, market]
+    permission: starrealm.use
+  treaty:
+    description: 外交条约（提案/确认/违约）
+    usage: /treaty [propose|confirm|view|violate]
+    aliases: [treaties]
+    permission: starrealm.use
+  wildevent:
+    description: 动态世界事件（BOSS/丰收/商队/天气）
+    usage: /wildevent [list|join <事件号>]
+    aliases: [wevent, events]
+    permission: starrealm.use
+  dungeon:
+    description: PvE 随机地牢（组队/清怪/Boss/掉落）
+    usage: /dungeon [generate|join|clear|boss|status]
+    aliases: [dg, pve]
+    permission: starrealm.use
+  reputation:
+    description: 势力声望（解锁商店/任务/传送）
+    usage: /reputation [view|grant]
+    aliases: [rep, fame]
+    permission: starrealm.use
+  mount:
+    description: 坐骑载具（解锁/召唤/耐力/升级）
+    usage: /mount [list|unlock|summon|feed|upgrade]
+    aliases: [mounts]
+    permission: starrealm.use
 permissions:
   starrealm.use:
     description: 使用 /nation 与 /f

@@ -82,6 +82,10 @@ public final class NationRealmClient implements ClientModInitializer {
     public static final KeyBinding OPEN_MENU = new KeyBinding(
             "key.starrealm.open_menu", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_N,
             KeyCategories.HUD);
+    /** C 键：战斗模式一键预设（收敛信息/聊天、突出性能/罗盘/小地图）。 */
+    public static final KeyBinding TOGGLE_COMBAT = new KeyBinding(
+            "key.starrealm.toggle_combat", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_C,
+            KeyCategories.HUD);
 
     @Override
     public void onInitializeClient() {
@@ -97,6 +101,7 @@ public final class NationRealmClient implements ClientModInitializer {
         KeyBindingHelper.registerKeyBinding(TOGGLE_GRAPHICS);
         KeyBindingHelper.registerKeyBinding(TOGGLE_MOBILE_LIGHTS);
         KeyBindingHelper.registerKeyBinding(OPEN_MENU);
+        KeyBindingHelper.registerKeyBinding(TOGGLE_COMBAT);
         network.register();
 
         // ---- 本地设置加载与绑定 ----
@@ -216,6 +221,12 @@ public final class NationRealmClient implements ClientModInitializer {
                 storeIO.save(settings);
                 System.out.println("[StarRealm] HUD " + (settings.hudEnabled() ? "显示" : "隐藏"));
             }
+            if (TOGGLE_COMBAT.wasPressed()) {
+                boolean on = settings.toggleCombatMode();
+                hudStore.syncFromSettings();
+                storeIO.save(settings);
+                System.out.println("[StarRealm] 战斗模式 " + (on ? "开" : "关"));
+            }
             if (TOGGLE_PERF.wasPressed()) {
                 settings.showPerf(!settings.showPerf());
                 hudStore.syncFromSettings();
@@ -265,7 +276,8 @@ public final class NationRealmClient implements ClientModInitializer {
             if (OPEN_MENU.wasPressed() && client.currentScreen == null && client.player != null) {
                 // 客户端仅凭 OP 等级近似判断；真正的权限仍由服务端命令权威校验。
                 boolean admin = client.player.isCreativeLevelTwoOp();
-                client.setScreen(new com.chaos.nation.client.menu.GlobalMenuScreen(menuExecutor, admin));
+                client.setScreen(new com.chaos.nation.client.menu.GlobalMenuScreen(
+                        menuExecutor, admin, settings, () -> storeIO.save(settings)));
             }
             // 每秒采样一次 Ping（仅联机时）。
             if (client.player != null && client.world != null && client.getNetworkHandler() != null

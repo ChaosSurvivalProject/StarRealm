@@ -1,6 +1,7 @@
 package com.chaos.nation.client.gameplay;
 
 import com.chaos.nation.protocol.packets.*;
+import com.chaos.nation.core.net.OptimisticTracker;
 import java.util.*;
 
 /**
@@ -15,6 +16,10 @@ public final class GameplayClientStore {
   private long treasuryUnits;
   private long treasuryVersion = -1;
   private EconomyPackets.HarvestAck lastHarvest;
+
+  // v2.7：采集乐观预测（本地即时扣减储量显示，回包到达后以权威值校正）。
+  private final OptimisticTracker optimistic = new OptimisticTracker();
+  private final Map<Long, Long> harvestBaseline = new LinkedHashMap<>();
 
   // ---- 据点战 ----
   private SiegePackets.Declare siegeDeclare;
@@ -52,7 +57,48 @@ public final class GameplayClientStore {
 
   public void applyHarvestAck(EconomyPackets.HarvestAck ack) {
     lastHarvest = ack;
+    // 权威回包到达：用真实剩余储量校正本地预测，统计偏差后清理该预测。
+        long baseline = harvestBaseline.getOrDefault(ack.siteId(), (long) ack.remaining());
+        optimistic.confirm(ack.siteId(), ack.remaining(), baseline);
+        harvestBaseline.remove(ack.siteId());
+        // 把权威剩余量写回站点快照，否则预测清零后显示会回退到旧值。
+        EconomyPackets.SiteState old = sites.get(ack.siteId());
+        if (old != null) {
+            sites.put(ack.siteId(), new EconomyPackets.SiteState(
+                    old.header(), old.siteId(), old.kindOrdinal(), old.chunkX(), old.chunkZ(),
+                    old.ownerFactionId(), ack.remaining(), old.capacity(), old.version()));
+        }
+        // 金库余额也以回包里的权威值为准。
+        if (ack.treasuryUnits() > 0) treasuryUnits = ack.treasuryUnits();
   }
+
+  /**
+   * 本地发起采集时调用：先乐观地把该资源点储量显示扣减 expected，让 HUD 数字即时变化；
+   * 服务端权威回包（HarvestAck）到达后由 {@link #applyHarvestAck} 校正。
+   */
+  public void predictHarvest(long siteId, int expected, long nowMs) {
+    EconomyPackets.SiteState site = sites.get(siteId);
+    if (site == null) return;
+    harvestBaseline.putIfAbsent(siteId, (long) site.remaining());
+    optimistic.predict(siteId, -Math.abs(expected), nowMs);
+  }
+
+  /** 展示用储量：权威值 + 尚未被回包校正的本地预测偏移（下限 0）。 */
+  public int displayRemaining(long siteId) {
+    EconomyPackets.SiteState site = sites.get(siteId);
+    if (site == null) return 0;
+    long value = site.remaining() + optimistic.pendingDelta(siteId);
+    return (int) Math.max(0, value);
+  }
+
+  /** 清理超时的预测（网络异常/丢包时避免显示值漂移）；返回清理条数。 */
+  public int pruneStalePredictions(long nowMs, long ageMs) {
+    int removed = optimistic.prune(nowMs, ageMs);
+    if (removed > 0) harvestBaseline.clear();
+    return removed;
+  }
+
+  public OptimisticTracker optimistic() { return optimistic; }
 
   public Collection<EconomyPackets.SiteState> sites() {
     return Collections.unmodifiableCollection(sites.values());
@@ -173,6 +219,8 @@ public final class GameplayClientStore {
     treasuryUnits = 0;
     treasuryVersion = -1;
     lastHarvest = null;
+    optimistic.reset();
+    harvestBaseline.clear();
     siegeDeclare = null;
     siegeState = null;
     siegeResult = null;

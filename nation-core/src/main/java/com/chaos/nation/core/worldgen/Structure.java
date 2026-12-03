@@ -20,7 +20,17 @@ public record Structure(
     HOUSE,
     TOWER,
     PLAZA,
-    LANDMARK
+    LANDMARK,
+    /** 功能建筑：交易所、公会大厅、任务板、传送阵（服务端据 type 放置交互招牌）。 */
+    MARKET,
+    GUILD,
+    QUEST_BOARD,
+    PORTAL;
+
+    /** 是否为可交互的功能建筑。 */
+    public boolean functional() {
+      return this == MARKET || this == GUILD || this == QUEST_BOARD || this == PORTAL;
+    }
   }
 
   public Structure {

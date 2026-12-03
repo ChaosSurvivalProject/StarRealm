@@ -175,6 +175,20 @@ public final class TerrainPainter {
     if (st.type() == Structure.Type.TOWER || st.type() == Structure.Type.LANDMARK) {
       sink.accept(new BlockOp(wx + st.width() / 2, top + 2, wz + st.depth() / 2, st.roofKey()));
     }
+    // v2.7 功能建筑标识：屋顶中心放独特方块，玩家一眼识别功能（服务端可据此注册交互点）。
+    if (st.type().functional()) {
+      String marker = switch (st.type()) {
+        case MARKET -> "gold_block";       // 交易所
+        case GUILD -> "red_banner";        // 公会大厅
+        case QUEST_BOARD -> "bookshelf";   // 任务板
+        case PORTAL -> "amethyst_block";   // 传送阵
+        default -> st.roofKey();
+      };
+      int mx = wx + st.width() / 2;
+      int mz = wz + st.depth() / 2;
+      sink.accept(new BlockOp(mx, top + 1, mz, marker));
+      sink.accept(new BlockOp(mx, top + 2, mz, st.roofKey())); // 标识上方灯火
+    }
   }
 
   private static int clampY(int y) {

@@ -4,16 +4,28 @@ import com.chaos.nation.core.chat.ChatService;
 import com.chaos.nation.core.economy.EconomyService;
 import com.chaos.nation.core.faction.FactionService;
 import com.chaos.nation.core.faction.PowerRules;
+import com.chaos.nation.core.market.AuctionHouse;
+import com.chaos.nation.core.diplomacy.TreatyService;
+import com.chaos.nation.core.dungeon.DungeonService;
+import com.chaos.nation.core.events.WorldEventService;
+import com.chaos.nation.core.mount.MountService;
+import com.chaos.nation.core.reputation.ReputationService;
+import com.chaos.nation.core.profession.ProfessionService;
+import com.chaos.nation.core.season.SeasonTheme;
 import com.chaos.nation.core.siege.SiegeService;
 import com.chaos.nation.core.territory.TerritoryClaimService;
 import com.chaos.nation.plugin.chat.ChatBridge;
 import com.chaos.nation.plugin.command.ChatCommand;
 import com.chaos.nation.plugin.command.CityCommand;
 import com.chaos.nation.plugin.command.EconomyCommand;
+import com.chaos.nation.plugin.command.AuctionCommand;
+import com.chaos.nation.plugin.command.ProfessionCommand;
+import com.chaos.nation.plugin.command.TreatyCommand;
 import com.chaos.nation.plugin.command.ExpeditionCommand;
 import com.chaos.nation.plugin.command.FactionCommand;
 import com.chaos.nation.plugin.command.MenuCommand;
 import com.chaos.nation.plugin.command.NationCommand;
+import com.chaos.nation.plugin.command.NewFeaturesCommand;
 import com.chaos.nation.plugin.command.QuestCommand;
 import com.chaos.nation.plugin.command.RadioCommand;
 import com.chaos.nation.plugin.command.SeasonCommand;
@@ -27,6 +39,7 @@ import com.chaos.nation.plugin.expedition.ExpeditionManager;
 import com.chaos.nation.plugin.expedition.ExpeditionProxyListener;
 import com.chaos.nation.plugin.hud.HudBridge;
 import com.chaos.nation.plugin.mod.ClientModGate;
+import com.chaos.nation.plugin.ops.OpsManager;
 import com.chaos.nation.plugin.progress.ProgressCommand;
 import com.chaos.nation.plugin.progress.ProgressConfig;
 import com.chaos.nation.plugin.progress.ProgressionManager;
@@ -46,6 +59,9 @@ import com.chaos.nation.store.FactionSnapshotRepository;
 import com.chaos.nation.store.FactionStateAssembler;
 import com.chaos.nation.store.InMemoryFactionRepository;
 import com.chaos.nation.store.JdbcFactionRepository;
+import java.util.List;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.logging.Level;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -84,6 +100,18 @@ public final class NationPlugin extends JavaPlugin {
   private BukkitTask flushTask;
   private BukkitTask factionRegenTask;
   private WorldGenManager worldGen;
+  private OpsManager ops;
+  private BukkitTask tickSampleTask;
+  private BukkitTask backupTask;
+  private ProfessionService professions;
+  private AuctionHouse auction;
+  private TreatyService treaties;
+  private WorldEventService worldEvents;
+  private DungeonService dungeons;
+  private ReputationService reputation;
+  private MountService mounts;
+  private BukkitTask worldEventTask;
+  private final Set<Long> announcedWorldEvents = new HashSet<>();
   private final ProtocolCapability capability = new ProtocolCapability();
 
   @Override
@@ -97,6 +125,17 @@ public final class NationPlugin extends JavaPlugin {
     }
     saveConfig();
 
+    // 工程加固：运行指标 + 数据快照备份 + 安全热重载。
+    ops = new OpsManager(getLogger(), getDataFolder());
+    // 每 tick 采样耗时（主线程，供 TPS/p95 指标）。
+    tickSampleTask =
+        getServer().getScheduler().runTaskTimer(this, ops::sampleTick, 1L, 1L);
+    // 每 15 分钟尝试备份一次（内部按最小时隔判定）。
+    backupTask =
+        getServer()
+            .getScheduler()
+            .runTaskTimerAsynchronously(this, () -> ops.backup(false), 20L * 60L, 20L * 60L);
+
     // 全局菜单：/menu 聊天菜单，三端统一目录，未装客户端模组也能点击操作。
     var menuCommand = getCommand("menu");
     if (menuCommand != null) {
@@ -107,16 +146,17 @@ public final class NationPlugin extends JavaPlugin {
 
     // 客户端模组协商（三端分工之服务端权威检测 + 提醒）：注册双向通道，进服延迟检测未装模组。
     clientModGate = new ClientModGate(this, config.clientMod(), config.server().serverId());
+    // /starrealm 命令：模组自查 + 运维指标/备份/热重载（gate 与 ops 均已就绪）。
+    var starCommand = getCommand("starrealm");
+    if (starCommand != null) {
+      StarRealmCommand cmd = new StarRealmCommand(clientModGate, ops, this::reloadConfigSafely);
+      starCommand.setExecutor(cmd);
+      starCommand.setTabCompleter(cmd);
+    }
     if (clientModGate.enabled()) {
       var modMessenger = getServer().getMessenger();
       modMessenger.registerIncomingPluginChannel(this, ClientModGate.CHANNEL, clientModGate);
       modMessenger.registerOutgoingPluginChannel(this, ClientModGate.CHANNEL);
-      var starCommand = getCommand("starrealm");
-      if (starCommand != null) {
-        StarRealmCommand cmd = new StarRealmCommand(clientModGate);
-        starCommand.setExecutor(cmd);
-        starCommand.setTabCompleter(cmd);
-      }
       getLogger()
           .info(
               "[StarRealm] 客户端模组检测已启用：宽限期="
@@ -285,6 +325,63 @@ public final class NationPlugin extends JavaPlugin {
               && deathManager.sins() != null
               && deathManager.sins().isRed(id, deathManager.config().sinRules()));
     }
+    // v2.7 玩法闭环：职业专精 / 全局拍卖行 / 外交条约（均为服务端权威纯 Java 领域 + 薄命令层）。
+    professions = ProfessionService.defaults();
+    auction = AuctionHouse.defaults();
+    treaties = TreatyService.defaults();
+    var professionCommand = getCommand("profession");
+    if (professionCommand != null) {
+      ProfessionCommand pc = new ProfessionCommand(professions, progression);
+      professionCommand.setExecutor(pc);
+      professionCommand.setTabCompleter(pc);
+    }
+    var auctionCommand = getCommand("auction");
+    if (auctionCommand != null) {
+      AuctionCommand ac = new AuctionCommand(auction, ops == null ? null : ops.metrics());
+      auctionCommand.setExecutor(ac);
+      auctionCommand.setTabCompleter(ac);
+    }
+    var treatyCommand = getCommand("treaty");
+    if (treatyCommand != null) {
+      TreatyCommand tc = new TreatyCommand(treaties, factions);
+      treatyCommand.setExecutor(tc);
+      treatyCommand.setTabCompleter(tc);
+    }
+    // 条约过期检查：每分钟一次。
+    getServer().getScheduler().runTaskTimer(this, () -> {
+      treaties.tickExpiry();
+    }, 20L * 60L, 20L * 60L);
+
+    // v2.7 新玩法线：世界事件 / PvE地牢 / 声望 / 坐骑（纯 Java 领域 + 统一薄命令层）。
+    worldEvents = WorldEventService.defaults();
+    dungeons = DungeonService.defaults();
+    reputation = new ReputationService();
+    mounts = new MountService();
+    NewFeaturesCommand nfc = new NewFeaturesCommand(worldEvents, dungeons, reputation, mounts, progression);
+    for (String name : List.of("wildevent", "dungeon", "reputation", "mount")) {
+      var c = getCommand(name);
+      if (c != null) {
+        c.setExecutor(nfc);
+        c.setTabCompleter(nfc);
+      }
+    }
+    // 世界事件每 10 秒推进一次（触发/结算），结算奖励写入 metrics。
+    worldEventTask = getServer().getScheduler().runTaskTimer(this, () -> {
+      for (var settled : worldEvents.tick()) {
+        if (ops != null && ops.metrics() != null) {
+          ops.metrics().inc("worldevent.settled");
+        }
+        getServer().broadcastMessage(settled.event().kind().display() + " 事件结束，奖励倍率×"
+            + settled.rewardMultiplier());
+      }
+      // 新触发的事件广播一次（用 id 去重，避免每 tick 重复刷屏）。
+      for (var e : worldEvents.activeEvents()) {
+        if (announcedWorldEvents.add(e.id())) {
+          getServer().broadcastMessage(worldEvents.announcement(e));
+        }
+      }
+    }, 20L * 10L, 20L * 10L);
+
     var skillCommand = getCommand("skill");
     if (skillCommand != null) {
       skillCommand.setExecutor(ProgressCommand.skill(progression));
@@ -610,6 +707,11 @@ public final class NationPlugin extends JavaPlugin {
     } catch (Exception ignored) {
       // 关闭期注销失败不影响关服。
     }
+    if (tickSampleTask != null) tickSampleTask.cancel();
+    if (backupTask != null) backupTask.cancel();
+    if (worldEventTask != null) worldEventTask.cancel();
+    // 关服前强制快照一次（数据落盘之后），便于灾难恢复。
+    if (ops != null) ops.backup(true);
     if (hudTask != null) hudTask.cancel();
     if (economyTask != null) economyTask.cancel();
     if (siegeTask != null) siegeTask.cancel();
@@ -645,6 +747,42 @@ public final class NationPlugin extends JavaPlugin {
       getLogger().log(Level.WARNING, "[StarRealm] MySQL 仓储初始化失败，降级为内存: " + e.getMessage());
       return new InMemoryFactionRepository();
     }
+  }
+
+  /**
+   * 安全热重载：先把磁盘配置读入临时 FileConfiguration，用 ConfigGuard 校验关键键，
+   * 通过才提交到 getConfig()，失败抛异常（命令层提示回滚），旧配置保持不变。
+   */
+  private void reloadConfigSafely() {
+    java.io.File configFile = new java.io.File(getDataFolder(), "config.yml");
+    org.bukkit.configuration.file.YamlConfiguration pending =
+        org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(configFile);
+    java.util.Map<String, String> flat = new java.util.LinkedHashMap<>();
+    for (String key : pending.getKeys(false)) {
+      Object v = pending.get(key);
+      flat.put(key, v == null ? "" : String.valueOf(v));
+    }
+    // 关键键校验（基础层）：非空检查由 ConfigGuard 的规则处理，这里传空规则表示只取校验和。
+    com.chaos.nation.core.ops.ConfigGuard.Result result =
+        com.chaos.nation.core.ops.ConfigGuard.validate(flat, java.util.List.of(), java.util.Map.of());
+    if (!result.ok()) {
+      throw new IllegalArgumentException(String.join("; ", result.errors()));
+    }
+    // 数值型关键键单独校验（world-gen 段是 map，扁平化后的键带点号）。
+    String radius = pending.getString("world-gen.world-radius");
+    if (radius != null) {
+      try {
+        int r = Integer.parseInt(radius.trim());
+        if (r < 32 || r > 4096) throw new IllegalArgumentException("world-gen.world-radius 超出范围: " + r);
+      } catch (NumberFormatException e) {
+        throw new IllegalArgumentException("world-gen.world-radius 非整数: " + radius);
+      }
+    }
+    // 校验通过：提交到运行时配置并重建 PluginConfig（若非法则 PluginConfig 构造器会抛，配置不落盘）。
+    PluginConfig candidate = new PluginConfig(pending);
+    reloadConfig();
+    config = candidate;
+    getLogger().info("[StarRealm] 配置已热重载，校验和=" + result.checksum());
   }
 
   public PluginConfig config() {

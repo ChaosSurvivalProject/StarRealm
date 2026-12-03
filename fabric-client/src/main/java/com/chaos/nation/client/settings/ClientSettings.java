@@ -29,6 +29,11 @@ public final class ClientSettings {
     // v2.5.0 移动光源：开关 + 强度档位（0=省电 1=标准 2=明亮）。
     private boolean mobileLights = true;
     private int mobileLightTier = 1;
+    /** 全局菜单收藏（常用项）的条目 id，最多 12 个。 */
+    private java.util.List<String> favorites = new java.util.ArrayList<>();
+
+    // v2.7 客户端体验：战斗模式一键预设（一键收敛信息面板、突出性能/罗盘/小地图）。
+    private boolean combatMode = false;
 
     // --------------------------------------------------------------- 访问器
     public ClientQuality quality() { return quality; }
@@ -64,6 +69,56 @@ public final class ClientSettings {
     public void mobileLights(boolean v) { mobileLights = v; }
     public int mobileLightTier() { return mobileLightTier; }
     public void mobileLightTier(int v) { this.mobileLightTier = Math.max(0, Math.min(2, v)); }
+
+    /** 收藏的条目 id（不可变副本）。 */
+    public java.util.List<String> favorites() { return java.util.List.copyOf(favorites); }
+
+    /** 切换收藏：已收藏则移除，未收藏且未满 12 个则加入。返回是否处于收藏状态。 */
+    public boolean toggleFavorite(String id) {
+        if (id == null || id.isBlank()) return false;
+        if (favorites.contains(id)) {
+            favorites.remove(id);
+            return false;
+        }
+        if (favorites.size() < 12) favorites.add(id);
+        return true;
+    }
+
+    // --------------------------------------------------------------- 战斗模式
+    public boolean combatMode() { return combatMode; }
+    public void combatMode(boolean v) { this.combatMode = v; }
+
+    /** 进入战斗模式前的 5 个 HUD 开关快照（内存态，不持久化）。 */
+    private boolean[] combatBefore;
+
+    /**
+     * 一键切换战斗模式：开启时收敛信息/聊天、突出性能/罗盘/小地图；关闭时恢复进入前的开关。
+     *
+     * <p>这是纯展示层的视图预设，不改任何玩法规则；恢复用进入瞬间快照，用户中途的其它手动改动
+     * 在这 5 项上会被还原（符合"预设即一组状态"的语义）。返回切换后的模式是否为开启。</p>
+     */
+    public boolean toggleCombatMode() {
+        if (!combatMode) {
+            combatBefore = new boolean[]{showInfo, showChat, showPerf, showCompass, showMinimap};
+            showInfo = false;
+            showChat = false;
+            showPerf = true;
+            showCompass = true;
+            showMinimap = true;
+            combatMode = true;
+        } else {
+            if (combatBefore != null && combatBefore.length == 5) {
+                showInfo = combatBefore[0];
+                showChat = combatBefore[1];
+                showPerf = combatBefore[2];
+                showCompass = combatBefore[3];
+                showMinimap = combatBefore[4];
+            }
+            combatBefore = null;
+            combatMode = false;
+        }
+        return combatMode;
+    }
     /** 循环移动光源强度档位：标准→明亮→省电→标准。 */
     public int cycleMobileLightTier() {
         mobileLightTier = (mobileLightTier + 1) % 3;
@@ -109,6 +164,8 @@ public final class ClientSettings {
         m.put("targetFps", Integer.toString(targetFps));
         m.put("mobileLights", Boolean.toString(mobileLights));
         m.put("mobileLightTier", Integer.toString(mobileLightTier));
+        m.put("favorites", String.join(",", favorites));
+        m.put("combatMode", Boolean.toString(combatMode));
         StringBuilder sb = new StringBuilder("# StarRealm client settings\n");
         m.forEach((k, v) -> sb.append(k).append('=').append(v).append('\n'));
         return sb.toString();
@@ -141,6 +198,13 @@ public final class ClientSettings {
                     case "targetFps" -> targetFps(Integer.parseInt(v));
                     case "mobileLights" -> mobileLights(Boolean.parseBoolean(v));
                     case "mobileLightTier" -> mobileLightTier(Integer.parseInt(v));
+                    case "favorites" -> {
+                        favorites = new java.util.ArrayList<>();
+                        for (String id : v.split(",")) {
+                            if (!id.isBlank() && favorites.size() < 12) favorites.add(id.trim());
+                        }
+                    }
+                    case "combatMode" -> combatMode = Boolean.parseBoolean(v);
                     default -> { /* 未知键忽略，向前兼容 */ }
                 }
             } catch (NumberFormatException ignored) {

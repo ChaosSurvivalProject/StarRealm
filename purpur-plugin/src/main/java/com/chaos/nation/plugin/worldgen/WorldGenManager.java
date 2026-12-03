@@ -7,6 +7,7 @@ import com.chaos.nation.core.worldgen.CurveMode;
 import com.chaos.nation.core.worldgen.CurveSmoother;
 import com.chaos.nation.core.worldgen.HeightField;
 import com.chaos.nation.core.worldgen.NetworkSettings;
+import com.chaos.nation.core.worldgen.NoiseHeightField;
 import com.chaos.nation.core.worldgen.RoadDecorations;
 import com.chaos.nation.core.worldgen.RoadRasterizer;
 import com.chaos.nation.core.worldgen.RoadSegment;
@@ -30,23 +31,32 @@ import org.bukkit.scheduler.BukkitTask;
 /**
  * 地形生成编排：把纯 Java 规划投影到 Bukkit 世界。
  *
- * <p><b>极大兼容性</b>：只用稳定 Bukkit API（{@code World.getBlockAt}/{@code setType}/{@code
- * getHighestBlockYAt}），不碰 NMS、不替换区块生成器、不克隆原版噪声。材料键经 {@code Material.matchMaterial}
- * 解析，未知材料跳过（记入统计）而非崩溃，跨版本安全。投影分批（每 tick 限量方块） 执行，避免主线程卡顿。
+ * <p><b>极大兼容性</b>：只用稳定 Bukkit API（{@code World.getBlockAt}/{@code setType}），不碰 NMS、不替换区块生成器。
+ * 材料键经 {@code Material.matchMaterial} 解析，未知材料跳过（记入统计）而非崩溃，跨版本安全。
+ *
+ * <p><b>v2.7 异步化（P0）</b>：此前 A* 寻路用 {@link BukkitHeightField} 在主线程调用
+ * {@code getHighestBlockYAt}，会同步加载未生成区块，触发 Purpur watchdog 停服；且每 tick 放 24000
+ * 方块远超安全预算。现在改为：异步线程用纯 Java {@link NoiseHeightField} 估算高度并预计算全部
+ * 路径/桥隧/装饰，产出有界的 BlockOp 列表；主线程只做限量 {@code setType}，零寻路、零区块加载。
  *
  * <p>手动生成（{@code /city generate}）与可选新区块填充（{@link CityChunkPopulator}）共用同一 {@link
  * CityLayout}，保证确定性一致。
  */
 public final class WorldGenManager {
-  /** 每 tick 最多放置的方块数（含空气），控制卡顿。 */
-  private static final int OPS_PER_TICK = 24000;
+  /** 每 tick 主线程最多放置的方块数：4096 是 Purpur 官方建议的安全上限量级。 */
+  private static final int OPS_PER_TICK = 4096;
+
+  /** 异步规划允许的 BlockOp 上限，防止极端配置内存爆炸。 */
+  private static final int MAX_PLANNED_OPS = 3_000_000;
 
   private final JavaPlugin plugin;
   private final WorldGenSettings settings;
   private final CityLayout layout;
+  private final NoiseHeightField noiseField;
   private final Set<String> unknownMaterials = new HashSet<>();
   private BukkitTask task;
   private volatile boolean running;
+  private volatile boolean canceled;
   private int appliedOps;
   private int skippedOps;
 
@@ -65,6 +75,7 @@ public final class WorldGenManager {
             settings.foundationHeight(),
             settings.networkSettings());
     this.layout = new WorldPlanner().plan(config);
+    this.noiseField = NoiseHeightField.fromConfig(config);
   }
 
   public CityLayout layout() {
@@ -108,11 +119,19 @@ public final class WorldGenManager {
         + (settings.decorations() ? "开" : "关");
   }
 
-  /** 生成所有道路的投影单元：主干道（main=true）走 A* 寻路 + 曲线平滑 + 桥隧/装饰， 内部小路沿用直线投影。寻路在调度主线程外预计算为纯数据，投影仍分批执行，避免卡顿。 */
-  private List<Runnable> roadUnits(World world) {
-    List<Runnable> units = new ArrayList<>();
+  /**
+   * 异步规划全部投影单元：每个单元是一组 BlockOp（纯数据），高度用噪声场估算，
+   * 完全不接触 Bukkit World，因此绝不会触发区块加载。
+   */
+  private List<List<TerrainPainter.BlockOp>> planUnits() {
+    List<List<TerrainPainter.BlockOp>> units = new ArrayList<>();
+    int budget = MAX_PLANNED_OPS;
+    HeightField field = noiseField;
+    java.util.function.IntBinaryOperator surface = field::heightAt;
+
+    Consumer<TerrainPainter.BlockOp> noop = op -> {};
+    // 主干道寻路（用噪声高度，纯计算）。
     NetworkSettings net = layout.config().network();
-    HeightField field = new BukkitHeightField(world);
     AStarRouter.Options astar =
         new AStarRouter.Options(
             settings.pathStep(),
@@ -123,12 +142,12 @@ public final class WorldGenManager {
             1.0);
     long decorSeed = settings.seed();
     for (RoadSegment road : layout.roads()) {
+      if (budget <= 0) break;
       if (!road.main() || !settings.pathfinding()) {
-        // 老路径：直线投影（内部小路、或关闭寻路时的主干道）。
-        units.add(() -> TerrainPainter.paintRoad(road, surfaceFn(world), sink(world)));
+        units.add(collect(budget, sink -> TerrainPainter.paintRoad(road, surface, sink)));
+        budget -= units.get(units.size() - 1).size();
         continue;
       }
-      // 主干道：A* 寻路 → 曲线平滑 → 桥隧标记 → 投影 → 装饰。
       AStarRouter.Route route =
           AStarRouter.route(road.ax(), road.az(), road.bx(), road.bz(), field, astar);
       List<RoadRasterizer.Point> path = route.points();
@@ -139,18 +158,42 @@ public final class WorldGenManager {
       final List<RoadRasterizer.Point> finalPath = path;
       boolean[] bridges =
           settings.bridges()
-              ? RoadRasterizer.bridgeMask(path, field, settings.bridgeMinDepth())
+              ? RoadRasterizer.bridgeMask(finalPath, field, settings.bridgeMinDepth())
               : null;
-      boolean[] tunnels = new boolean[path.size()]; // 削坡由 A* 高差代价规避，默认不挖洞（极大兼容）。
-      units.add(() ->
-          TerrainPainter.paintRoadPath(
-              finalPath, settings.roadWidth(), field, bridges, tunnels, sink(world)));
-      if (settings.decorations()) {
+      boolean[] tunnels = new boolean[finalPath.size()];
+      List<TerrainPainter.BlockOp> roadOps =
+          collect(budget, sink -> TerrainPainter.paintRoadPath(
+              finalPath, settings.roadWidth(), field, bridges, tunnels, sink));
+      units.add(roadOps);
+      budget -= roadOps.size();
+      if (settings.decorations() && budget > 0) {
         List<RoadDecorations.Decor> decors = RoadDecorations.plan(finalPath, 24, decorSeed, true);
-        units.add(() -> TerrainPainter.paintDecorations(decors, field, sink(world)));
+        List<TerrainPainter.BlockOp> decorOps =
+            collect(budget, sink -> TerrainPainter.paintDecorations(decors, field, sink));
+        units.add(decorOps);
+        budget -= decorOps.size();
       }
     }
+    // 城市地基（同样用噪声高度）。
+    for (CitySite city : layout.cities()) {
+      if (budget <= 0) break;
+      List<TerrainPainter.BlockOp> cityOps =
+          collect(budget, sink -> TerrainPainter.paintCity(
+              city, layout.config(), surface, settings.clearHeight(), sink));
+      units.add(cityOps);
+      budget -= cityOps.size();
+    }
     return units;
+  }
+
+  /** 把某次绘制产生的 BlockOp 收集到列表，达到 budget 即截断（不再接受更多）。 */
+  private static List<TerrainPainter.BlockOp> collect(
+      int budget, Consumer<Consumer<TerrainPainter.BlockOp>> painter) {
+    List<TerrainPainter.BlockOp> out = new ArrayList<>();
+    painter.accept(op -> {
+      if (out.size() < budget) out.add(op);
+    });
+    return out;
   }
 
   /**
@@ -169,43 +212,86 @@ public final class WorldGenManager {
       return false;
     }
     running = true;
+    canceled = false;
     appliedOps = 0;
     skippedOps = 0;
     unknownMaterials.clear();
+    reporter.sendMessage("§a[StarRealm] 正在异步规划地形（不阻塞主线程）…");
 
-    // 任务单元：先铺所有道路（连通），再建城市（地基压平会覆盖穿城路段，符合预期）。
-    Deque<Runnable> units = new ArrayDeque<>();
-    units.addAll(roadUnits(world));
-    for (CitySite city : layout.cities()) {
-      units.add(() ->
-          TerrainPainter.paintCity(
-              city, layout.config(), surfaceFn(world), settings.clearHeight(), sink(world)));
-    }
-    int totalUnits = units.size();
-    int[] done = {0};
-    reporter.sendMessage("§a[StarRealm] 开始生成 " + layout.summary() + "，共 " + totalUnits + " 个作业单元。");
-
-    task =
-        plugin
-            .getServer()
-            .getScheduler()
-            .runTaskTimer(
-                plugin,
-                () -> {
-                  int budget = OPS_PER_TICK;
-                  while (budget > 0 && !units.isEmpty()) {
-                    int before = appliedOps + skippedOps;
-                    units.poll().run();
-                    budget -= (appliedOps + skippedOps) - before;
-                    done[0]++;
-                  }
-                  if (units.isEmpty()) {
-                    finish(reporter, totalUnits);
-                  }
-                },
-                1L,
-                1L);
+    // 异步线程：纯计算规划全部 BlockOp；完成后回主线程分批投影。
+    plugin.getServer().getScheduler().runTaskAsynchronously(plugin, () -> {
+      final List<List<TerrainPainter.BlockOp>> plan;
+      try {
+        plan = planUnits();
+      } catch (Throwable t) {
+        final String msg = t.getMessage();
+        plugin.getServer().getScheduler().runTask(plugin, () -> {
+          running = false;
+          reporter.sendMessage("§c[StarRealm] 地形规划失败: " + msg);
+        });
+        return;
+      }
+      final int totalUnits = plan.size();
+      final Deque<List<TerrainPainter.BlockOp>> queue = new ArrayDeque<>(plan);
+      plugin.getServer().getScheduler().runTask(plugin, () -> {
+        if (canceled) {
+          running = false;
+          return;
+        }
+        reporter.sendMessage("§a[StarRealm] 规划完成，共 " + totalUnits
+            + " 个作业单元，开始投影（每 tick " + OPS_PER_TICK + " 方块）。");
+        task = plugin.getServer().getScheduler().runTaskTimer(plugin, () -> {
+          if (canceled) {
+            finishCancel();
+            return;
+          }
+          int budget = OPS_PER_TICK;
+          while (budget > 0 && !queue.isEmpty()) {
+            List<TerrainPainter.BlockOp> ops = queue.poll();
+            int i = 0;
+            for (; i < ops.size() && budget > 0; i++) {
+              applyOp(ops.get(i), world);
+              budget--;
+            }
+            if (i < ops.size()) {
+              // 本 unit 未画完，剩余部分放回队首下个 tick 继续（游标索引，不重复）。
+              queue.addFirst(ops.subList(i, ops.size()));
+            }
+          }
+          if (queue.isEmpty()) {
+            finish(reporter, totalUnits);
+          }
+        }, 1L, 1L);
+      });
+    });
     return true;
+  }
+
+  /** 主线程应用单个 BlockOp。 */
+  private void applyOp(TerrainPainter.BlockOp op, World world) {
+    Material material = resolve(op.material());
+    if (material == null) {
+      skippedOps++;
+      unknownMaterials.add(String.valueOf(op.material()));
+      return;
+    }
+    try {
+      Block block = world.getBlockAt(op.x(), op.y(), op.z());
+      if (block.getType() != material) {
+        block.setType(material, false);
+        appliedOps++;
+      }
+    } catch (Exception e) {
+      skippedOps++;
+    }
+  }
+
+  private void finishCancel() {
+    if (task != null) {
+      task.cancel();
+      task = null;
+    }
+    running = false;
   }
 
   private void finish(CommandSender reporter, int totalUnits) {
@@ -233,6 +319,7 @@ public final class WorldGenManager {
       reporter.sendMessage("§e[StarRealm] 当前没有运行中的生成任务。");
       return false;
     }
+    canceled = true;
     if (task != null) {
       task.cancel();
       task = null;
@@ -240,28 +327,6 @@ public final class WorldGenManager {
     running = false;
     reporter.sendMessage("§a[StarRealm] 已取消地形生成任务。");
     return true;
-  }
-
-  /** 地表高度查询（稳定 API）。区块未加载时 getHighestBlockYAt 会触发加载，仅在生成期调用。 */
-  private java.util.function.IntBinaryOperator surfaceFn(World world) {
-    return (x, z) -> world.getHighestBlockYAt(x, z);
-  }
-
-  /** 方块消费：解析材料键 + setType(applyPhysics=false)。未知材料跳过并计数。 */
-  private Consumer<TerrainPainter.BlockOp> sink(World world) {
-    return op -> {
-      Material material = resolve(op.material());
-      if (material == null) {
-        skippedOps++;
-        unknownMaterials.add(op.material());
-        return;
-      }
-      Block block = world.getBlockAt(op.x(), op.y(), op.z());
-      if (block.getType() != material) {
-        block.setType(material, false);
-        appliedOps++;
-      }
-    };
   }
 
   /** 材料键解析：支持 "minecraft:stone" 与 "stone" 两种写法；air 特判。 */
@@ -275,33 +340,33 @@ public final class WorldGenManager {
     return m;
   }
 
-  /** 供 BlockPopulator 复用：把单城/单路的方块投影到指定世界（无调度，用于新区块）。 */
+  /** 供 BlockPopulator 复用：把单城的方块投影到世界（用噪声高度，避免加载区块）。 */
   public void paintCityImmediate(CitySite city, World world) {
+    java.util.function.IntBinaryOperator surface = noiseField::heightAt;
     TerrainPainter.paintCity(
-        city, layout.config(), surfaceFn(world), settings.clearHeight(), sink(world));
+        city, layout.config(), surface, settings.clearHeight(), op -> applyOp(op, world));
   }
 
   public void paintRoadImmediate(RoadSegment road, World world) {
-    TerrainPainter.paintRoad(road, surfaceFn(world), sink(world));
+    java.util.function.IntBinaryOperator surface = noiseField::heightAt;
+    TerrainPainter.paintRoad(road, surface, op -> applyOp(op, world));
   }
 
-  /** 只把落在指定区块内的方块投影到世界（供 BlockPopulator 用，避免重复/越界写入）。 用区块坐标过滤 sink，地表高度查询仍取真实世界值。 */
+  /** 只把落在指定区块内的方块投影到世界（供 BlockPopulator 用）。高度用噪声场估算。 */
   public void paintChunk(World world, org.bukkit.Chunk chunk) {
     int cx = chunk.getX();
     int cz = chunk.getZ();
-    Consumer<TerrainPainter.BlockOp> base = sink(world);
     Consumer<TerrainPainter.BlockOp> filtered =
         op -> {
           if ((op.x() >> 4) == cx && (op.z() >> 4) == cz) {
-            base.accept(op);
+            applyOp(op, world);
           }
         };
-    java.util.function.IntBinaryOperator surface = surfaceFn(world);
+    java.util.function.IntBinaryOperator surface = noiseField::heightAt;
     for (RoadSegment road : layout.roads()) {
       TerrainPainter.paintRoad(road, surface, filtered);
     }
     for (CitySite city : layout.cities()) {
-      // 粗剪枝：城市圆盘外接区块盒与当前区块无交集则跳过。
       int minCx = (city.centerX() - city.radius()) >> 4;
       int maxCx = (city.centerX() + city.radius()) >> 4;
       int minCz = (city.centerZ() - city.radius()) >> 4;

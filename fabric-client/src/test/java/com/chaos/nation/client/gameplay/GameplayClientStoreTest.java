@@ -55,6 +55,32 @@ class GameplayClientStoreTest {
   }
 
   @Test
+  void optimisticHarvestThenAckCorrects() {
+    GameplayClientStore g = new GameplayClientStore();
+    // 权威储量 100，玩家本地采集预测扣 10 → 显示 90。
+    g.applySite(new EconomyPackets.SiteState(h(MessageType.ECON_SITE, 1), 1L, 0, 1, 1, 7L, 100, 100, 1L));
+    assertEquals(100, g.displayRemaining(1L));
+    g.predictHarvest(1L, 10, 1000L);
+    assertEquals(90, g.displayRemaining(1L), "乐观预测即时扣减显示");
+    assertEquals(1, g.optimistic().pendingCount());
+    // 权威回包：实际扣 8 → 92，校正后显示回到权威值，预测清零。
+    g.applyHarvestAck(new EconomyPackets.HarvestAck(h(MessageType.ECON_HARVEST_ACK, 1), 1L, 0, 80L, 92, 580L));
+    assertEquals(92, g.displayRemaining(1L), "回包后以权威值为准");
+    assertEquals(0, g.optimistic().pendingCount());
+    assertEquals(1, g.optimistic().confirmedCount());
+  }
+
+  @Test
+  void stalePredictionsPruned() {
+    GameplayClientStore g = new GameplayClientStore();
+    g.applySite(new EconomyPackets.SiteState(h(MessageType.ECON_SITE, 1), 1L, 0, 1, 1, 7L, 100, 100, 1L));
+    g.predictHarvest(1L, 10, 1000L);
+    assertEquals(90, g.displayRemaining(1L));
+    assertEquals(1, g.pruneStalePredictions(5000L, 1000L));
+    assertEquals(100, g.displayRemaining(1L), "超时预测被清理，显示回到权威值");
+  }
+
+  @Test
   void resetClearsAll() {
     GameplayClientStore g = new GameplayClientStore();
     g.applyTreasury(new EconomyPackets.Treasury(h(MessageType.ECON_TREASURY, 1), 7L, 500L, 1L));

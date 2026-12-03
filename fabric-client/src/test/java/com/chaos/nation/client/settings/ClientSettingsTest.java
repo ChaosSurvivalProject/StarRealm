@@ -96,6 +96,39 @@ class ClientSettingsTest {
     }
 
     @Test
+    void combatModePresetAndRestore() {
+        ClientSettings s = new ClientSettings();
+        s.showInfo(true); s.showChat(true); s.showPerf(false); s.showCompass(true); s.showMinimap(false);
+        boolean on = s.toggleCombatMode();
+        assertTrue(on);
+        assertTrue(s.combatMode());
+        assertFalse(s.showInfo(), "战斗模式收敛信息面板");
+        assertFalse(s.showChat(), "战斗模式收敛聊天");
+        assertTrue(s.showPerf(), "战斗模式突出性能");
+        assertTrue(s.showCompass());
+        assertTrue(s.showMinimap(), "战斗模式强制显示小地图");
+        boolean off = s.toggleCombatMode();
+        assertFalse(off);
+        assertTrue(s.showInfo(), "退出后恢复进入前的开关");
+        assertTrue(s.showChat());
+        assertFalse(s.showPerf());
+        assertFalse(s.showMinimap(), "恢复到进入前的关闭状态");
+    }
+
+    @Test
+    void combatModeAndFavoritesSerializeRoundTrip() {
+        ClientSettings s = new ClientSettings();
+        s.toggleCombatMode();
+        s.toggleFavorite("f.create");
+        s.toggleFavorite("econ.auction.sell");
+        ClientSettings loaded = new ClientSettings();
+        loaded.load(s.serialize());
+        assertTrue(loaded.combatMode());
+        assertEquals(2, loaded.favorites().size());
+        assertTrue(loaded.favorites().contains("f.create"));
+    }
+
+    @Test
     void mobileLightTierCycleAndClamp() {
         ClientSettings s = new ClientSettings();
         assertEquals(1, s.mobileLightTier());

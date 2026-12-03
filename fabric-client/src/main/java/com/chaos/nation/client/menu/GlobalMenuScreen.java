@@ -1,9 +1,11 @@
 package com.chaos.nation.client.menu;
 
+import com.chaos.nation.client.settings.ClientSettings;
 import com.chaos.nation.client.settings.HudTheme;
 import com.chaos.nation.core.menu.MenuCategory;
 import com.chaos.nation.core.menu.MenuCatalog;
 import com.chaos.nation.core.menu.MenuEntry;
+import com.chaos.nation.core.menu.MenuQuery;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -42,7 +44,9 @@ public final class GlobalMenuScreen extends Screen {
 
     private final IntentHandler onIntent;
     private final boolean admin;
-    private final List<MenuCategory> categories;
+    private final ClientSettings settings;
+    private final Runnable saveSettings;
+    private List<MenuCategory> categories;
     private final Map<ButtonWidget, String> tooltips = new HashMap<>();
 
     private int selected = 0;
@@ -52,14 +56,35 @@ public final class GlobalMenuScreen extends Screen {
     private int catX, catW, listX, listW;
     private int catRows, entryRows;
 
-    public GlobalMenuScreen(IntentHandler onIntent, boolean admin) {
+    public GlobalMenuScreen(IntentHandler onIntent, boolean admin, ClientSettings settings,
+                            Runnable saveSettings) {
         super(Text.literal("StarRealm 全局菜单"));
         this.onIntent = onIntent;
         this.admin = admin;
-        this.categories = MenuCatalog.visibleTo(admin);
+        this.settings = settings;
+        this.saveSettings = saveSettings;
+        this.categories = buildCategories();
         if (this.categories.isEmpty()) {
             this.selected = -1;
         }
+    }
+
+    /** 保留旧构造（无收藏设置），供测试/兼容调用。 */
+    public GlobalMenuScreen(IntentHandler onIntent, boolean admin) {
+        this(onIntent, admin, null, null);
+    }
+
+    /** 在目录最前面插入「★ 常用」虚拟分组（收藏的条目），再接真实分组。 */
+    private List<MenuCategory> buildCategories() {
+        List<MenuCategory> out = new ArrayList<>();
+        if (settings != null) {
+            List<MenuEntry> favs = MenuQuery.favorites(settings.favorites(), admin);
+            if (!favs.isEmpty()) {
+                out.add(new MenuCategory("favorites", "★ 常用", "你收藏的常用操作", favs));
+            }
+        }
+        out.addAll(MenuCatalog.visibleTo(admin));
+        return out;
     }
 
     @Override
@@ -82,6 +107,16 @@ public final class GlobalMenuScreen extends Screen {
         // 关闭按钮放在标题栏右上角，不再压住列表。
         addDrawableChild(ButtonWidget.builder(Text.literal("×"), b -> close())
                 .dimensions(panelX + panelW - 24, panelY + 4, 20, 16).build());
+        // 搜索按钮：跨分组查找操作，不必逐页翻找。
+        addDrawableChild(ButtonWidget.builder(Text.literal("🔍"), b ->
+                        MinecraftClient.getInstance().setScreen(
+                                new SearchScreen(onIntent, this, settings, admin, () -> {
+                                    categories = buildCategories();
+                                    selected = 0;
+                                    entryPage = 0;
+                                    if (saveSettings != null) saveSettings.run();
+                                })))
+                .dimensions(panelX + panelW - 48, panelY + 4, 22, 16).build());
 
         // 左栏：分组（分页）。
         int catPages = Math.max(1, (categories.size() + catRows - 1) / catRows);
@@ -139,6 +174,15 @@ public final class GlobalMenuScreen extends Screen {
     }
 
     private void rebuild() {
+        clearAndInit();
+    }
+
+    /** 从搜索屏返回时调用：用最新的收藏分类重建界面。 */
+    public void rebuildFromSearch() {
+        categories = buildCategories();
+        selected = 0;
+        entryPage = 0;
+        catPage = 0;
         clearAndInit();
     }
 

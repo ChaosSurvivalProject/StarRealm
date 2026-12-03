@@ -100,7 +100,14 @@ public final class MenuCatalog {
                 "切换公开/邀请加入",
                 "f joinmode",
                 choice("mode", "方式", "open|invite")),
-            cmd("f.leave", "退出阵营", "离开当前阵营", "f leave")));
+            cmd("f.leave", "退出阵营", "离开当前阵营", "f leave"),
+            cmd("treaty.propose", "发起条约", "向另一阵营发起条约提案", "treaty propose",
+                arg("id", "对方阵营ID", "整数", INTEGER),
+                arg("terms", "条款标签", "例如：互不侵犯", TEXT)),
+            cmd("treaty.confirm", "确认条约", "确认待生效的条约", "treaty confirm",
+                arg("id", "条约号", "整数", INTEGER)),
+            cmd("treaty.view", "查看条约", "查看条约状态与有效期", "treaty view",
+                arg("id", "条约号", "整数", INTEGER))));
 
     grouped.put(
         "nation",
@@ -126,7 +133,18 @@ public final class MenuCatalog {
             cmd("econ.balance", "阵营金库", "查看阵营金库余额", "econ balance"),
             cmd("econ.dividend", "领取分红", "领取阵营金库分红", "econ dividend"),
             cmd("econ.site", "当前资源点", "查看脚下区块的资源点", "econ site"),
-            cmd("econ.sites", "阵营资源点", "列出阵营全部资源点", "econ sites")));
+            cmd("econ.sites", "阵营资源点", "列出阵营全部资源点", "econ sites"),
+            cmd("auction.sell", "拍卖挂卖", "挂单出售物品", "auction sell",
+                arg("item", "物品 ID", "例如：diamond", TEXT),
+                arg("price", "单价", "整数", INTEGER),
+                arg("amount", "数量", "整数", INTEGER)),
+            cmd("auction.buy", "拍卖挂买", "挂单收购物品", "auction buy",
+                arg("item", "物品 ID", "例如：diamond", TEXT),
+                arg("price", "单价", "整数", INTEGER),
+                arg("amount", "数量", "整数", INTEGER)),
+            cmd("auction.book", "订单簿/指导价", "查看某物品订单簿与动态指导价", "auction book",
+                arg("item", "物品 ID", "例如：diamond", TEXT)),
+            cmd("auction.orders", "我的挂单", "查看我当前的挂单", "auction orders")));
 
     grouped.put(
         "quest",
@@ -138,7 +156,8 @@ public final class MenuCatalog {
                 "领取任务奖励",
                 "按任务 ID 领取奖励",
                 "quest claim",
-                arg("id", "任务 ID", "整数", INTEGER))));
+                arg("id", "任务 ID", "整数", INTEGER)),
+            cmd("reputation.view", "势力声望", "查看对各 NPC 势力的声望", "reputation view")));
 
     grouped.put(
         "siege",
@@ -155,7 +174,8 @@ public final class MenuCatalog {
         "season",
         List.of(
             cmd("season.info", "赛季信息", "查看当前赛季与我的称号", "season info"),
-            cmd("season.board", "荣耀榜", "查看赛季荣耀榜 TOP10", "season board")));
+            cmd("season.board", "荣耀榜", "查看赛季荣耀榜 TOP10", "season board"),
+            cmd("season.theme", "赛季主题", "查看本季规则主题与倍率", "season theme")));
 
     grouped.put(
         "expedition",
@@ -216,7 +236,10 @@ public final class MenuCatalog {
                 arg("skill", "技能名", "例如：mining", TEXT)),
             cmd("ach.panel", "成就等级", "查看成就等级与进度", "ach panel"),
             cmd("ach.list", "成就列表", "查看成就（可选分类）", "ach list"),
-            cmd("ach.top", "成就排行", "查看成就点排行榜", "ach top")));
+            cmd("ach.top", "成就排行", "查看成就点排行榜", "ach top"),
+            cmd("profession.view", "职业专精", "查看四条专精路线与当前加成", "profession view"),
+            cmd("profession.select", "选择专精", "选择/切换专精路线（7天冷却）", "profession select",
+                choice("route", "路线", "warrior|artisan|gatherer|explorer"))));
 
     grouped.put(
         "death",
@@ -236,7 +259,10 @@ public final class MenuCatalog {
             cmd("city.status", "生成状态", "查看地形生成状态", "city status"),
             cmd("city.config", "路网配置", "查看当前路网与寻路配置", "city config"),
             admin("city.generate", "生成城市/道路", "把城市与道路投影到世界（谨慎）", "city generate"),
-            admin("city.cancel", "取消生成", "取消进行中的生成任务", "city cancel")));
+            admin("city.cancel", "取消生成", "取消进行中的生成任务", "city cancel"),
+            cmd("wildevent.list", "世界事件", "查看进行中的全服事件与倒计时", "wildevent list"),
+            cmd("dungeon.generate", "生成地牢", "生成并进入一座 PvE 地牢", "dungeon generate",
+                arg("depth", "地牢深度", "整数 1-20", INTEGER))));
 
     grouped.put(
         "system",
@@ -244,6 +270,9 @@ public final class MenuCatalog {
             cmd("starrealm.status", "模组检测状态", "查看客户端模组识别状态", "starrealm status"),
             cmd("starrealm.download", "客户端下载提醒", "重新获取客户端下载提醒", "starrealm download"),
             cmd("starrealm.help", "命令帮助", "查看服务端命令帮助", "starrealm help"),
+            cmd("starrealm.metrics", "运行指标", "查看 TPS 与玩法事件计数", "starrealm metrics"),
+            cmd("starrealm.backup", "数据快照", "立即创建数据备份快照", "starrealm backup"),
+            cmd("mount.list", "坐骑列表", "查看坐骑与解锁状态", "mount list"),
             cmd("radio", "电台提示", "查看电台与客户端安装提示", "radio")));
 
     grouped.put(
@@ -251,6 +280,7 @@ public final class MenuCatalog {
         List.of(
             client("client.settings", "客户端设置", "打开画质/HUD/图形/光源设置面板", "open_settings"),
             client("client.hud", "显示/隐藏 HUD", "切换整套 HUD", "toggle_hud"),
+            client("client.combat", "战斗模式", "一键收敛信息/聊天、突出性能/罗盘/小地图", "toggle_combat"),
             client("client.quality", "切换画质", "性能→平衡→高清→极致", "cycle_quality"),
             client("client.perf", "性能监控", "切换 FPS/Ping 显示", "toggle_perf"),
             client("client.graphics", "图形增强", "切换动态分辨率/锐化/光照", "toggle_graphics"),
