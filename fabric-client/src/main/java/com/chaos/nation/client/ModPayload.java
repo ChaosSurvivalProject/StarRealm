@@ -15,10 +15,19 @@ import net.minecraft.util.Identifier;
 public record ModPayload(byte[] frame) implements CustomPayload {
     public static final Id<ModPayload> ID = new Id<>(Identifier.of("starrealm", "mod"));
 
+    // v3.0 修复：common-protocol 的 PacketCodec.encode 产出的 frame 自带 [varint payloadLen] 头，
+    // 服务端 plugin message 收发的就是这层裸 frame。此处若再用 writeByteArray/readByteArray
+    // 会多包一层 VarInt 长度：C2S 导致服务端 decode 读到错位长度返回 null（Hello 被丢弃→误报未安装），
+    // S2C 导致客户端 readByteArray 把 frame 首字节当长度读掉、decode 抛 MalformedPacketException
+    // （Welcome/Notice/HUD/玩法全部收不到）。改为裸字节读写，与服务端 codec.encode/decode 对齐。
     public static final PacketCodec<PacketByteBuf, ModPayload> CODEC =
             PacketCodec.ofStatic(
-                    (buf, payload) -> buf.writeByteArray(payload.frame()),
-                    buf -> new ModPayload(buf.readByteArray()));
+                    (buf, payload) -> buf.writeBytes(payload.frame()),
+                    buf -> {
+                        byte[] raw = new byte[buf.readableBytes()];
+                        buf.readBytes(raw);
+                        return new ModPayload(raw);
+                    });
 
     @Override
     public Id<? extends CustomPayload> getId() {

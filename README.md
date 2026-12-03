@@ -10,6 +10,8 @@ StarRealm 是 [nation-realm](https://github.com/ChaosSurvivalProject/nation-real
 
 > **服务端权威**：所有国家/阵营规则、权限、成本、冷却、范围均由服务端验证；Fabric 客户端只是可选的地图增强，装不装都能正常进服游玩。
 
+> **v3.0.0 稳定版**（2026-12-03）：经本地真实服务端 + 图形客户端深度测试与 5 分钟压力测试，修复了阻断级协议 bug——客户端自定义网络通道的 `CustomPayload` 多包了一层 VarInt 长度，导致 C2S Hello 被丢弃（误报"未安装模组"）、S2C Welcome/HUD/玩法数据全部收不到；现已改为裸帧编解码并补回归测试。压力测试 TPS 全程 20.00、零异常、零内存泄漏。详见 [CHANGELOG](CHANGELOG.md)。
+
 ## 为什么合并
 
 原有两个仓库职责重叠（都有"阵营/国家"和"区块占领"），且各有短板：

@@ -2,6 +2,34 @@
 
 All notable changes to this project.
 
+## [3.0.0] - 2026-12-03
+
+### Fixed — 稳定版：修复协议层双向帧错位（阻断级）
+> 本地实机深度测试 + 5 分钟压力测试后发布的稳定版本。核心是修复了一个自 v1.x 起潜藏、
+> 一直被静默异常吞掉、导致所有自定义网络通道实际不可用的协议 bug。
+
+#### 阻断级 bug：CustomPayload 双层 VarInt 长度前缀
+- **根因**：common-protocol 的 `PacketCodec.encode()` 产出 frame 已自带 `[varint payloadLen]` 头，
+  而客户端 4 个 `CustomPayload` 类（`ModPayload`/`ChatPayload`/`GameplayPayload`/`HudPayload`）
+  又用 `writeByteArray`/`readByteArray` 多包了一层 VarInt 长度。
+  - C2S：客户端 Hello 多发一层长度 → 服务端 `codec.decode` 读到错位长度返回 null → 包被丢弃 →
+    presence 永远 UNKNOWN → 已装模组的玩家也被误报「未安装 StarRealm 客户端模组」。
+  - S2C：服务端发裸 frame，客户端 `readByteArray` 把 frame 首字节当长度读掉 →
+    `codec.decode` 抛 `MalformedPacketException` → 被 `catch (RuntimeException ignored)` 静默吞掉 →
+    Welcome / Notice / HUD 联动 / 五套玩法下发数据**全部收不到**（客户端 HUD 只是本地渲染，
+    掩盖了数据链路失效）。
+- **修复**：4 个 Payload 的 CODEC 改为裸字节读写 `writeBytes` / `readBytes(readableBytes)`，
+  与服务端 `codec.encode/decode` 对齐。新增 `PayloadFramingTest`（3 项）防止回归。
+- **验证**：修复后重进服务器，聊天区出现服务端下发的绿色「已识别 StarRealm 客户端模组，
+  增强功能已启用」（MOD_WELCOME 成功往返），误报提示彻底消失。
+
+#### 深度测试与压力测试
+- 真实启动 Purpur 1.21.11 + Fabric 1.21.11 离线客户端（Xvfb + Mesa 软件渲染），逐项验证：
+  N 键全局菜单、🔍 搜索（英文 "hud" 命中 2 项）、★ 收藏写入、返回后「★ 常用」分组刷新、
+  C 键战斗模式（HUD 切换为性能面板）、G 键标记界面「➤ 设为导航目标」与小地图青色导航箭头。
+- 5 分钟压力测试：1776 条 RCON 命令（覆盖 15 类子命令）、59 个采样点，
+  **TPS 全程 20.00、RSS 稳定 2204~2208MB 无泄漏、watchdog/exception/error/OOM 全部为 0**。
+
 ## [2.7.0] - 2026-12-03
 
 ### Added/Improved — 全维度大版本改进（工程 / 世界 / 玩法 / 客户端）

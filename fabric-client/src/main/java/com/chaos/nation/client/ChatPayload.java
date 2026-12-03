@@ -14,10 +14,15 @@ import net.minecraft.util.Identifier;
 public record ChatPayload(byte[] frame) implements CustomPayload {
     public static final Id<ChatPayload> ID = new Id<>(Identifier.of("starrealm", "chat"));
 
+    // v3.0 修复：与服务端裸 codec.encode frame 对齐，去掉多余的 writeByteArray/readByteArray 长度层。
     public static final PacketCodec<PacketByteBuf, ChatPayload> CODEC =
             PacketCodec.ofStatic(
-                    (buf, payload) -> buf.writeByteArray(payload.frame()),
-                    buf -> new ChatPayload(buf.readByteArray()));
+                    (buf, payload) -> buf.writeBytes(payload.frame()),
+                    buf -> {
+                        byte[] raw = new byte[buf.readableBytes()];
+                        buf.readBytes(raw);
+                        return new ChatPayload(raw);
+                    });
 
     @Override
     public Id<? extends CustomPayload> getId() {
