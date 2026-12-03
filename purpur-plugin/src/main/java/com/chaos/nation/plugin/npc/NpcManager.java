@@ -2,6 +2,9 @@ package com.chaos.nation.plugin.npc;
 
 import com.chaos.nation.ai.FallbackChain;
 import com.chaos.nation.ai.NpcBrain;
+import com.chaos.nation.ai.NpcDecisionExecutor;
+import com.chaos.nation.ai.NpcHealthMonitor;
+import com.chaos.nation.ai.NpcHealthMonitor.Trace;
 import com.chaos.nation.ai.NpcMemory;
 import com.chaos.nation.ai.NpcPersonality;
 import com.chaos.nation.core.npc.NpcStateMachine.NpcContext;
@@ -10,6 +13,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -19,16 +23,17 @@ import java.util.concurrent.atomic.AtomicLong;
  * <p>本实现管理「虚拟居民」领域实体（不生成 Bukkit 生物），稳定且跨版本兼容； 可通过 /npc 命令查看性格/记忆/决策，供后续接实体渲染。
  */
 public final class NpcManager {
-  /** 单个 NPC 运行时实体。 */
+  /** 单个 NPC 运行时实体。决策结果用不可变快照原子替换，读侧永不看到半成品状态。 */
   public static final class Npc {
+    /** 一次决策的完整状态快照（原子替换）。 */
+    private record Snapshot(NpcContext context, String reason, String source) {}
+
     private final long id;
     private final long nationId;
     private final String name;
     private final NpcPersonality personality;
     private final NpcMemory memory;
-    private volatile NpcContext context;
-    private volatile String lastReason = "";
-    private volatile String lastSource = "behavior-tree";
+    private volatile Snapshot snapshot;
 
     Npc(
         long id,
@@ -42,7 +47,7 @@ public final class NpcManager {
       this.name = name;
       this.personality = personality;
       this.memory = memory;
-      this.context = context;
+      this.snapshot = new Snapshot(context, "", "behavior-tree");
     }
 
     public long id() {
@@ -66,39 +71,58 @@ public final class NpcManager {
     }
 
     public NpcContext context() {
-      return context;
+      return snapshot.context();
     }
 
     public String lastReason() {
-      return lastReason;
+      return snapshot.reason();
     }
 
     public String lastSource() {
-      return lastSource;
+      return snapshot.source();
     }
 
+    /** 原子替换状态快照：以最新 context 为基础推进状态，读侧不会看到不一致三元组。 */
     void apply(NpcBrain.Result r) {
-      this.context =
+      NpcContext cur = snapshot.context();
+      NpcContext next =
           new NpcContext(
               r.next(),
-              context.hunger(),
-              context.stamina(),
-              context.health(),
-              context.underAttack(),
-              context.hasWork(),
-              context.farFromHome());
-      this.lastReason = r.reason();
-      this.lastSource = r.source();
+              cur.hunger(),
+              cur.stamina(),
+              cur.health(),
+              cur.underAttack(),
+              cur.hasWork(),
+              cur.farFromHome());
+      this.snapshot = new Snapshot(next, r.reason(), r.source());
     }
   }
 
   private final NpcBrain brain;
+  private final NpcDecisionExecutor executor;
+  private final NpcHealthMonitor monitor;
   private final int memoryCapacity;
   private final Map<Long, Npc> npcs = new ConcurrentHashMap<>();
   private final AtomicLong nextId = new AtomicLong(1);
 
   public NpcManager(FallbackChain chain, int memoryCapacity) {
-    this.brain = new NpcBrain(chain);
+    this(chain, memoryCapacity, new NpcHealthMonitor());
+  }
+
+  /** monitor 同时注入 brain 与 executor，保证指标一致。 */
+  public NpcManager(FallbackChain chain, int memoryCapacity, NpcHealthMonitor monitor) {
+    this(chain, memoryCapacity, monitor, NpcDecisionExecutor.defaults(monitor));
+  }
+
+  /** 可注入监控与执行器（便于配置与测试）。 */
+  public NpcManager(
+      FallbackChain chain,
+      int memoryCapacity,
+      NpcHealthMonitor monitor,
+      NpcDecisionExecutor executor) {
+    this.brain = new NpcBrain(chain, monitor);
+    this.monitor = monitor;
+    this.executor = executor;
     this.memoryCapacity = Math.max(1, memoryCapacity);
   }
 
@@ -156,6 +180,20 @@ public final class NpcManager {
     return npcs.size();
   }
 
+  /** 异步决策（并发安全）：提交到有界执行器，带去重/限流/超时/异常兜底。 future 为 null 或 empty 表示本次被 治理层跳过，NPC 状态保持上一个决策（不会卡死）。 */
+  public CompletableFuture<Npc> decideAsync(long npcId, String situation) {
+    return executor.submit(
+        npcId,
+        () -> {
+          Npc npc = npcs.get(npcId);
+          if (npc == null) return null;
+          NpcBrain.Result r =
+              brain.decide(npc.personality(), npc.memory(), npc.context(), situation);
+          npc.apply(r);
+          return npc;
+        });
+  }
+
   /** 当前 AI 供应商状态（供 HUD/命令显示）。 */
   public List<String> onlineProviders() {
     return brain.chain().onlineProviders();
@@ -163,5 +201,29 @@ public final class NpcManager {
 
   public String lastProvider() {
     return brain.chain().lastUsed();
+  }
+
+  /** Agnes 双账号槽位状态。 */
+  public List<String> keySlotStatus() {
+    return brain.chain().keySlotStatus();
+  }
+
+  /** 健康快照（决策数/成功率/延迟/供应商分布）。 */
+  public Map<String, Object> health() {
+    return monitor.snapshot();
+  }
+
+  /** 最近决策轨迹。 */
+  public List<Trace> recentTraces() {
+    return monitor.recentTraces();
+  }
+
+  public String healthStatus() {
+    return monitor.status();
+  }
+
+  /** 关停时释放执行器线程。 */
+  public void shutdown() {
+    executor.close();
   }
 }

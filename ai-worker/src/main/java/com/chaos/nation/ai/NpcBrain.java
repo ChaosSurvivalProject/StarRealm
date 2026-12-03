@@ -21,9 +21,15 @@ import com.chaos.nation.core.npc.NpcStateMachine.State;
 public final class NpcBrain {
   private final FallbackChain chain;
   private final IntentValidator validator = new IntentValidator();
+  private final NpcHealthMonitor monitor;
 
   public NpcBrain(FallbackChain chain) {
+    this(chain, null);
+  }
+
+  public NpcBrain(FallbackChain chain, NpcHealthMonitor monitor) {
     this.chain = chain;
+    this.monitor = monitor;
   }
 
   /** AI 决策结果：最终状态、理由、来源（AI 供应商名 / behavior-tree）与原始意图。 */
@@ -35,8 +41,24 @@ public final class NpcBrain {
     return new Result(d.next(), d.reason(), "behavior-tree", null);
   }
 
-  /** 核心决策：组装 prompt → AI → 校验 → 状态机二次验证 → 兜底。 */
+  /** 核心决策：组装 prompt → AI → 校验 → 状态机二次验证 → 兜底。全程埋点，不因监控异常而失败。 */
   public Result decide(
+      NpcPersonality personality, NpcMemory memory, NpcContext ctx, String situation) {
+    long start = System.currentTimeMillis();
+    Result result = decideInternal(personality, memory, ctx, situation);
+    if (monitor != null) {
+      try {
+        boolean aiUsed = !"behavior-tree".equals(result.source());
+        monitor.recordDecision(
+            result.source(), aiUsed, System.currentTimeMillis() - start, result.reason());
+      } catch (Throwable ignored) {
+        // 监控异常绝不影响决策。
+      }
+    }
+    return result;
+  }
+
+  private Result decideInternal(
       NpcPersonality personality, NpcMemory memory, NpcContext ctx, String situation) {
     String systemPrompt = NpcDriver.SYSTEM_PROMPT + "\n" + personality.toPrompt();
     String userPrompt =
@@ -71,8 +93,13 @@ public final class NpcBrain {
         }
         return new Result(deterministic(ctx).next(), "AI 建议违反生存约束，回落", "behavior-tree", intent);
       }
+      if (monitor != null) monitor.recordInvalidIntent();
       return deterministic(ctx);
     } catch (AiClient.AiUnavailableException e) {
+      return deterministic(ctx);
+    } catch (Throwable t) {
+      // 兜底中的兜底：任何意外都回落行为树，NPC 绝不集体静止。
+      if (monitor != null) monitor.recordUnexpectedError();
       return deterministic(ctx);
     }
   }

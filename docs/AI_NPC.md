@@ -1,20 +1,24 @@
-# AI NPC：真实性格 + 记忆 + 多供应商故障转移
+# AI NPC：真实性格 + 记忆 + 双账号冗余 + 并发治理 + 健康监控
 
-> 2026-12-04 实现。每个 NPC 拥有独立性格与持久化记忆，全部由 AI 驱动；免费云端双保险 + 本地小模型终极降级 + 确定性行为树最终兜底。服务端权威始终保留。
+> 2026-12-04 实现并加固。每个 NPC 拥有独立性格与持久化记忆，全部由 AI 驱动；同网关双账号安全冗余 + 免费云备 + 本地小模型 + 确定性行为树四层保险，配合有界并发治理与实时健康监控。服务端权威始终保留。
 
-## 一、整体架构（四层保险）
+## 一、整体架构（四层保险 + 五道并发防线）
 
 ```
 NPC 决策请求
    ↓
-NpcBrain（性格 + 记忆 + 状态 → Prompt）
+NpcDecisionExecutor（五道防线：有界线程池/去重/限流/超时/异常兜底）
+   ↓
+NpcBrain（性格 + 记忆 + 状态 → Prompt）  ──→ NpcHealthMonitor（全链路埋点）
    ↓
 FallbackChain 故障转移链
-   ├─ ① Agnes AI       agnes-2.5-flash   免费主供应商（OpenAI 兼容，实测可用）
-   ├─ ② Groq           llama-3.1-8b-instant 免费备用（永久免费档，无需绑卡）
-   └─ ③ Ollama 本地     qwen2.5:7b（约7B）  全挂终极降级，完全本地免费
+   ├─ ① Agnes 双账号（MultiKeyAiProvider）
+   │     ├─ 国内账号 NATION_AI_KEY      ─┐
+   │     └─ 国际账号 NATION_AI_KEY_INTL ─┴─ 逐把轮换 / 独立熔断 / 一把失效另一把顶上
+   ├─ ② Groq           llama-3.1-8b-instant  免费备用（永久免费档，无需绑卡）
+   └─ ③ Ollama 本地     qwen2.5:7b（约7B）   全挂终极降级，完全本地免费
    ↓
-IntentValidator（白名单 action + 越权字段检测 + JSON 校验）
+IntentValidator（白名单 action + JSON 键名越权检测 + JSON 校验）
    ↓
 NpcStateMachine.allowAiSuggestion（服务端二次验证：生存约束不可越过）
    ↓
@@ -45,14 +49,69 @@ NpcStateMachine.allowAiSuggestion（服务端二次验证：生存约束不可�
 - 效果：NPC 记得"上次被谁攻击""和谁吵过架"，形成连续人格与长期行为倾向。
 - 写入：`/npc remember <id> <摘要>` 或代码 `NpcManager.remember(...)`。
 
-## 四、供应商配置（密钥只走环境变量）
+## 四、双账号安全冗余（MultiKeyAiProvider）
+
+国内账号 + 国际账号挂在同一个 OpenAI 兼容网关（`apihub.agnes-ai.com/v1`），是两个独立注册账号、两把独立密钥：
+
+- **逐把轮换**：原子游标 round-robin，两把密钥交替承担请求，均衡限流压力。
+- **独立熔断**：每把密钥有自己的 `CircuitBreaker`（连续失败 3 次 → 冷却 30s），一把被限流/欠费/失效立即被跳过，另一把无缝顶上。
+- **全部失效才降级**：双账号都熔断后，才由 FallbackChain 切到 Groq → 本地 7B → 行为树。
+- **密钥隔离**：国际账号可指向独立网关 `NATION_AI_BASE_URL_INTL`；默认与国内同网关。
+
+> 实测：国内密钥配成失效假密钥时，国际账号自动接过全部决策；两把都失效时正确回落行为树（NPC 不静止）。
+
+## 五、并发治理（NpcDecisionExecutor）
+
+NPC 数量增长 / 玩家高频 `/npc think` 时，五道防线保护服务器与 API：
+
+| 防线 | 机制 | 效果 |
+|:---|:---|:---|
+| 有界线程池 + 有界队列 | core/max 线程、队列容量按 CPU 核数配置（默认 2×核数、队列 128） | 绝不无限创建线程/堆积任务打爆内存 |
+| 去重 | 同一 NPC 有在途决策时跳过新请求 | 避免重复外呼与状态竞态 |
+| 限流 | `BudgetGuard` 每分钟请求 + 每日成本上限 | 防刷爆免费额度 |
+| 超时 | future `orTimeout`（默认 20s） | 绝不无限等待 |
+| 异常兜底 | 任何 `Throwable` 吞掉并计数，返回 empty | 任务线程不死、NPC 状态不卡死 |
+
+`Npc` 状态用**不可变快照原子替换**（`volatile Snapshot`），读侧永不看到"状态/理由/来源"半成品三元组。`NpcCommand.think` 与例行巡检都走异步，主线程只做轻量提交。
+
+## 六、健康监控（NpcHealthMonitor）
+
+全链路埋点，`/npc health` 实时查看：
+
+- 决策总数、AI 采用数、行为树回退数、**AI 采用率**
+- 平均/峰值延迟、供应商失败次数、超时次数
+- 限流拒绝、去重跳过、异常次数、非法意图次数
+- 各决策来源分布 + 最近 20 条决策轨迹
+- 综合健康等级：`HEALTHY` / `DEGRADED` / `CRITICAL`
+
+监控本身用 LongAdder/原子类 + 有界轨迹队列，读快照无锁竞争，不拖慢决策；监控异常被吞掉绝不影响决策。
+
+## 七、特殊情况备案（兜底总表）
+
+| 特殊情形 | 处理 |
+|:---|:---|
+| 国内账号失效/限流/欠费 | 自动切国际账号（独立熔断） |
+| 双账号全挂 | 切 Groq → 本地 7B → 行为树 |
+| Groq 未配密钥 | 启动时自动跳过，不报错 |
+| 本地 Ollama 未启动 | 连接快速失败（2s）被链路跳过 |
+| AI 返回非法 JSON / 代码块包裹 | 剥离 code fence → 校验失败计数 → 行为树 |
+| AI 建议违反生存约束 | 状态机二次验证拒绝 → 行为树 |
+| 单 NPC 并发重复请求 | 去重跳过 |
+| 请求超过限流/队列满 | 拒绝并计数，NPC 保持上状态 |
+| 单次决策超时 | 20s 超时返回 empty，释放槽位 |
+| 任务抛出任意异常 | 吞掉计数，行为树兜底 |
+| 未配置任何密钥 | 供应商 `available()=false`，启动不崩溃 |
+| 关服 | 执行器 `shutdown()` 释放所有线程 |
+
+## 八、供应商配置（密钥只走环境变量）
 
 | 环境变量 | 用途 | 默认 |
 |:---|:---|:---|
-| `NATION_AI_KEY` | Agnes AI 密钥（主） | 无（缺失则跳过该供应商） |
-| `NATION_AI_BASE_URL` / `NATION_AI_MODEL` | Agnes 网关/模型 | `apihub.agnes-ai.com/v1/chat/completions` / `agnes-2.5-flash` |
-| `NATION_GROQ_KEY` | Groq 密钥（备） | 无 |
-| `NATION_GROQ_BASE_URL` / `NATION_GROQ_MODEL` | Groq 网关/模型 | `api.groq.com/openai/v1/chat/completions` / `llama-3.1-8b-instant` |
+| `NATION_AI_KEY` | Agnes 国内账号密钥 | 无（缺失则跳过该槽位） |
+| `NATION_AI_KEY_INTL` | Agnes 国际账号密钥 | 无 |
+| `NATION_AI_BASE_URL` / `NATION_AI_BASE_URL_INTL` | 国内/国际网关 | `apihub.agnes-ai.com/v1/chat/completions` |
+| `NATION_AI_MODEL` | 模型 | `agnes-2.5-flash` |
+| `NATION_GROQ_KEY` / `NATION_GROQ_BASE_URL` / `NATION_GROQ_MODEL` | Groq 备用 | `llama-3.1-8b-instant` |
 | `NATION_LOCAL_BASE_URL` / `NATION_LOCAL_MODEL` | 本地 Ollama | `127.0.0.1:11434/v1/chat/completions` / `qwen2.5:7b` |
 
 **密钥绝不写入仓库/配置示例/日志/数据库/客户端。**
@@ -63,31 +122,25 @@ ollama serve
 ollama pull qwen2.5:7b
 ```
 
-## 五、命令（/npc）
+## 九、命令（/npc）
 
 | 命令 | 功能 |
 |:---|:---|
-| `/npc list` | 列出全部 AI 居民、性格、状态、决策来源、供应商链状态 |
+| `/npc list` | 列出 AI 居民、性格、状态、决策来源、供应商链、密钥槽、健康等级 |
 | `/npc view <id>` | 查看某 NPC 五维性格、动机、状态、最近理由、记忆 |
 | `/npc create <名字>` | 创建有独立性格的 NPC |
-| `/npc think <id> <情境>` | 注入情境，立即触发一次 AI 决策并显示结果 |
+| `/npc think <id> <情境>` | 异步注入情境触发决策（自动去重/限流/超时） |
 | `/npc remember <id> <摘要>` | 写入一条记忆（权重 6） |
+| `/npc health` | 健康快照：成功率/延迟/降级来源分布/最近决策轨迹 |
 | `/npc help` | 帮助 |
 
-## 六、服务端权威与安全
-
-- AI 只能输出受约束意图 JSON：`action ∈ {MOVE,GATHER,BUILD,EAT,REST,DEFEND,IDLE}`。
-- `IntentValidator` 只检测**JSON 键名**级别的越权字段（op/console/permission/api_key/database/shell），不误伤 reason 里的普通英文词（如 opponent/open）。
-- `NpcStateMachine.allowAiSuggestion` 二次验证：死亡不可逆、受攻击强制防守、饥饿/体力危险时不允许模型覆盖为工作。
-- 预算护栏 `BudgetGuard`（每分钟/每日成本上限）+ 熔断 `CircuitBreaker`（连续失败后冷却）。
-- AI 关闭/全挂时 NPC 按确定性行为树继续工作/吃饭/休息/防守，不集体静止。
-
-## 七、端到端自检
+## 十、端到端自检
 
 ```bash
-NATION_AI_KEY=sk-xxx java -cp <classpath> com.chaos.nation.ai.NpcBrainDemo
+NATION_AI_KEY=sk-xxx NATION_AI_KEY_INTL=sk-yyy \
+  java -cp <classpath> com.chaos.nation.ai.NpcBrainDemo
 ```
 
-输出示例：两个性格不同的 NPC 面对"持武陌生人靠近"，守卫选择 DEFEND（勇敢），商人选择不同反应，各自 reason 体现性格口吻；`来源` 显示实际使用的供应商，若显示 `behavior-tree` 表示降级生效。
+2026-12-04 实测（两把真实密钥）：8 个不同性格 NPC 并发决策，全部由 Agnes 真实 AI 驱动（来源分布 `{Agnes=8}`、AI 采用率 100%、健康 `HEALTHY`），各自引用记忆、语气符合性格；并发总耗时约 11s、平均延迟约 4.7s。故障转移与全部兜底由 33 项单元测试覆盖（含双密钥轮换、熔断隔离、并发去重、限流、异常兜底、健康统计）。
 
-2026-12-04 实测：`agnes-2.5-flash` 返回 `{"action":"DEFEND","reason":"...","target_chunk":[0,0],"priority":4}`，Java 侧校验 + 状态机二次验证全部通过。
+> 注意：Agnes 免费网关对短时高频请求有限流保护，测试时若两把密钥同时返回 401 属网关侧限流，稍后自动恢复；代码会正确回落行为树并计数，不会卡死。

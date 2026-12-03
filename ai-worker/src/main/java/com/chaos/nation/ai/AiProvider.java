@@ -33,7 +33,7 @@ public interface AiProvider {
     String baseUrl = System.getenv().getOrDefault(baseUrlEnv, defaultBaseUrl);
     String model = System.getenv().getOrDefault(modelEnv, defaultModel);
     AiClient client =
-        new AiClient(baseUrl, key == null ? "" : key, model, 0, new CircuitBreaker(3, 30_000L));
+        new AiClient(baseUrl, key == null ? "" : key, model, 2, new CircuitBreaker(3, 30_000L));
     return new AiProvider() {
       @Override
       public String name() {

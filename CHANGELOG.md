@@ -2,6 +2,31 @@
 
 All notable changes to this project.
 
+## [3.2.0] - 2026-12-04
+
+### Added — 双账号安全冗余 + NPC 并发治理 + 健康监控
+> Agnes 国内 + 国际双账号冗余，有界并发处理，实时健康监控与全场景兜底备案。
+
+#### 双账号安全冗余（MultiKeyAiProvider）
+- Agnes 国内账号（`NATION_AI_KEY`）+ 国际账号（`NATION_AI_KEY_INTL`）同网关双密钥轮换。
+- 每把密钥独立 `CircuitBreaker`（3 次失败熔断 30s），一把失效/限流另一把无缝顶上；全部失效才降级。
+- 国际账号可指向独立网关 `NATION_AI_BASE_URL_INTL`。
+
+#### 并发治理（NpcDecisionExecutor）
+- 有界线程池 + 有界队列（按 CPU 核数）、同 NPC 去重、BudgetGuard 限流、future 超时（20s）、异常全兜底五道防线。
+- `/npc think` 与例行巡检全部改为异步提交，主线程只做轻量调度，不再同步 HTTP 阻塞。
+- NPC 状态改为不可变快照原子替换，读侧永不看到不一致三元组。
+
+#### 健康监控（NpcHealthMonitor）
+- 新增 `/npc health`：决策数/成功率/延迟/来源分布/最近 20 条轨迹，健康等级 HEALTHY/DEGRADED/CRITICAL。
+- 全链路埋点，监控异常绝不影响决策。
+
+#### 智能退避（AiClient）
+- 429/5xx 指数退避重试（100→200→400ms），401/402 密钥错误快速失败并熔断切换。
+
+#### 修复
+- `FallbackChain.lastUsed` 改 volatile（线程安全）；未配置任何密钥时不再抛异常阻断启动。
+
 ## [3.1.0] - 2026-12-04
 
 ### Added — AI NPC：真实性格 + 记忆 + 四层保险

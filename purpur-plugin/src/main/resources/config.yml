@@ -25,12 +25,18 @@ npc:
   daily-cost-limit-units: 100000
   memory-capacity: 32            # 每个 NPC 保留的摘要记忆条数
   memory-prompt-limit: 6         # 每次决策注入 AI 的记忆条数（按重要性）
+  decision-timeout-ms: 20000     # 单次决策超时；超时记入 /npc health 并释放槽位
+  think-interval-ticks: 600      # 例行决策间隔（tick，20=1秒）；默认30秒
 
-# AI 供应商故障转移链：Agnes(免费主) → Groq(免费备) → Ollama 本地 7B(全挂终极降级) → 行为树
-# 密钥只走环境变量，绝不写入此处：NATION_AI_KEY / NATION_GROQ_KEY
-# 启动只警告、不阻断离线玩法。
+# AI 供应商故障转移链（安全冗余，四层保险）：
+#   ① Agnes 国内账号(NATION_AI_KEY) ⇄ 国际账号(NATION_AI_KEY_INTL) 双密钥轮换、独立熔断
+#   ② Groq 免费备(NATION_GROQ_KEY)
+#   ③ Ollama 本地 7B(qwen2.5:7b) 终极降级
+#   ④ 全挂 → 确定性行为树，NPC 绝不集体静止
+# 密钥只走环境变量，绝不写入此处。启动只警告、不阻断离线玩法。
 ai:
   base-url: ${NATION_AI_BASE_URL:https://apihub.agnes-ai.com/v1/chat/completions}
+  base-url-intl: ${NATION_AI_BASE_URL_INTL:https://apihub.agnes-ai.com/v1/chat/completions}  # 国际账号可指向独立网关
   groq-base-url: ${NATION_GROQ_BASE_URL:https://api.groq.com/openai/v1/chat/completions}
   local-base-url: ${NATION_LOCAL_BASE_URL:http://127.0.0.1:11434/v1/chat/completions}
   local-model: ${NATION_LOCAL_MODEL:qwen2.5:7b}

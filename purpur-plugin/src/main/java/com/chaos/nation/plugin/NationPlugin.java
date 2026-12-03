@@ -690,11 +690,24 @@ public final class NationPlugin extends JavaPlugin {
       getLogger().info("[StarRealm] 地形生成布局已就绪: " + worldGen.layout().summary());
     }
 
-    // AI NPC：性格 + 记忆 + 多供应商故障转移（Agnes→Groq→本地7B→行为树）。
+    // AI NPC：性格 + 记忆 + 多供应商故障转移（Agnes 双账号→Groq→本地7B→行为树）。
     // 密钥只从环境变量注入，缺失也不阻断：全部不可用时 NPC 回落确定性行为树。
-    com.chaos.nation.ai.FallbackChain npcChain = com.chaos.nation.ai.FallbackChain.defaults();
+    com.chaos.nation.ai.NpcHealthMonitor npcMonitor = new com.chaos.nation.ai.NpcHealthMonitor();
+    com.chaos.nation.ai.FallbackChain npcChain =
+        com.chaos.nation.ai.FallbackChain.defaults(npcMonitor);
+    int npcMaxThreads = Math.max(2, Math.min(8, Runtime.getRuntime().availableProcessors()));
+    com.chaos.nation.ai.NpcDecisionExecutor npcExecutor =
+        new com.chaos.nation.ai.NpcDecisionExecutor(
+            npcMaxThreads,
+            npcMaxThreads * 2,
+            128,
+            60,
+            config.npc().dailyCostLimitUnits(),
+            20_000L,
+            npcMonitor);
     npcManager =
-        new com.chaos.nation.plugin.npc.NpcManager(npcChain, config.npc().memoryCapacity());
+        new com.chaos.nation.plugin.npc.NpcManager(
+            npcChain, config.npc().memoryCapacity(), npcMonitor, npcExecutor);
     var npcCommand = getCommand("npc");
     if (npcCommand != null) {
       com.chaos.nation.plugin.command.NpcCommand nc =
@@ -702,21 +715,27 @@ public final class NationPlugin extends JavaPlugin {
       npcCommand.setExecutor(nc);
       npcCommand.setTabCompleter(nc);
     }
-    // 每 30 秒为已有 NPC 各决策一次（异步，避免 AI 网络等待卡住主线程）。
+    // 每 30 秒为已有 NPC 各决策一次：调度本身在主线程轻量提交，真正的 AI 网络等待在有界执行器内完成。
+    // 执行器内置去重/限流/超时/异常兜底，NPC 数量增长也不会打爆线程或卡住服务器。
     npcThinkTask =
         getServer()
             .getScheduler()
-            .runTaskTimerAsynchronously(
+            .runTaskTimer(
                 this,
                 () -> {
                   for (com.chaos.nation.plugin.npc.NpcManager.Npc n : npcManager.all()) {
-                    npcManager.decide(n.id(), "例行巡检：判断当前应当做什么");
+                    npcManager.decideAsync(n.id(), "例行巡检：判断当前应当做什么");
                   }
                 },
                 20L * 30L,
                 20L * 30L);
     getLogger()
-        .info("[StarRealm] AI NPC 就绪，供应商链=" + npcChain.onlineProviders() + "（/npc 管理；全挂回落行为树）");
+        .info(
+            "[StarRealm] AI NPC 就绪，供应商链="
+                + npcChain.onlineProviders()
+                + " 密钥槽="
+                + npcChain.keySlotStatus()
+                + "（/npc health 查看健康度，全挂回落行为树）");
 
     // Purpur 专有能力检测并降级。
     capability.detect(getServer());
@@ -755,6 +774,7 @@ public final class NationPlugin extends JavaPlugin {
     if (tickSampleTask != null) tickSampleTask.cancel();
     if (backupTask != null) backupTask.cancel();
     if (npcThinkTask != null) npcThinkTask.cancel();
+    if (npcManager != null) npcManager.shutdown();
     if (worldEventTask != null) worldEventTask.cancel();
     // 关服前强制快照一次（数据落盘之后），便于灾难恢复。
     if (ops != null) ops.backup(true);

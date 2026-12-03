@@ -72,6 +72,18 @@ public final class AiClient {
       } catch (Exception e) {
         breaker.recordFailure();
         last = new AiUnavailableException("AI 调用失败: " + e.getClass().getSimpleName());
+        String msg = e.getMessage() == null ? "" : e.getMessage();
+        // 密钥类错误（401/402）不重试——应立即熔断并让 FallbackChain 切到下一把密钥/供应商。
+        boolean fatalKey =
+            msg.contains("401") || msg.contains("402") || msg.toLowerCase().contains("invalid");
+        if (fatalKey || attempt == maxRetries) break;
+        // 限流/5xx/网络抖动：指数退避 100ms → 200ms → 400ms（文档推荐策略）。
+        try {
+          Thread.sleep(100L << attempt);
+        } catch (InterruptedException ie) {
+          Thread.currentThread().interrupt();
+          break;
+        }
       }
     }
     throw last;
