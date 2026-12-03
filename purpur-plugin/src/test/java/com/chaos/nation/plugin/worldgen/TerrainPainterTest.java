@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.chaos.nation.core.worldgen.CityKind;
 import com.chaos.nation.core.worldgen.CitySite;
+import com.chaos.nation.core.worldgen.HeightField;
+import com.chaos.nation.core.worldgen.RoadDecorations;
 import com.chaos.nation.core.worldgen.RoadSegment;
 import com.chaos.nation.core.worldgen.WorldGenConfig;
 import java.util.ArrayList;
@@ -58,5 +60,71 @@ class TerrainPainterTest {
     TerrainPainter.paintCity(site, cfg, (x, z) -> 60, 2, ops::add);
     assertTrue(ops.stream().anyMatch(o -> o.x() == 0 && o.z() == 0 && o.y() == 65));
     assertTrue(ops.stream().anyMatch(o -> "stone".equals(o.material())));
+  }
+
+  @Test
+  void paintRoadPath抬高桥面并铺桥墩() {
+    HeightField field =
+        new HeightField() {
+          @Override
+          public int heightAt(int x, int z) {
+            return 60;
+          }
+
+          @Override
+          public boolean waterAt(int x, int z) {
+            return x == 10;
+          }
+
+          @Override
+          public int waterDepth(int x, int z) {
+            return waterAt(x, z) ? 4 : 0;
+          }
+
+          @Override
+          public int seaLevel() {
+            return 62;
+          }
+        };
+    List<com.chaos.nation.core.worldgen.RoadRasterizer.Point> path =
+        List.of(
+            new com.chaos.nation.core.worldgen.RoadRasterizer.Point(0, 0),
+            new com.chaos.nation.core.worldgen.RoadRasterizer.Point(10, 0),
+            new com.chaos.nation.core.worldgen.RoadRasterizer.Point(20, 0));
+    boolean[] bridges = {false, true, false};
+    List<TerrainPainter.BlockOp> ops = new ArrayList<>();
+    TerrainPainter.paintRoadPath(path, 1, field, bridges, new boolean[3], ops::add);
+
+    // 桥面抬到海平面+1=63。
+    assertTrue(
+        ops.stream()
+            .anyMatch(o -> o.x() == 10 && o.y() == 63 && "stone_bricks".equals(o.material())));
+    // 桥墩填到海平面。
+    assertTrue(
+        ops.stream()
+            .anyMatch(o -> o.x() == 10 && o.y() == 62 && "stone_bricks".equals(o.material())));
+  }
+
+  @Test
+  void paintDecorations放置路灯与里程牌() {
+    HeightField field = HeightField.flat(64);
+    List<RoadDecorations.Decor> decors =
+        List.of(
+            new RoadDecorations.Decor(
+                new com.chaos.nation.core.worldgen.RoadRasterizer.Point(0, 3),
+                RoadDecorations.Type.LAMP,
+                1,
+                3),
+            new RoadDecorations.Decor(
+                new com.chaos.nation.core.worldgen.RoadRasterizer.Point(8, -3),
+                RoadDecorations.Type.SIGN,
+                -1,
+                3));
+    List<TerrainPainter.BlockOp> ops = new ArrayList<>();
+    TerrainPainter.paintDecorations(decors, field, ops::add);
+
+    assertTrue(ops.stream().anyMatch(o -> "redstone_lamp".equals(o.material())));
+    assertTrue(ops.stream().anyMatch(o -> "oak_fence".equals(o.material())));
+    assertTrue(ops.stream().anyMatch(o -> "oak_sign".equals(o.material())));
   }
 }

@@ -8,10 +8,10 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabExecutor;
 import org.bukkit.entity.Player;
 
-/** 地形生成命令：/city [preview|generate|list|status|cancel|help]。 */
+/** 地形生成命令：/city [preview|generate|list|status|config|cancel|help]。 */
 public final class CityCommand implements TabExecutor {
   private static final List<String> SUBS =
-      List.of("preview", "generate", "list", "status", "cancel", "help");
+      List.of("preview", "generate", "list", "status", "config", "cancel", "help");
 
   private final WorldGenManager manager;
 
@@ -63,6 +63,7 @@ public final class CityCommand implements TabExecutor {
         }
       }
       case "status" -> sender.sendMessage("§6[StarRealm 地形] §f" + manager.status());
+      case "config" -> sender.sendMessage("§6[StarRealm 路网] §f" + manager.configSummary());
       case "cancel" -> {
         if (!sender.hasPermission("starrealm.admin")) {
           sender.sendMessage("§c需要 starrealm.admin 权限。");
@@ -81,6 +82,7 @@ public final class CityCommand implements TabExecutor {
     sender.sendMessage("§f/city generate §7将城市/道路生成到目标世界（需 admin，分批防卡顿）");
     sender.sendMessage("§f/city list §7列出城市坐标");
     sender.sendMessage("§f/city status §7查看生成状态");
+    sender.sendMessage("§f/city config §7查看当前路网/寻路配置");
     sender.sendMessage("§f/city cancel §7取消生成任务");
     sender.sendMessage("§8提示：只在空世界或可写世界执行 generate；生成前请备份。");
   }

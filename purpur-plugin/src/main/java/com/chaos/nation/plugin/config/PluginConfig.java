@@ -83,7 +83,46 @@ public final class PluginConfig {
       int roadWidth,
       int pathWidth,
       int foundationHeight,
-      int clearHeight) {}
+      int clearHeight,
+      // ---- 路网/寻路（借鉴 RoadWeaver）----
+      String networkAlgorithm,
+      double axisBias,
+      double minAngleDeg,
+      int degreeCap,
+      boolean pathfinding,
+      int pathStep,
+      String curveMode,
+      boolean bridges,
+      boolean decorations,
+      double elevationWeight,
+      double deviationWeight,
+      double waterWeight,
+      int bridgeMinDepth) {
+
+    /** 把字符串配置映射为领域层路网参数；非法枚举由 NetworkSettings 构造器抛错。 */
+    public com.chaos.nation.core.worldgen.NetworkSettings networkSettings() {
+      com.chaos.nation.core.worldgen.NetworkAlgorithm algo =
+          com.chaos.nation.core.worldgen.NetworkAlgorithm.valueOf(networkAlgorithm);
+      com.chaos.nation.core.worldgen.CurveMode curve =
+          com.chaos.nation.core.worldgen.CurveMode.valueOf(curveMode);
+      return new com.chaos.nation.core.worldgen.NetworkSettings(
+          algo,
+          0,
+          2,
+          1.8,
+          minAngleDeg,
+          degreeCap,
+          axisBias,
+          pathfinding,
+          pathStep,
+          curve,
+          bridges,
+          decorations,
+          elevationWeight,
+          deviationWeight,
+          waterWeight);
+    }
+  }
 
   private final DbSettings db;
   private final ServerSettings server;
@@ -154,7 +193,20 @@ public final class PluginConfig {
             c.getInt("world-gen.road-width", 5),
             c.getInt("world-gen.path-width", 3),
             c.getInt("world-gen.foundation-height", 0),
-            c.getInt("world-gen.clear-height", 24));
+            c.getInt("world-gen.clear-height", 24),
+            c.getString("world-gen.network-algorithm", "RNG").toUpperCase(),
+            c.getDouble("world-gen.axis-bias", 0.35),
+            c.getDouble("world-gen.min-angle-deg", 40.0),
+            c.getInt("world-gen.degree-cap", 3),
+            c.getBoolean("world-gen.pathfinding", true),
+            c.getInt("world-gen.path-step", 8),
+            c.getString("world-gen.curve-mode", "CATMULL_ROM").toUpperCase(),
+            c.getBoolean("world-gen.bridges", true),
+            c.getBoolean("world-gen.decorations", true),
+            c.getDouble("world-gen.elevation-weight", 80.0),
+            c.getDouble("world-gen.deviation-weight", 0.5),
+            c.getDouble("world-gen.water-weight", 12.0),
+            c.getInt("world-gen.bridge-min-depth", 2));
     validate();
   }
 
@@ -219,6 +271,27 @@ public final class PluginConfig {
       }
       if (worldGen.roadWidth() < 1 || worldGen.pathWidth() < 1 || worldGen.clearHeight() < 0) {
         throw new IllegalArgumentException("world-gen 道路宽度/清空高度非法");
+      }
+      // 路网/寻路参数校验（与领域层 NetworkSettings 约束一致）。
+      if (worldGen.axisBias() < 0 || worldGen.axisBias() > 1) {
+        throw new IllegalArgumentException("world-gen.axis-bias 必须在 [0,1]");
+      }
+      if (worldGen.minAngleDeg() < 0 || worldGen.minAngleDeg() > 89) {
+        throw new IllegalArgumentException("world-gen.min-angle-deg 必须在 [0,89]");
+      }
+      if (worldGen.degreeCap() < 1 || worldGen.pathStep() < 1 || worldGen.bridgeMinDepth() < 1) {
+        throw new IllegalArgumentException(
+            "world-gen degree-cap/path-step/bridge-min-depth 必须 >= 1");
+      }
+      if (worldGen.elevationWeight() < 0
+          || worldGen.deviationWeight() < 0
+          || worldGen.waterWeight() < 0) {
+        throw new IllegalArgumentException("world-gen 寻路权重不得为负");
+      }
+      try {
+        worldGen.networkSettings();
+      } catch (IllegalArgumentException e) {
+        throw new IllegalArgumentException("world-gen 算法/曲线模式非法: " + e.getMessage());
       }
     }
   }

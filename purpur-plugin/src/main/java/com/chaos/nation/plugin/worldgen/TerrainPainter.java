@@ -3,10 +3,13 @@ package com.chaos.nation.plugin.worldgen;
 import com.chaos.nation.core.worldgen.CityBlueprint;
 import com.chaos.nation.core.worldgen.CityLayout;
 import com.chaos.nation.core.worldgen.CitySite;
+import com.chaos.nation.core.worldgen.HeightField;
+import com.chaos.nation.core.worldgen.RoadDecorations;
 import com.chaos.nation.core.worldgen.RoadRasterizer;
 import com.chaos.nation.core.worldgen.RoadSegment;
 import com.chaos.nation.core.worldgen.Structure;
 import com.chaos.nation.core.worldgen.WorldGenConfig;
+import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.IntBinaryOperator;
 
@@ -64,6 +67,70 @@ public final class TerrainPainter {
       sink.accept(new BlockOp(p.x(), y, p.z(), surface));
       // 清掉路面正上方一格，避免草/雪把路盖住。
       sink.accept(new BlockOp(p.x(), y + 1, p.z(), BlockOp.AIR));
+    }
+  }
+
+  /**
+   * 渲染 A* 平滑后的折线主干道（借鉴 RoadWeaver 的桥面/削坡思路）。
+   *
+   * <p>{@code bridgeMask}/{@code tunnelMask} 与路径点一一对应：桥面抬起至海平面以上并铺桥墩， 陡坡节点削平周围 terrain
+   * 形成可通行路面。全部使用稳定材料键，未知材料由适配层跳过。
+   */
+  public static void paintRoadPath(
+      List<RoadRasterizer.Point> path,
+      int width,
+      HeightField field,
+      boolean[] bridgeMask,
+      boolean[] tunnelMask,
+      Consumer<BlockOp> sink) {
+    if (path == null || path.size() < 2) {
+      return;
+    }
+    String surface = "stone_bricks";
+    int sea = field.seaLevel();
+    int i = 0;
+    for (RoadRasterizer.Point p : path) {
+      boolean bridge = bridgeMask != null && i < bridgeMask.length && bridgeMask[i];
+      boolean tunnel = tunnelMask != null && i < tunnelMask.length && tunnelMask[i];
+      int ground = field.heightAt(p.x(), p.z());
+      int y = bridge ? Math.max(ground, sea + 1) : ground;
+      if (tunnel) {
+        // 陡坡：削平本体到与前后相近高度，并清空上方一列形成通道。
+        y = clampY(ground);
+        for (int h = y + 1; h <= y + 3; h++) {
+          sink.accept(new BlockOp(p.x(), h, p.z(), BlockOp.AIR));
+        }
+      } else if (bridge) {
+        // 水面以下铺桥墩到海床，桥面保持笔直。
+        for (int h = sea; h < y; h++) {
+          sink.accept(new BlockOp(p.x(), h, p.z(), "stone_bricks"));
+        }
+      }
+      // 路面宽度用圆形截面（距离场）逐格铺装。
+      for (RoadRasterizer.Point q :
+          RoadRasterizer.road(List.of(p, path.get(Math.min(i + 1, path.size() - 1))), width)) {
+        int qy = bridge ? y : clampY(field.heightAt(q.x(), q.z()));
+        sink.accept(new BlockOp(q.x(), qy, q.z(), surface));
+        sink.accept(new BlockOp(q.x(), qy + 1, q.z(), BlockOp.AIR));
+      }
+      i++;
+    }
+  }
+
+  /** 投影路侧装饰：路灯（红石灯 + 立柱）与里程牌（标牌底座）。 */
+  public static void paintDecorations(
+      List<RoadDecorations.Decor> decors, HeightField field, Consumer<BlockOp> sink) {
+    if (decors == null) {
+      return;
+    }
+    for (RoadDecorations.Decor d : decors) {
+      int y = clampY(field.heightAt(d.point().x(), d.point().z()) + 1);
+      if (d.type() == RoadDecorations.Type.LAMP) {
+        sink.accept(new BlockOp(d.point().x(), y, d.point().z(), "oak_fence"));
+        sink.accept(new BlockOp(d.point().x(), y + 1, d.point().z(), "redstone_lamp"));
+      } else {
+        sink.accept(new BlockOp(d.point().x(), y, d.point().z(), "oak_sign"));
+      }
     }
   }
 

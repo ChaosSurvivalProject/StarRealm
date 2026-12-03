@@ -74,3 +74,17 @@ world-gen:
   path-width: 3               # 城市内部小路宽度
   foundation-height: 0        # 城市地基相对地表的高度偏移
   clear-height: 24            # 城市地基向上清空高度（去树/残留建筑）
+  # ---- 路网与寻路（借鉴 RoadWeaver 的算法思路）----
+  network-algorithm: RNG      # 拓扑：MST(稀疏) / RNG(均衡) / KNN(近邻+角度) / DELAUNAY(密环路) / GRID(南北东西主干)
+  axis-bias: 0.35             # 轴向偏置 0~1：越大越多笔直的南北/东西向主干（GRID 模式天然正交）
+  min-angle-deg: 40           # KNN 相邻路夹角下限（度），避免锐角路口
+  degree-cap: 3               # 单城最大连接数（连通修复时必要时放宽）
+  pathfinding: true           # 地形感知寻路：让道路绕开高山/水域，而非直穿
+  path-step: 8                # 寻路网格步长（格）：越小越贴地形、越慢
+  curve-mode: CATMULL_ROM     # 曲线：NONE(直线) / CATMULL_ROM(自然弯曲) / BEZIER(更平滑)
+  bridges: true               # 水域架桥（桥面保持笔直）
+  decorations: true           # 沿路放置红石灯（路灯）与里程牌
+  elevation-weight: 80.0      # 寻路高差惩罚权重
+  deviation-weight: 0.5       # 寻路偏离直线惩罚权重
+  water-weight: 12.0          # 寻路水深惩罚权重
+  bridge-min-depth: 2         # 判定架桥的最小水深

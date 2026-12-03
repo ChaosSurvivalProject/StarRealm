@@ -1,7 +1,14 @@
 package com.chaos.nation.plugin.worldgen;
 
+import com.chaos.nation.core.worldgen.AStarRouter;
 import com.chaos.nation.core.worldgen.CityLayout;
 import com.chaos.nation.core.worldgen.CitySite;
+import com.chaos.nation.core.worldgen.CurveMode;
+import com.chaos.nation.core.worldgen.CurveSmoother;
+import com.chaos.nation.core.worldgen.HeightField;
+import com.chaos.nation.core.worldgen.NetworkSettings;
+import com.chaos.nation.core.worldgen.RoadDecorations;
+import com.chaos.nation.core.worldgen.RoadRasterizer;
 import com.chaos.nation.core.worldgen.RoadSegment;
 import com.chaos.nation.core.worldgen.WorldGenConfig;
 import com.chaos.nation.core.worldgen.WorldPlanner;
@@ -55,7 +62,8 @@ public final class WorldGenManager {
             settings.spawnClearRadius(),
             settings.roadWidth(),
             settings.pathWidth(),
-            settings.foundationHeight());
+            settings.foundationHeight(),
+            settings.networkSettings());
     this.layout = new WorldPlanner().plan(config);
   }
 
@@ -83,6 +91,68 @@ public final class WorldGenManager {
         : "空闲 · " + layout.summary();
   }
 
+  /** 路网配置摘要（供 /city config 展示）。 */
+  public String configSummary() {
+    NetworkSettings net = layout.config().network();
+    return "拓扑="
+        + net.algorithm()
+        + " · 轴向偏置="
+        + net.axisBias()
+        + " · 寻路="
+        + (settings.pathfinding() ? "开(步长" + settings.pathStep() + ")" : "关")
+        + " · 曲线="
+        + net.curveMode()
+        + " · 桥="
+        + (settings.bridges() ? "开" : "关")
+        + " · 装饰="
+        + (settings.decorations() ? "开" : "关");
+  }
+
+  /** 生成所有道路的投影单元：主干道（main=true）走 A* 寻路 + 曲线平滑 + 桥隧/装饰， 内部小路沿用直线投影。寻路在调度主线程外预计算为纯数据，投影仍分批执行，避免卡顿。 */
+  private List<Runnable> roadUnits(World world) {
+    List<Runnable> units = new ArrayList<>();
+    NetworkSettings net = layout.config().network();
+    HeightField field = new BukkitHeightField(world);
+    AStarRouter.Options astar =
+        new AStarRouter.Options(
+            settings.pathStep(),
+            20000,
+            (int) settings.elevationWeight(),
+            settings.deviationWeight(),
+            settings.waterWeight(),
+            1.0);
+    long decorSeed = settings.seed();
+    for (RoadSegment road : layout.roads()) {
+      if (!road.main() || !settings.pathfinding()) {
+        // 老路径：直线投影（内部小路、或关闭寻路时的主干道）。
+        units.add(() -> TerrainPainter.paintRoad(road, surfaceFn(world), sink(world)));
+        continue;
+      }
+      // 主干道：A* 寻路 → 曲线平滑 → 桥隧标记 → 投影 → 装饰。
+      AStarRouter.Route route =
+          AStarRouter.route(road.ax(), road.az(), road.bx(), road.bz(), field, astar);
+      List<RoadRasterizer.Point> path = route.points();
+      CurveMode mode = net.curveMode();
+      if (mode != CurveMode.NONE && path.size() >= 3) {
+        path = CurveSmoother.smooth(path, mode, settings.axisBias(), 2, null);
+      }
+      final List<RoadRasterizer.Point> finalPath = path;
+      boolean[] bridges =
+          settings.bridges()
+              ? RoadRasterizer.bridgeMask(path, field, settings.bridgeMinDepth())
+              : null;
+      boolean[] tunnels = new boolean[path.size()]; // 削坡由 A* 高差代价规避，默认不挖洞（极大兼容）。
+      units.add(() ->
+          TerrainPainter.paintRoadPath(
+              finalPath, settings.roadWidth(), field, bridges, tunnels, sink(world)));
+      if (settings.decorations()) {
+        List<RoadDecorations.Decor> decors = RoadDecorations.plan(finalPath, 24, decorSeed, true);
+        units.add(() -> TerrainPainter.paintDecorations(decors, field, sink(world)));
+      }
+    }
+    return units;
+  }
+
   /**
    * 启动一次完整投影。世界不存在则报错并返回 false。
    *
@@ -105,9 +175,7 @@ public final class WorldGenManager {
 
     // 任务单元：先铺所有道路（连通），再建城市（地基压平会覆盖穿城路段，符合预期）。
     Deque<Runnable> units = new ArrayDeque<>();
-    for (RoadSegment road : layout.roads()) {
-      units.add(() -> TerrainPainter.paintRoad(road, surfaceFn(world), sink(world)));
-    }
+    units.addAll(roadUnits(world));
     for (CitySite city : layout.cities()) {
       units.add(() ->
           TerrainPainter.paintCity(

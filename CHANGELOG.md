@@ -2,6 +2,20 @@
 
 All notable changes to this project.
 
+## [2.3.0] - 2026-12-03
+
+### Added — 路网升级：借鉴 RoadWeaver 的路径生成（MIT，独立重写为纯 Java）
+- **五种路网拓扑算法 `NetworkPlanner`**：`MST`（Kruskal）/ `RNG`（相对邻域图，默认）/ `KNN`（Gabriel 过滤 + 角度约束 + 度数上限）/ `DELAUNAY`（Bowyer-Watson）/ `GRID`（南北 + 东西正交主干）；全部经连通修复保证无孤岛。
+- **轴向偏置 `axis-bias`**：接近正南/正北/正东/正西的边优先选中，值越大笔直主干越多；GRID 天然正交——满足"南北路多"诉求。
+- **地形感知 A* 寻路 `AStarRouter`**：通过 `HeightField` 注入地形，8 邻域 + 高差/水深/偏离代价，道路绕开高山与水体；失败回退直线。服务端 `BukkitHeightField` 带缓存实现。
+- **曲线平滑 `CurveSmoother`**：Catmull-Rom / Bezier(Casteljau) 消除锯齿，桥面保持笔直，近轴段吸附对齐。
+- **距离场路宽**：`RoadRasterizer` 改用点到线段距离判断截面，转角宽度均匀。
+- **桥隧 + 路侧装饰**：水域架桥铺桥墩、陡坡削坡成通道；沿路交替放置红石灯路灯与里程牌。
+- **配置**：`config.yml` 的 `world-gen` 段新增 `network-algorithm` / `axis-bias` / `pathfinding` / `path-step` / `curve-mode` / `bridges` / `decorations` 等参数；`/city config` 查看当前配置。
+- **文档**：`docs/WORLDGEN.md` 全面更新，注明 RoadWeaver（MIT）致谢与算法思想来源（未复制代码）。
+- **测试**：新增 22 项单测（5 拓扑算法 + A* 绕障/回退 + 曲线 + 桥隧 + 装饰 + 投影），worldgen 领域测试达 39 项、服务端投影 5 项。
+- **兼容**：`network-algorithm: MST` + `pathfinding: false` + `curve-mode: NONE` 可完全退回 v2.2.0 行为；仍只调用稳定 Bukkit API、不碰 NMS。
+
 ## [2.2.0] - 2026-12-03
 
 ### Added — 地形生成：五种城市 + 道路网络
