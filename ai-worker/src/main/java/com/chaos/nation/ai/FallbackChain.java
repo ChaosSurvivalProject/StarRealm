@@ -41,26 +41,83 @@ public final class FallbackChain {
   }
 
   public static FallbackChain defaults(NpcHealthMonitor monitor) {
-    AiProvider agnes =
-        MultiKeyAiProvider.fromEnv(
-            "Agnes",
-            List.of("NATION_AI_KEY", "NATION_AI_KEY_INTL"),
-            "NATION_AI_BASE_URL",
-            AiClient.DEFAULT_BASE_URL,
-            "NATION_AI_MODEL",
-            AiClient.DEFAULT_MODEL_KEY);
-    return new FallbackChain(
-        List.of(
-            agnes,
-            AiProvider.http(
-                "Groq",
-                "NATION_GROQ_KEY",
-                "NATION_GROQ_BASE_URL",
-                "https://api.groq.com/openai/v1/chat/completions",
-                "NATION_GROQ_MODEL",
-                "llama-3.1-8b-instant"),
-            LocalModelProvider.fromEnv()),
-        monitor);
+    // 默认：官方内置（混淆库，开箱即用）→ Groq（可选）→ 本地 7B（默认启用）。
+    return configured(true, null, null, null, true, null, null, monitor);
+  }
+
+  /**
+   * 配置驱动的供应商链。优先级：自定义 API（若填）> 官方内置（若启用）> Groq（环境变量）> 本地 7B（若启用）。
+   *
+   * @param useOfficial 是否启用官方内置免费 API（密钥来自混淆库/环境变量，配置里看不到明文）
+   * @param customKey 用户自填 API Key；非空则作为最高优先级供应商（可配 baseUrl/model）
+   * @param customBaseUrl 自定义网关；null/空用官方默认
+   * @param customModel 自定义模型；null/空用官方默认
+   * @param useLocal 是否启用本地 7B 断网兜底（需服务器装 Ollama）
+   * @param localBaseUrl 本地网关；null/空用默认
+   * @param localModel 本地模型；null/空用默认
+   */
+  public static FallbackChain configured(
+      boolean useOfficial,
+      String customKey,
+      String customBaseUrl,
+      String customModel,
+      boolean useLocal,
+      String localBaseUrl,
+      String localModel,
+      NpcHealthMonitor monitor) {
+    List<AiProvider> providers = new ArrayList<>();
+
+    // ① 自定义 API：运维在 config.yml 填的自己的 key，最高优先级。
+    if (customKey != null && !customKey.isBlank()) {
+      providers.add(
+          MultiKeyAiProvider.fromKeys(
+              "Custom",
+              "CUSTOM",
+              List.of(customKey),
+              (customBaseUrl == null || customBaseUrl.isBlank())
+                  ? AiClient.DEFAULT_BASE_URL
+                  : customBaseUrl,
+              (customModel == null || customModel.isBlank())
+                  ? AiClient.DEFAULT_MODEL_KEY
+                  : customModel));
+    }
+
+    // ② 官方内置免费 API：密钥环境变量优先、缺失回退混淆库；配置里不含明文。
+    if (useOfficial) {
+      providers.add(
+          MultiKeyAiProvider.fromEnv(
+              "Agnes",
+              List.of("NATION_AI_KEY", "NATION_AI_KEY_INTL"),
+              "NATION_AI_BASE_URL",
+              AiClient.DEFAULT_BASE_URL,
+              "NATION_AI_MODEL",
+              AiClient.DEFAULT_MODEL_KEY));
+    }
+
+    // ③ Groq 免费备用（仅环境变量，未配自动跳过）。
+    providers.add(
+        AiProvider.http(
+            "Groq",
+            "NATION_GROQ_KEY",
+            "NATION_GROQ_BASE_URL",
+            "https://api.groq.com/openai/v1/chat/completions",
+            "NATION_GROQ_MODEL",
+            "llama-3.1-8b-instant"));
+
+    // ④ 本地 7B 断网兜底：默认启用，真连不上会快速失败被链路跳过。
+    if (useLocal) {
+      String lb =
+          (localBaseUrl == null || localBaseUrl.isBlank())
+              ? LocalModelProvider.DEFAULT_BASE_URL
+              : localBaseUrl;
+      String lm =
+          (localModel == null || localModel.isBlank())
+              ? LocalModelProvider.DEFAULT_MODEL
+              : localModel;
+      providers.add(new LocalModelProvider(lb, lm));
+    }
+
+    return new FallbackChain(providers, monitor);
   }
 
   /** 依次尝试供应商；返回首个成功响应。 */

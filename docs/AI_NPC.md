@@ -11,13 +11,13 @@ NpcDecisionExecutor（五道防线：有界线程池/去重/限流/超时/异常
    ↓
 NpcBrain（性格 + 记忆 + 状态 → Prompt）  ──→ NpcHealthMonitor（全链路埋点）
    ↓
-FallbackChain 故障转移链
-   ├─ ① Agnes 双账号（MultiKeyAiProvider）
-   │     ├─ 国内账号 NATION_AI_KEY      ─┐   密钥：环境变量优先
-   │     └─ 国际账号 NATION_AI_KEY_INTL ─┴─ 逐把轮换 / 独立熔断 / 一把失效另一把顶上
-   │                                        缺失时回退 SecureKeyVault 混淆库（仓库无明文）
-   ├─ ② Groq           llama-3.1-8b-instant  免费备用（永久免费档，无需绑卡）
-   └─ ③ Ollama 本地     qwen2.5:7b（约7B）   全挂终极降级，完全本地免费
+FallbackChain 故障转移链（config.yml 开关驱动）
+   ├─ ① 自定义 API（custom-api-key 非空时最高优先级）
+   ├─ ② Agnes 官方内置（use-official 默认 true）
+   │     ├─ 国内 CN   ─┐   密钥：环境变量优先，缺失回退 SecureKeyVault 混淆库（配置无明文）
+   │     └─ 国际 INTL ─┴─ 逐把轮换 / 独立熔断 / 一把失效另一把顶上
+   ├─ ③ Groq           llama-3.1-8b-instant  免费备用（环境变量 NATION_GROQ_KEY）
+   └─ ④ Ollama 本地     qwen2.5:7b（约7B）   use-local 默认 true，断网/全挂降级
    ↓
 IntentValidator（白名单 action + JSON 键名越权检测 + JSON 校验）
    ↓
@@ -106,18 +106,26 @@ NPC 数量增长 / 玩家高频 `/npc think` 时，五道防线保护服务器�
 | 混淆库解密失败（密文损坏/派生不一致） | `cn()`/`intl()` 返回 null，等同于未配置，启动不崩溃 |
 | 关服 | 执行器 `shutdown()` 释放所有线程 |
 
-## 八、供应商配置（密钥来源：环境变量优先，内置混淆库兜底）
+## 八、供应商配置（config.yml 开关驱动）
 
-| 环境变量 | 用途 | 默认 |
+**开箱即用**：`config.yml` 什么都不改，NPC 就用官方内置免费 API 驱动（密钥混淆内置于 jar，配置里看不到明文）。
+
+`config.yml` 的 `ai` 段：
+
+| 配置项 | 用途 | 默认 |
 |:---|:---|:---|
-| `NATION_AI_KEY` | Agnes 国内账号密钥（覆盖内置混淆库） | 内置混淆库 CN |
-| `NATION_AI_KEY_INTL` | Agnes 国际账号密钥（覆盖内置混淆库） | 内置混淆库 INTL |
-| `NATION_AI_BASE_URL` / `NATION_AI_BASE_URL_INTL` | 国内/国际网关 | `apihub.agnes-ai.com/v1/chat/completions` |
-| `NATION_AI_MODEL` | 模型 | `agnes-2.5-flash` |
-| `NATION_GROQ_KEY` / `NATION_GROQ_BASE_URL` / `NATION_GROQ_MODEL` | Groq 备用（仅环境变量） | `llama-3.1-8b-instant` |
-| `NATION_LOCAL_BASE_URL` / `NATION_LOCAL_MODEL` | 本地 Ollama | `127.0.0.1:11434/v1/chat/completions` / `qwen2.5:7b` |
+| `use-official` | 是否启用官方内置免费 API（密钥混淆内置，配置不可见） | **true（允许）** |
+| `custom-api-key` | 你自己的 API Key；填了作为**最高优先级**覆盖官方内置 | 空（不启用） |
+| `custom-base-url` / `custom-model` | 自定义网关/模型；留空用默认 | 空 |
+| `use-local` | 是否启用本地 7B（Ollama）断网兜底 | **true（允许）** |
+| `local-base-url` / `local-model` | 本地网关/模型 | `127.0.0.1:11434/...` / `qwen2.5:7b` |
 
-Agnes 双账号密钥已内置于混淆库，**开箱即用、无需配环境变量**；如要临时替换（如密钥泄露后轮换），设对应环境变量即可覆盖。Groq 作为可选备用仍只走环境变量。**任何情况下密钥都不写入日志/数据库/客户端。**
+**供应商优先级**：自定义 API（若填）→ 官方内置（若 `use-official`）→ Groq（可选环境变量 `NATION_GROQ_KEY`）→ 本地 7B（若 `use-local`）→ 行为树兜底。
+
+- **官方密钥配置里不可见**：它是 AES-GCM 混淆内置于 jar 的（见第九节），`config.yml` 只有 `use-official` 开关，没有任何密钥明文。
+- **填自己的 API**：把 key 填进 `custom-api-key` 即优先使用它（这是你自己的密钥，自行保管）；`use-official: false` 可彻底关闭官方内置。
+- **断网兜底**：`use-local: true`（默认）时，云端全挂会自动切到本机 Ollama 7B；未装 Ollama 则快速失败跳过、不阻断启动。
+- 高级覆盖仍支持环境变量：`NATION_AI_KEY`/`NATION_AI_KEY_INTL`（覆盖内置密钥）、`NATION_GROQ_*`、`NATION_LOCAL_*`。**密钥不写入日志/数据库/客户端。**
 
 ## 九、仓库内密钥混淆（SecureKeyVault）
 
@@ -175,6 +183,8 @@ NATION_AI_KEY=sk-xxx NATION_AI_KEY_INTL=sk-yyy \
 
 2026-12-04 实测（两把真实密钥）：8 个不同性格 NPC 并发决策，全部由 Agnes 真实 AI 驱动（来源分布 `{Agnes=8}`、AI 采用率 100%、健康 `HEALTHY`），各自引用记忆、语气符合性格；并发总耗时约 11s、平均延迟约 4.7s。
 
-2026-12-04 混淆库实测：**完全不设置密钥环境变量**，`SecureKeyVault.configured()=true`，`FallbackChain.defaults()` 在线供应商含 Agnes，守卫 NPC 面对"持武陌生人靠近哨位"给出 `DEFENDING`：「那家伙持武而来，三天前的骚扰还没忘呢。我是守门人，不能退。」——引用记忆、语气符合性格，来源 `Agnes`（非行为树），证明混淆密钥还原后真实可用。全链路兜底由 **40 项单元测试**覆盖（含双密钥轮换、熔断隔离、并发去重/限流、健康统计、混淆解密、`fromEnv` 回退、退避重试）。
+2026-12-04 混淆库实测：**完全不设置密钥环境变量**，`SecureKeyVault.configured()=true`，`FallbackChain.defaults()` 在线供应商含 Agnes，守卫 NPC 面对"持武陌生人靠近哨位"给出 `DEFENDING`：「那家伙持武而来，三天前的骚扰还没忘呢。我是守门人，不能退。」——引用记忆、语气符合性格，来源 `Agnes`（非行为树），证明混淆密钥还原后真实可用。
+
+2026-12-04 配置驱动实测：用 `FallbackChain.configured(true, null, null, null, true, null, null, ...)` 模拟 `config.yml` 默认开关（`use-official=true`、无自定义 key、`use-local=true`），不设任何环境变量，在线供应商 `[Agnes, Ollama-Local]`、密钥槽 `[CN=ready, INTL=ready]`，守卫给出 `DEFENDING`：「有人拿着武器冲我来！三天前那批散兵就差点闯进来，这次我绝不能再退让…」来源 `Agnes`——证明**开箱即用默认配置即可驱动 NPC**。全链路兜底由 **45 项单元测试**覆盖（含双密钥轮换、熔断隔离、并发去重/限流、健康统计、混淆解密、`fromEnv` 回退、退避重试、配置开关/自定义 API 优先）。
 
 > 注意：Agnes 免费网关对短时高频请求有限流保护，测试时若两把密钥同时返回 401 属网关侧限流，稍后自动恢复；代码会正确回落行为树并计数，不会卡死。

@@ -28,18 +28,34 @@ npc:
   decision-timeout-ms: 20000     # 单次决策超时；超时记入 /npc health 并释放槽位
   think-interval-ticks: 600      # 例行决策间隔（tick，20=1秒）；默认30秒
 
+# ============================================================
 # AI 供应商故障转移链（安全冗余，四层保险）：
-#   ① Agnes 国内账号(NATION_AI_KEY) ⇄ 国际账号(NATION_AI_KEY_INTL) 双密钥轮换、独立熔断
-#   ② Groq 免费备(NATION_GROQ_KEY)
-#   ③ Ollama 本地 7B(qwen2.5:7b) 终极降级
-#   ④ 全挂 → 确定性行为树，NPC 绝不集体静止
-# 密钥只走环境变量，绝不写入此处。启动只警告、不阻断离线玩法。
+#   ① 自定义 API（你自己的 key，填在 custom-api-key，优先级最高）
+#   ② 官方内置免费 API（use-official: true，密钥已混淆内置于 jar，此处看不到明文）
+#   ③ Groq 免费备（环境变量 NATION_GROQ_KEY）
+#   ④ 本地 7B（use-local: true，断网/全挂时启用，需服务器装 Ollama）
+#   ⑤ 全挂 → 确定性行为树，NPC 绝不集体静止
+# 开箱即用：什么都不填也能驱动 NPC（走官方内置）。
+# 官方密钥以 AES-GCM 混淆内置，配置文件/日志/数据库中永远看不到明文。
+# ============================================================
 ai:
-  base-url: ${NATION_AI_BASE_URL:https://apihub.agnes-ai.com/v1/chat/completions}
-  base-url-intl: ${NATION_AI_BASE_URL_INTL:https://apihub.agnes-ai.com/v1/chat/completions}  # 国际账号可指向独立网关
-  groq-base-url: ${NATION_GROQ_BASE_URL:https://api.groq.com/openai/v1/chat/completions}
+  # 是否启用官方内置免费 API（默认允许）。关闭后只用自定义/本地/行为树。
+  use-official: true
+  # 你自己的 API Key（可选）。填了就作为最高优先级供应商覆盖官方内置。
+  # 这是你自己的密钥，由你自行保管；官方内置密钥不在这里、也无法在这里看到。
+  custom-api-key: ""
+  custom-base-url: ""    # 留空 = 用 OpenAI 兼容默认网关；填了则覆盖
+  custom-model: ""       # 留空 = 用默认模型（agnes-2.5-flash）
+
+  # 是否启用本地 7B 断网兜底（默认允许）。未装 Ollama 时自动跳过，不影响启动。
+  use-local: true
   local-base-url: ${NATION_LOCAL_BASE_URL:http://127.0.0.1:11434/v1/chat/completions}
   local-model: ${NATION_LOCAL_MODEL:qwen2.5:7b}
+
+  # 高级：网关覆盖（一般用默认即可）
+  base-url: ${NATION_AI_BASE_URL:https://apihub.agnes-ai.com/v1/chat/completions}
+  base-url-intl: ${NATION_AI_BASE_URL_INTL:https://apihub.agnes-ai.com/v1/chat/completions}
+  groq-base-url: ${NATION_GROQ_BASE_URL:https://api.groq.com/openai/v1/chat/completions}
 
 # 电台系统（一期控制面骨架；音频走独立 UDP，二期 voice-server）
 radio:

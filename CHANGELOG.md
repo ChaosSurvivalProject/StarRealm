@@ -2,6 +2,18 @@
 
 All notable changes to this project.
 
+## [3.4.0] - 2026-12-04
+
+### Added — 配置驱动的 AI 供应商开关（开箱即用 + 自定义 API + 断网兜底）
+> config.yml 三个开关：官方内置默认开、可填自己的 API、本地 7B 断网兜底默认开。
+
+- `PluginConfig.AiSettings`：`use-official`（默认 true）、`custom-api-key/base-url/model`（用户自填，最高优先级）、`use-local`（默认 true）+ 本地网关/模型。
+- `FallbackChain.configured(...)`：优先级 自定义 API > 官方内置(混淆密钥) > Groq > 本地 7B > 行为树；`defaults()` 等同默认开关。
+- `MultiKeyAiProvider.fromKeys(...)`：从配置字面量密钥构造自定义供应商（独立熔断）。
+- config.yml `ai` 段补全三个开关与注释；官方密钥仍只混淆内置于 jar，配置里看不到明文。
+- `FallbackChainConfigTest` 5 项：默认开箱即用、自定义优先、官方关闭、本地关闭/自定义 URL、全失败回落行为树。
+- 实测默认配置（不设环境变量）开箱即用驱动守卫 NPC 做出 `DEFENDING` 决策，来源 Agnes。
+
 ## [3.3.0] - 2026-12-04
 
 ### Added — 仓库内密钥混淆加密（SecureKeyVault）

@@ -78,6 +78,21 @@ public final class MultiKeyAiProvider implements AiProvider {
     return new MultiKeyAiProvider(name, slots);
   }
 
+  /**
+   * 从字面量密钥构造（配置驱动的自定义 API）。密钥由调用方提供（配置文件/内存），不写入仓库； 每把 key 独立熔断。用于运维在 config.yml 填入自己的 API 时覆盖官方内置。
+   */
+  public static MultiKeyAiProvider fromKeys(
+      String name, String label, List<String> keys, String baseUrl, String model) {
+    List<Slot> slots = new ArrayList<>();
+    for (String key : keys) {
+      if (key == null || key.isBlank()) continue;
+      CircuitBreaker breaker = new CircuitBreaker(3, 30_000L);
+      AiClient client = new AiClient(baseUrl, key, model, 2, breaker);
+      slots.add(new Slot(label, client, breaker));
+    }
+    return new MultiKeyAiProvider(name, slots);
+  }
+
   /** 把逻辑环境变量名收敛为可读短标签：NATION_AI_KEY→CN，NATION_AI_KEY_INTL→INTL。 */
   private static String labelOf(String keyEnv) {
     if ("NATION_AI_KEY".equals(keyEnv)) return "CN";

@@ -27,6 +27,25 @@ public final class PluginConfig {
       int memoryPromptLimit) {}
 
   /**
+   * AI 供应商设置（配置驱动，密钥明文不入配置）。
+   *
+   * <ul>
+   *   <li>{@code useOfficial} 是否启用官方内置免费 API（密钥混淆内置于 jar，配置里看不到），默认 true。
+   *   <li>{@code customKey/customBaseUrl/customModel} 用户自填 API，非空时作为最高优先级覆盖官方内置； 这是用户自己的密钥，由运维自行填入
+   *       config.yml，不属于官方内置密钥。
+   *   <li>{@code useLocal} 是否启用本地 7B（Ollama）断网兜底，默认 true；未装 Ollama 时自动跳过不阻断。
+   * </ul>
+   */
+  public record AiSettings(
+      boolean useOfficial,
+      String customKey,
+      String customBaseUrl,
+      String customModel,
+      boolean useLocal,
+      String localBaseUrl,
+      String localModel) {}
+
+  /**
    * 客户端模组协商设置（三端分工的服务端部分）。
    *
    * <ul>
@@ -134,6 +153,7 @@ public final class PluginConfig {
   private final ServerSettings server;
   private final MapSettings map;
   private final NpcSettings npc;
+  private final AiSettings ai;
   private final RadioSettings radio;
   private final ClientModSettings clientMod;
   private final WorldGenSettings worldGen;
@@ -163,6 +183,16 @@ public final class PluginConfig {
             c.getLong("npc.daily-cost-limit-units", 100000),
             c.getInt("npc.memory-capacity", 32),
             c.getInt("npc.memory-prompt-limit", 6));
+    // 官方内置密钥不在此读取（混淆内置于 jar）；这里只读取开关与用户自填项。
+    this.ai =
+        new AiSettings(
+            c.getBoolean("ai.use-official", true),
+            blankToNull(c.getString("ai.custom-api-key", "")),
+            blankToNull(c.getString("ai.custom-base-url", "")),
+            blankToNull(c.getString("ai.custom-model", "")),
+            c.getBoolean("ai.use-local", true),
+            blankToNull(c.getString("ai.local-base-url", "")),
+            blankToNull(c.getString("ai.local-model", "")));
     this.radio =
         new RadioSettings(
             c.getBoolean("radio.enabled", true),
@@ -221,6 +251,10 @@ public final class PluginConfig {
   private static String env(String key, String fallback) {
     String v = System.getenv(key);
     return (v == null || v.isBlank()) ? fallback : v;
+  }
+
+  private static String blankToNull(String v) {
+    return (v == null || v.isBlank()) ? null : v.trim();
   }
 
   /** 校验失败抛 IllegalArgumentException，插件 onEnable 捕获后安全关闭。 */
@@ -318,6 +352,10 @@ public final class PluginConfig {
 
   public NpcSettings npc() {
     return npc;
+  }
+
+  public AiSettings ai() {
+    return ai;
   }
 
   public RadioSettings radio() {

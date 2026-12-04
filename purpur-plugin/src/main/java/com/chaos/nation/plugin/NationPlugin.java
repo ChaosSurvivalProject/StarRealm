@@ -690,11 +690,21 @@ public final class NationPlugin extends JavaPlugin {
       getLogger().info("[StarRealm] 地形生成布局已就绪: " + worldGen.layout().summary());
     }
 
-    // AI NPC：性格 + 记忆 + 多供应商故障转移（Agnes 双账号→Groq→本地7B→行为树）。
-    // 密钥只从环境变量注入，缺失也不阻断：全部不可用时 NPC 回落确定性行为树。
+    // AI NPC：性格 + 记忆 + 配置驱动的故障转移链。
+    // 优先级：自定义 API > 官方内置(混淆密钥，配置不可见) > Groq > 本地 7B > 行为树。
+    // 官方内置默认启用、开箱即用；全部不可用时 NPC 回落确定性行为树，不阻断启动。
     com.chaos.nation.ai.NpcHealthMonitor npcMonitor = new com.chaos.nation.ai.NpcHealthMonitor();
+    com.chaos.nation.plugin.config.PluginConfig.AiSettings aiCfg = config.ai();
     com.chaos.nation.ai.FallbackChain npcChain =
-        com.chaos.nation.ai.FallbackChain.defaults(npcMonitor);
+        com.chaos.nation.ai.FallbackChain.configured(
+            aiCfg.useOfficial(),
+            aiCfg.customKey(),
+            aiCfg.customBaseUrl(),
+            aiCfg.customModel(),
+            aiCfg.useLocal(),
+            aiCfg.localBaseUrl(),
+            aiCfg.localModel(),
+            npcMonitor);
     int npcMaxThreads = Math.max(2, Math.min(8, Runtime.getRuntime().availableProcessors()));
     com.chaos.nation.ai.NpcDecisionExecutor npcExecutor =
         new com.chaos.nation.ai.NpcDecisionExecutor(
