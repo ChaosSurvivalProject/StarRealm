@@ -105,19 +105,21 @@ public final class NpcDecisionExecutor implements AutoCloseable {
     submitted.incrementAndGet();
     try {
       pool.execute(() -> {
+        T result = null;
         try {
-          T result = task.get();
+          result = task.get();
           ran.incrementAndGet();
-          future.complete(result);
         } catch (Throwable t) {
           // 防线 5：任何异常都兜底为 empty，绝不让任务线程死掉或污染 future。
           monitor.recordUnexpectedError();
-          future.complete(null);
         } finally {
+          // 先在途计数清理，再完成 future：保证 get() 返回时 inFlight 一定已释放，
+          // 否则紧接着的同一 NPC 提交会被误判为"重复在途"而丢弃。
           inFlight.remove(npcId);
           if (future.isCancelled()) {
             monitor.recordTimeout();
           }
+          future.complete(result);
         }
       });
     } catch (RuntimeException e) {

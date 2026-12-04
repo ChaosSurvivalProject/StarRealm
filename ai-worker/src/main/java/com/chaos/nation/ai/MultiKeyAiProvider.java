@@ -11,7 +11,8 @@ import java.util.concurrent.atomic.AtomicInteger;
  * <p>每个 key 拥有独立的 {@link AiClient} 与 {@link CircuitBreaker}，任意一把失败/熔断即自动切下一把； 只有全部 key 都失败才向上抛异常，由
  * {@link FallbackChain} 切到下一家供应商。典型用法：Agnes 国内账号 + 国际账号双保险， 一把被限流/欠费/失效时另一把顶上。
  *
- * <p>密钥只从环境变量注入，绝不入仓/日志/数据库。轮询游标用原子整数，调用线程安全。
+ * <p>密钥来源优先级：环境变量（运维覆盖）> {@link SecureKeyVault} 内置混淆库（AES-GCM 密文分片，
+ * 仓库无明文）。两者都没有才会跳过该槽位。密钥绝不写日志/数据库。轮询游标用原子整数，调用线程安全。
  */
 public final class MultiKeyAiProvider implements AiProvider {
   /** 单个账号槽位：一把 key + 独立客户端/熔断。 */
@@ -59,7 +60,9 @@ public final class MultiKeyAiProvider implements AiProvider {
       String defaultModel) {
     List<Slot> slots = new ArrayList<>();
     for (String keyEnv : keyEnvs) {
+      // 环境变量优先（运维可覆盖），缺失时回退内置混淆库。
       String key = System.getenv(keyEnv);
+      if (key == null || key.isBlank()) key = SecureKeyVault.keyFor(keyEnv);
       if (key == null || key.isBlank()) continue;
       String slotBaseUrlEnv = keyEnv.replaceFirst("_KEY", "_BASE_URL");
       String baseUrl =
@@ -75,10 +78,11 @@ public final class MultiKeyAiProvider implements AiProvider {
     return new MultiKeyAiProvider(name, slots);
   }
 
-  /** 把 NATION_AI_KEY_INTL 收敛为可读短标签 INTL。 */
+  /** 把逻辑环境变量名收敛为可读短标签：NATION_AI_KEY→CN，NATION_AI_KEY_INTL→INTL。 */
   private static String labelOf(String keyEnv) {
-    int i = keyEnv.lastIndexOf("_KEY");
-    if (i >= 0 && i + 4 < keyEnv.length()) return keyEnv.substring(i + 4);
+    if ("NATION_AI_KEY".equals(keyEnv)) return "CN";
+    int i = keyEnv.lastIndexOf("_KEY_");
+    if (i >= 0) return keyEnv.substring(i + 5);
     return "DEFAULT";
   }
 

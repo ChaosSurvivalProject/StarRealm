@@ -3,7 +3,8 @@ package com.chaos.nation.ai;
 /**
  * AI 供应商抽象：每个供应商封装一个 OpenAI 兼容网关（或本地运行时）。
  *
- * <p>故障转移由 {@link FallbackChain} 负责：主供应商失败/熔断后自动切到下一个， 全部失败时由上层回落确定性行为树。密钥只从环境变量注入，绝不入仓。
+ * <p>故障转移由 {@link FallbackChain} 负责：主供应商失败/熔断后自动切到下一个， 全部失败时由上层回落确定性行为树。Agnes 密钥优先取环境变量，缺失时回退
+ * {@link SecureKeyVault} 内置混淆库（仓库无明文）；Groq 等备用供应商仍只从环境变量注入。
  */
 public interface AiProvider {
 

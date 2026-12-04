@@ -2,6 +2,21 @@
 
 All notable changes to this project.
 
+## [3.3.0] - 2026-12-04
+
+### Added — 仓库内密钥混淆加密（SecureKeyVault）
+> 密钥可以内置于仓库，但源码/产物/配置中无任何明文，运行时还原使用。
+
+- `SecureKeyVault`：Agnes 双账号密钥以 AES-256-GCM 密文分片形式编译进服务端 jar；主密钥不落盘，由三片掩码种子经双次 SHA-256 派生；密文拆 3 段、nonce 拆 2 段分散存储。
+- 密钥来源优先级：环境变量（运维覆盖）> 内置混淆库；开箱即用无需配环境变量，Groq 等备用仍只走环境变量。
+- `KeyObfuscatorTool`：离线混淆工具，明文只经环境变量传入，生成全新种子/随机 nonce 的常量片段；换密钥即运行并粘贴常量区。
+- `SecureKeyVaultTest` 4 项：解密正确性、逻辑名映射、fromEnv 回退、未知名不误启用；`grep sk-` 对源码/文档零命中。
+- 安全边界如实文档化：提高逆向成本的混淆，非数学不可破解；明文不落仓库/日志/数据库/客户端。
+- 修正密钥槽标签：`NATION_AI_KEY`→CN、`NATION_AI_KEY_INTL`→INTL（原 DEFAULT/_INTL）。
+
+### Fixed — 附带修复
+- `NpcDecisionExecutor`：future 完成与在途计数清理顺序竞态——原 `complete()` 先于 `inFlight.remove()`，导致 `get()` 返回后紧接的同一 NPC 提交被误判重复而丢弃；改为先清理再完成。
+
 ## [3.2.0] - 2026-12-04
 
 ### Added — 双账号安全冗余 + NPC 并发治理 + 健康监控

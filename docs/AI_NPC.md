@@ -1,6 +1,6 @@
-# AI NPC：真实性格 + 记忆 + 双账号冗余 + 并发治理 + 健康监控
+# AI NPC：真实性格 + 记忆 + 双账号冗余 + 并发治理 + 健康监控 + 密钥混淆
 
-> 2026-12-04 实现并加固。每个 NPC 拥有独立性格与持久化记忆，全部由 AI 驱动；同网关双账号安全冗余 + 免费云备 + 本地小模型 + 确定性行为树四层保险，配合有界并发治理与实时健康监控。服务端权威始终保留。
+> 2026-12-04 实现并加固。每个 NPC 拥有独立性格与持久化记忆，全部由 AI 驱动；同网关双账号安全冗余 + 免费云备 + 本地小模型 + 确定性行为树四层保险，配合有界并发治理与实时健康监控。双账号密钥经 AES-GCM 混淆后内置于仓库，无明文。服务端权威始终保留。
 
 ## 一、整体架构（四层保险 + 五道并发防线）
 
@@ -13,8 +13,9 @@ NpcBrain（性格 + 记忆 + 状态 → Prompt）  ──→ NpcHealthMonitor（
    ↓
 FallbackChain 故障转移链
    ├─ ① Agnes 双账号（MultiKeyAiProvider）
-   │     ├─ 国内账号 NATION_AI_KEY      ─┐
+   │     ├─ 国内账号 NATION_AI_KEY      ─┐   密钥：环境变量优先
    │     └─ 国际账号 NATION_AI_KEY_INTL ─┴─ 逐把轮换 / 独立熔断 / 一把失效另一把顶上
+   │                                        缺失时回退 SecureKeyVault 混淆库（仓库无明文）
    ├─ ② Groq           llama-3.1-8b-instant  免费备用（永久免费档，无需绑卡）
    └─ ③ Ollama 本地     qwen2.5:7b（约7B）   全挂终极降级，完全本地免费
    ↓
@@ -57,6 +58,7 @@ NpcStateMachine.allowAiSuggestion（服务端二次验证：生存约束不可�
 - **独立熔断**：每把密钥有自己的 `CircuitBreaker`（连续失败 3 次 → 冷却 30s），一把被限流/欠费/失效立即被跳过，另一把无缝顶上。
 - **全部失效才降级**：双账号都熔断后，才由 FallbackChain 切到 Groq → 本地 7B → 行为树。
 - **密钥隔离**：国际账号可指向独立网关 `NATION_AI_BASE_URL_INTL`；默认与国内同网关。
+- **密钥来源优先级**：环境变量（运维覆盖）> 内置混淆库 `SecureKeyVault`。开箱即用无需配环境变量，仓库里也没有明文密钥（见第九节）。
 
 > 实测：国内密钥配成失效假密钥时，国际账号自动接过全部决策；两把都失效时正确回落行为树（NPC 不静止）。
 
@@ -101,20 +103,46 @@ NPC 数量增长 / 玩家高频 `/npc think` 时，五道防线保护服务器�
 | 单次决策超时 | 20s 超时返回 empty，释放槽位 |
 | 任务抛出任意异常 | 吞掉计数，行为树兜底 |
 | 未配置任何密钥 | 供应商 `available()=false`，启动不崩溃 |
+| 混淆库解密失败（密文损坏/派生不一致） | `cn()`/`intl()` 返回 null，等同于未配置，启动不崩溃 |
 | 关服 | 执行器 `shutdown()` 释放所有线程 |
 
-## 八、供应商配置（密钥只走环境变量）
+## 八、供应商配置（密钥来源：环境变量优先，内置混淆库兜底）
 
 | 环境变量 | 用途 | 默认 |
 |:---|:---|:---|
-| `NATION_AI_KEY` | Agnes 国内账号密钥 | 无（缺失则跳过该槽位） |
-| `NATION_AI_KEY_INTL` | Agnes 国际账号密钥 | 无 |
+| `NATION_AI_KEY` | Agnes 国内账号密钥（覆盖内置混淆库） | 内置混淆库 CN |
+| `NATION_AI_KEY_INTL` | Agnes 国际账号密钥（覆盖内置混淆库） | 内置混淆库 INTL |
 | `NATION_AI_BASE_URL` / `NATION_AI_BASE_URL_INTL` | 国内/国际网关 | `apihub.agnes-ai.com/v1/chat/completions` |
 | `NATION_AI_MODEL` | 模型 | `agnes-2.5-flash` |
-| `NATION_GROQ_KEY` / `NATION_GROQ_BASE_URL` / `NATION_GROQ_MODEL` | Groq 备用 | `llama-3.1-8b-instant` |
+| `NATION_GROQ_KEY` / `NATION_GROQ_BASE_URL` / `NATION_GROQ_MODEL` | Groq 备用（仅环境变量） | `llama-3.1-8b-instant` |
 | `NATION_LOCAL_BASE_URL` / `NATION_LOCAL_MODEL` | 本地 Ollama | `127.0.0.1:11434/v1/chat/completions` / `qwen2.5:7b` |
 
-**密钥绝不写入仓库/配置示例/日志/数据库/客户端。**
+Agnes 双账号密钥已内置于混淆库，**开箱即用、无需配环境变量**；如要临时替换（如密钥泄露后轮换），设对应环境变量即可覆盖。Groq 作为可选备用仍只走环境变量。**任何情况下密钥都不写入日志/数据库/客户端。**
+
+## 九、仓库内密钥混淆（SecureKeyVault）
+
+Agnes 双账号密钥以 **AES-256-GCM 密文分片**形式编译进服务端 jar，仓库与源码中**没有任何明文密钥**（`grep sk-` 零命中）。
+
+**混淆结构**：
+
+| 层 | 机制 |
+|:---|:---|
+| 主密钥 | 不直接存储；由三片掩码种子 `S_A/S_B/S_C` 经 `unmask → SHA-256 → SHA-256` 派生 |
+| 掩码种子 | 每字节以 `值 ^ (基数+下标)` 存储（基数 0x5A/0x3C/0x7E 各异） |
+| 密文 | 每把 key 的 GCM 密文拆 3 段（`*_C0/C1/C2`），12 字节 nonce 拆 2 段（`*_N0/N1`），分散字段 |
+| 还原 | `SecureKeyVault.cn()/intl()` → 拼接分片 → GCM 解密 → 形态校验（≥20 字符、非空白） |
+
+**换密钥**（用离线工具，明文只经环境变量传入，不落文件、不进命令行历史）：
+
+```bash
+NATION_AI_KEY=sk-新密钥 NATION_AI_KEY_INTL=sk-新密钥 \
+  java -cp <ai-worker classpath> com.chaos.nation.ai.KeyObfuscatorTool
+# 把输出的常量片段粘贴进 SecureKeyVault.java 常量区，重新构建即可。
+```
+
+每次运行生成全新种子与随机 nonce，同一明文两次结果也不同。
+
+> **安全边界（如实说明）**：这是"提高逆向成本"的混淆加固，不是数学上不可破解的加密——任何运行时能解密的程序理论上都能被逆向，明文也必然在内存中短暂存在（TLS 加密传输）。它保证的是：仓库、配置示例、日志、数据库、客户端里永远看不到密钥明文，常规静态分析拿不到；攻击者要还原需同时理解派生规则、分片顺序与 GCM 参数。真正防泄露仍应从源头管控（密钥只在控制台可见、定期轮换、最小权限）。
 
 本地 7B 模型启动（终极降级用）：
 ```bash
@@ -137,10 +165,16 @@ ollama pull qwen2.5:7b
 ## 十、端到端自检
 
 ```bash
+# 开箱即用：密钥从内置混淆库还原，无需任何环境变量
+java -cp <classpath> com.chaos.nation.ai.NpcBrainDemo
+
+# 或用环境变量覆盖内置密钥
 NATION_AI_KEY=sk-xxx NATION_AI_KEY_INTL=sk-yyy \
   java -cp <classpath> com.chaos.nation.ai.NpcBrainDemo
 ```
 
-2026-12-04 实测（两把真实密钥）：8 个不同性格 NPC 并发决策，全部由 Agnes 真实 AI 驱动（来源分布 `{Agnes=8}`、AI 采用率 100%、健康 `HEALTHY`），各自引用记忆、语气符合性格；并发总耗时约 11s、平均延迟约 4.7s。故障转移与全部兜底由 33 项单元测试覆盖（含双密钥轮换、熔断隔离、并发去重、限流、异常兜底、健康统计）。
+2026-12-04 实测（两把真实密钥）：8 个不同性格 NPC 并发决策，全部由 Agnes 真实 AI 驱动（来源分布 `{Agnes=8}`、AI 采用率 100%、健康 `HEALTHY`），各自引用记忆、语气符合性格；并发总耗时约 11s、平均延迟约 4.7s。
+
+2026-12-04 混淆库实测：**完全不设置密钥环境变量**，`SecureKeyVault.configured()=true`，`FallbackChain.defaults()` 在线供应商含 Agnes，守卫 NPC 面对"持武陌生人靠近哨位"给出 `DEFENDING`：「那家伙持武而来，三天前的骚扰还没忘呢。我是守门人，不能退。」——引用记忆、语气符合性格，来源 `Agnes`（非行为树），证明混淆密钥还原后真实可用。全链路兜底由 **40 项单元测试**覆盖（含双密钥轮换、熔断隔离、并发去重/限流、健康统计、混淆解密、`fromEnv` 回退、退避重试）。
 
 > 注意：Agnes 免费网关对短时高频请求有限流保护，测试时若两把密钥同时返回 401 属网关侧限流，稍后自动恢复；代码会正确回落行为树并计数，不会卡死。

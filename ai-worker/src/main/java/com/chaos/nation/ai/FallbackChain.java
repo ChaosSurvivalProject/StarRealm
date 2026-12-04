@@ -9,7 +9,8 @@ import java.util.List;
  * <p>默认链（安全冗余）：
  *
  * <ol>
- *   <li>Agnes 双账号（{@link MultiKeyAiProvider}，国内 NATION_AI_KEY + 国际 NATION_AI_KEY_INTL，逐把轮换、独立熔断）；
+ *   <li>Agnes 双账号（{@link MultiKeyAiProvider}，国内 NATION_AI_KEY + 国际 NATION_AI_KEY_INTL，逐把轮换、独立熔断；
+ *       密钥优先取环境变量，缺失时回退 {@link SecureKeyVault} 混淆库，仓库无明文）；
  *   <li>Groq（免费备）；
  *   <li>Ollama 本地 7B（终极降级）；
  *   <li>全挂 → 抛异常，由 {@link NpcBrain} 回落确定性行为树。
