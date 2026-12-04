@@ -112,6 +112,8 @@ public final class NationPlugin extends JavaPlugin {
   private com.chaos.nation.plugin.npc.NpcManager npcManager;
   private BukkitTask npcThinkTask;
   private BukkitTask worldEventTask;
+  /** PurpurFlow 双端信息流优化组件（合并自 purpurflow 工程）。 */
+  private com.purpurflow.server.PurpurFlowBridge purpurFlow;
   private final Set<Long> announcedWorldEvents = new HashSet<>();
   private final ProtocolCapability capability = new ProtocolCapability();
 
@@ -747,6 +749,11 @@ public final class NationPlugin extends JavaPlugin {
                 + npcChain.keySlotStatus()
                 + "（/npc health 查看健康度，全挂回落行为树）");
 
+    // PurpurFlow 双端信息流优化（合并自 purpurflow 工程）：零额外端口、原版兼容。
+    // 作为内嵌功能组件由本插件驱动生命周期；任何异常在桥接器内部安全降级，不影响主玩法。
+    purpurFlow = new com.purpurflow.server.PurpurFlowBridge(this);
+    purpurFlow.enable();
+
     // Purpur 专有能力检测并降级。
     capability.detect(getServer());
     getLogger()
@@ -755,11 +762,13 @@ public final class NationPlugin extends JavaPlugin {
                 + config.server().serverId()
                 + " 协议能力="
                 + capability.summary()
-                + " 阵营玩法=已启用");
+                + " 阵营玩法=已启用"
+                + " PurpurFlow=" + (purpurFlow.active() ? "启用" : "降级"));
   }
 
   @Override
   public void onDisable() {
+    if (purpurFlow != null) purpurFlow.disable();
     if (worldGen != null) worldGen.cancel(getServer().getConsoleSender());
     if (progression != null) progression.disable();
     if (deathManager != null) deathManager.disable();

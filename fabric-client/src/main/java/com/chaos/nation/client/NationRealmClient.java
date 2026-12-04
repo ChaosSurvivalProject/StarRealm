@@ -34,6 +34,8 @@ public final class NationRealmClient implements ClientModInitializer {
     private final MapDataStore store = new MapDataStore();
     private final FactionMapStore factions = new FactionMapStore();
     private final ClientNetworkHandler network = new ClientNetworkHandler(store);
+    /** PurpurFlow 双端信息流优化组件（合并自 purpurflow 工程），与地图/HUD 共用同一 mod。 */
+    private final com.purpurflow.client.PurpurFlowMod flowMod = new com.purpurflow.client.PurpurFlowMod();
     private static final MapRenderer MAP_RENDERER = new MapRenderer();
     /** 原版教程是否已关闭（每次进世界只需关一次）。 */
     private static boolean tutorialDisabled = false;
@@ -103,6 +105,14 @@ public final class NationRealmClient implements ClientModInitializer {
         KeyBindingHelper.registerKeyBinding(OPEN_MENU);
         KeyBindingHelper.registerKeyBinding(TOGGLE_COMBAT);
         network.register();
+
+        // PurpurFlow 信息流优化：注册 purpurflow:main 通道、握手与本地镜像（无界面，不影响地图/HUD）。
+        // 未连到支持该通道的服务端时自动 vanilla 降级，不弹窗、不踢人。
+        try {
+            flowMod.init();
+        } catch (Throwable t) {
+            System.out.println("[StarRealm] PurpurFlow 初始化失败，已安全降级: " + t.getMessage());
+        }
 
         // ---- 本地设置加载与绑定 ----
         MinecraftClient mc = MinecraftClient.getInstance();

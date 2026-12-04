@@ -37,6 +37,8 @@ public final class StarRealmProxy {
     private final VelocityModBridge modBridge;
     private final VelocityExpeditionBridge expeditionBridge;
     private final VelocityMarketBridge marketBridge;
+    /** PurpurFlow 代理侧跨服状态补偿组件（合并自 purpurflow 工程）。 */
+    private final com.purpurflow.velocity.VelocityFlowPlugin flowPlugin;
 
     @Inject
     public StarRealmProxy(ProxyServer server, Logger logger, @DataDirectory Path dataDirectory) {
@@ -47,6 +49,7 @@ public final class StarRealmProxy {
         this.modBridge = new VelocityModBridge(server, logger);
         this.expeditionBridge = new VelocityExpeditionBridge(server, logger);
         this.marketBridge = new VelocityMarketBridge(server, logger);
+        this.flowPlugin = new com.purpurflow.velocity.VelocityFlowPlugin(server, logger, this);
     }
 
     @Subscribe
@@ -60,7 +63,9 @@ public final class StarRealmProxy {
         server.getEventManager().register(this, modBridge);
         server.getEventManager().register(this, expeditionBridge);
         server.getEventManager().register(this, marketBridge);
-        logger.info("[StarRealm] 跨服桥已启用（状态桥 + 聊天 + 模组去重 + 远征撮合 + 统一市场行情），通道={}/{}/{}/{}/{}, 数据目录={}",
+        // PurpurFlow 代理侧：注册 purpurflow:main 通道 + 跨服/重连状态补偿（旁路观察，不影响原生帧流）。
+        flowPlugin.onProxyInitialization();
+        logger.info("[StarRealm] 跨服桥已启用（状态桥 + 聊天 + 模组去重 + 远征撮合 + 统一市场行情 + PurpurFlow补偿），通道={}/{}/{}/{}/{}, 数据目录={}",
                 CHANNEL.getId(), VelocityChatBridge.CHAT_CHANNEL.getId(),
                 VelocityModBridge.MOD_CHANNEL.getId(), VelocityExpeditionBridge.CHANNEL.getId(),
                 VelocityMarketBridge.CHANNEL.getId(), dataDirectory);
@@ -81,6 +86,7 @@ public final class StarRealmProxy {
 
     @Subscribe
     public void onProxyShutdown(ProxyShutdownEvent event) {
+        flowPlugin.onProxyShutdown();
         server.getChannelRegistrar().unregister(CHANNEL);
         server.getChannelRegistrar().unregister(VelocityChatBridge.CHAT_CHANNEL);
         server.getChannelRegistrar().unregister(VelocityModBridge.MOD_CHANNEL);
