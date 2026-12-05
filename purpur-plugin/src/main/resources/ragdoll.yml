@@ -1,0 +1,22 @@
+# 星穹国度 · 布娃娃物理配置（融合 ragdoll-reactions 后重做）
+# 服务端权威判定受击是否触发布娃娃；真正的物理摆动在客户端本地 Verlet 演算。
+# 客户端可在全局菜单「⚙ 客户端 → 显示/隐藏布娃娃物理」一键关闭表现。
+
+enabled: true                 # 总开关；false 时服务端完全不判定、不下发，原版表现
+
+# 触发阈值
+min-fall-distance: 4.0        # 摔落触发的最小格数（用最终伤害 min-damage 兜底判定）
+min-damage: 6.0               # 其它受击的最小最终伤害
+damage-causes:                # 允许触发的 DamageCause 白名单（普通 PvP 扣血默认不在内，不影响平衡）
+  - FALL
+  - BLOCK_EXPLOSION
+  - ENTITY_EXPLOSION
+  - FLY_INTO_WALL
+  - CRAMMING
+
+# 冲量与时长
+impulse-scale: 1.0            # 伤害→冲量换算系数
+impulse-clamp: 6.0            # 冲量上限（格/秒），避免飞得离谱
+duration-ms: 2200             # 单次数值时长上限（客户端本地到时收拢起身）
+cooldown-ms: 3000             # 同一玩家两次触发的冷却
+state-hz: 10                  # 姿态校正下发频率（低频，省带宽）；客户端本地仍按帧演算物理

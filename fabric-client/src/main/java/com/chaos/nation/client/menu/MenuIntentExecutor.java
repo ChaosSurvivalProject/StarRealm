@@ -76,6 +76,17 @@ public final class MenuIntentExecutor implements GlobalMenuScreen.IntentHandler 
                 settings.hudEnabled(!settings.hudEnabled());
                 commit();
             }
+            case "toggle_tablist" -> {
+                boolean on = settings.toggleTabList();
+                System.out.println("[StarRealm] TAB 玩家列表 " + (on ? "显示" : "隐藏"));
+                commit();
+            }
+            case "toggle_ragdoll" -> {
+                boolean on = settings.toggleRagdoll();
+                if (!on) com.chaos.nation.client.ragdoll.RagdollBridge.store().clearAll();
+                System.out.println("[StarRealm] 布娃娃物理 " + (on ? "开启" : "关闭"));
+                commit();
+            }
             case "toggle_combat" -> {
                 boolean on = settings.toggleCombatMode();
                 ctx.hudStore().syncFromSettings();

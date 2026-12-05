@@ -165,6 +165,10 @@ public final class NationRealmClient implements ClientModInitializer {
             mobileLights.syncSettings(settingsChanged);
         };
         ScrollBridge.install(settings, store, applySettings);
+        // v3.6.0：玩家列表(TAB)显示桥，供 mixin 读取本地开关。
+        com.chaos.nation.client.TabListBridge.install(settings);
+        // v3.7.0：布娃娃物理客户端桥（安装设置 + 状态机供 mixin/网络层访问）。
+        com.chaos.nation.client.ragdoll.RagdollBridge.install(settings);
 
         // v2.6.0：全局菜单意图执行器（命令直发服务端 + 客户端动作复用设置逻辑）。
         com.chaos.nation.client.menu.MenuIntentExecutor menuExecutor =
@@ -200,6 +204,10 @@ public final class NationRealmClient implements ClientModInitializer {
 
         // 按键处理：视图/色盲/HUD/画质/设置/性能/缩放。
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            // v3.7.0：推进本地布娃娃物理（固定步长；无活动布娃娃时几乎零开销）。
+            if (client.world != null) {
+                com.chaos.nation.client.ragdoll.RagdollBridge.store().tick(1.0f / 60.0f);
+            }
             // StarRealm 是多人整合包，原版“砍树/合成”教程无意义，且教程 toast 会浮在
             // 自定义菜单/设置界面上方遮挡按钮。进世界后一次性把教程设为 NONE，退世界重置。
             if (client.world == null) {
@@ -300,6 +308,7 @@ public final class NationRealmClient implements ClientModInitializer {
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
             store.setStatus("已断开");
             hudStore.reset();
+            com.chaos.nation.client.ragdoll.RagdollBridge.store().clearAll();
             storeIO.save(settings);
         });
 

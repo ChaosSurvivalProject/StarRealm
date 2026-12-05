@@ -22,6 +22,7 @@ import com.chaos.nation.protocol.packets.HudPackets;
 import com.chaos.nation.protocol.packets.ModPackets;
 import com.chaos.nation.protocol.packets.QuestPackets;
 import com.chaos.nation.protocol.packets.RadioPackets;
+import com.chaos.nation.protocol.packets.RagdollPackets;
 import com.chaos.nation.protocol.packets.SeasonPackets;
 import com.chaos.nation.protocol.packets.SiegePackets;
 
@@ -367,6 +368,29 @@ public final class PacketCodec {
     } else if (packet instanceof Heartbeat q) {
       w.writeLong(q.nonce());
       w.writeLong(q.clientTime());
+    } else if (packet instanceof RagdollPackets.Start q) {
+      w.writeString(q.playerUuid());
+      w.writeString(q.playerName() == null ? "" : q.playerName());
+      w.writeVarInt(q.reason());
+      w.writeLong(q.seq());
+      w.writeInt(Float.floatToIntBits(q.impulseX()));
+      w.writeInt(Float.floatToIntBits(q.impulseY()));
+      w.writeInt(Float.floatToIntBits(q.impulseZ()));
+      w.writeInt(Float.floatToIntBits(q.posX()));
+      w.writeInt(Float.floatToIntBits(q.posY()));
+      w.writeInt(Float.floatToIntBits(q.posZ()));
+      w.writeVarInt(q.durationMs());
+    } else if (packet instanceof RagdollPackets.State q) {
+      w.writeString(q.playerUuid());
+      w.writeLong(q.seq());
+      w.writeInt(Float.floatToIntBits(q.posX()));
+      w.writeInt(Float.floatToIntBits(q.posY()));
+      w.writeInt(Float.floatToIntBits(q.posZ()));
+      w.writeInt(Float.floatToIntBits(q.yaw()));
+    } else if (packet instanceof RagdollPackets.Stop q) {
+      w.writeString(q.playerUuid());
+      w.writeLong(q.seq());
+      w.writeVarInt(q.reason());
     } else if (packet instanceof RadioPackets.Tune q) {
       w.writeLong(q.stationId());
       w.writeInt(q.frequencyKhz());
@@ -676,6 +700,31 @@ public final class PacketCodec {
           new ChunkClaim(h, r.readInt(), r.readInt(), r.readVarInt(), r.readLong(), r.readLong());
       case ERROR -> new DataPackets.ErrorPacket(h, r.readInt(), r.readString());
       case HEARTBEAT -> new DataPackets.Heartbeat(h, r.readLong(), r.readLong());
+      case RAGDOLL_START ->
+          new RagdollPackets.Start(
+              h,
+              r.readString(),
+              r.readString(),
+              r.readVarInt(),
+              r.readLong(),
+              Float.intBitsToFloat(r.readInt()),
+              Float.intBitsToFloat(r.readInt()),
+              Float.intBitsToFloat(r.readInt()),
+              Float.intBitsToFloat(r.readInt()),
+              Float.intBitsToFloat(r.readInt()),
+              Float.intBitsToFloat(r.readInt()),
+              r.readVarInt());
+      case RAGDOLL_STATE ->
+          new RagdollPackets.State(
+              h,
+              r.readString(),
+              r.readLong(),
+              Float.intBitsToFloat(r.readInt()),
+              Float.intBitsToFloat(r.readInt()),
+              Float.intBitsToFloat(r.readInt()),
+              Float.intBitsToFloat(r.readInt()));
+      case RAGDOLL_STOP ->
+          new RagdollPackets.Stop(h, r.readString(), r.readLong(), r.readVarInt());
       case RADIO_TUNE ->
           new RadioPackets.Tune(
               h, r.readLong(), r.readInt(), r.readVarInt(), r.readInt(), r.readInt());

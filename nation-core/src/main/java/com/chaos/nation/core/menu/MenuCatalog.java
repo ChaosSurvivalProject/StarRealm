@@ -312,6 +312,8 @@ public final class MenuCatalog {
         List.of(
             client("client.settings", "客户端设置", "打开画质/HUD/图形/光源设置面板", "open_settings"),
             client("client.hud", "显示/隐藏 HUD", "切换整套 HUD", "toggle_hud"),
+            client("client.tablist", "显示/隐藏 TAB 玩家列表", "关闭后按住 Tab 不再弹出玩家列表（本地即时生效，跨服一致）", "toggle_tablist"),
+            client("client.ragdoll", "显示/隐藏布娃娃物理", "关闭后受击不再播放物理倒地摆动（本地即时生效，跨服一致）", "toggle_ragdoll"),
             client("client.combat", "战斗模式", "一键收敛信息/聊天、突出性能/罗盘/小地图", "toggle_combat"),
             client("client.quality", "切换画质", "性能→平衡→高清→极致", "cycle_quality"),
             client("client.perf", "性能监控", "切换 FPS/Ping 显示", "toggle_perf"),

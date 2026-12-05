@@ -3,7 +3,10 @@
   "package": "com.chaos.nation.client.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
-    "MouseScrollMixin"
+    "MouseScrollMixin",
+    "TabListMixin",
+    "RagdollRenderStateMixin",
+    "RagdollEntityMixin"
   ],
   "injectors": {
     "defaultRequire": 1

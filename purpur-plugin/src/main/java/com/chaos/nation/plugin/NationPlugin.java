@@ -114,6 +114,8 @@ public final class NationPlugin extends JavaPlugin {
   private BukkitTask worldEventTask;
   /** PurpurFlow 双端信息流优化组件（合并自 purpurflow 工程）。 */
   private com.purpurflow.server.PurpurFlowBridge purpurFlow;
+  /** 布娃娃物理服务端权威组件（融合 ragdoll-reactions 工程，客户端表现/代理透传）。 */
+  private com.chaos.nation.plugin.ragdoll.RagdollBridge ragdoll;
   private final Set<Long> announcedWorldEvents = new HashSet<>();
   private final ProtocolCapability capability = new ProtocolCapability();
 
@@ -754,6 +756,17 @@ public final class NationPlugin extends JavaPlugin {
     purpurFlow = new com.purpurflow.server.PurpurFlowBridge(this);
     purpurFlow.enable();
 
+    // 布娃娃物理（融合 ragdoll-reactions 工程）：服务端权威判定 + 客户端表现 + 代理透传。
+    // 内嵌功能组件由本插件驱动；异常在桥接器内部安全降级，不影响主玩法。
+    ragdoll = new com.chaos.nation.plugin.ragdoll.RagdollBridge(this);
+    ragdoll.enable();
+    var ragdollCommand = getCommand("ragdoll");
+    if (ragdollCommand != null) {
+      var rc = new com.chaos.nation.plugin.ragdoll.RagdollCommand(ragdoll);
+      ragdollCommand.setExecutor(rc);
+      ragdollCommand.setTabCompleter(rc);
+    }
+
     // Purpur 专有能力检测并降级。
     capability.detect(getServer());
     getLogger()
@@ -769,6 +782,7 @@ public final class NationPlugin extends JavaPlugin {
   @Override
   public void onDisable() {
     if (purpurFlow != null) purpurFlow.disable();
+    if (ragdoll != null) ragdoll.disable();
     if (worldGen != null) worldGen.cancel(getServer().getConsoleSender());
     if (progression != null) progression.disable();
     if (deathManager != null) deathManager.disable();

@@ -35,6 +35,12 @@ public final class ClientSettings {
     // v2.7 客户端体验：战斗模式一键预设（一键收敛信息面板、突出性能/罗盘/小地图）。
     private boolean combatMode = false;
 
+    // v3.6 玩家列表(TAB)显示开关：纯客户端渲染偏好，按住 Tab 是否弹出玩家列表。
+    private boolean tabListEnabled = true;
+
+    // v3.7 布娃娃物理开关：纯客户端表现偏好，受击后是否播放物理倒地摆动。
+    private boolean ragdollEnabled = true;
+
     // --------------------------------------------------------------- 访问器
     public ClientQuality quality() { return quality; }
     public void quality(ClientQuality q) { this.quality = q == null ? this.quality : q; }
@@ -87,6 +93,18 @@ public final class ClientSettings {
     // --------------------------------------------------------------- 战斗模式
     public boolean combatMode() { return combatMode; }
     public void combatMode(boolean v) { this.combatMode = v; }
+
+    // --------------------------------------------------------------- 玩家列表(TAB)
+    public boolean tabListEnabled() { return tabListEnabled; }
+    public void tabListEnabled(boolean v) { this.tabListEnabled = v; }
+    /** 切换玩家列表显示，返回切换后的状态。 */
+    public boolean toggleTabList() { tabListEnabled = !tabListEnabled; return tabListEnabled; }
+
+    // --------------------------------------------------------------- 布娃娃物理
+    public boolean ragdollEnabled() { return ragdollEnabled; }
+    public void ragdollEnabled(boolean v) { this.ragdollEnabled = v; }
+    /** 切换布娃娃物理表现，返回切换后的状态。 */
+    public boolean toggleRagdoll() { ragdollEnabled = !ragdollEnabled; return ragdollEnabled; }
 
     /** 进入战斗模式前的 5 个 HUD 开关快照（内存态，不持久化）。 */
     private boolean[] combatBefore;
@@ -166,6 +184,8 @@ public final class ClientSettings {
         m.put("mobileLightTier", Integer.toString(mobileLightTier));
         m.put("favorites", String.join(",", favorites));
         m.put("combatMode", Boolean.toString(combatMode));
+        m.put("tabListEnabled", Boolean.toString(tabListEnabled));
+        m.put("ragdollEnabled", Boolean.toString(ragdollEnabled));
         StringBuilder sb = new StringBuilder("# StarRealm client settings\n");
         m.forEach((k, v) -> sb.append(k).append('=').append(v).append('\n'));
         return sb.toString();
@@ -205,6 +225,8 @@ public final class ClientSettings {
                         }
                     }
                     case "combatMode" -> combatMode = Boolean.parseBoolean(v);
+                    case "tabListEnabled" -> tabListEnabled = Boolean.parseBoolean(v);
+                    case "ragdollEnabled" -> ragdollEnabled = Boolean.parseBoolean(v);
                     default -> { /* 未知键忽略，向前兼容 */ }
                 }
             } catch (NumberFormatException ignored) {

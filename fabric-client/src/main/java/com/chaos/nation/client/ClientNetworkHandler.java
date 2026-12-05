@@ -134,6 +134,34 @@ public final class ClientNetworkHandler {
             byte[] frame = payload.frame();
             context.client().execute(() -> decodeGameplayFrame(frame));
         });
+        // 注册布娃娃物理 S2C payload（服务端权威判定 → 客户端本地 Verlet 表现）。
+        net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry.playS2C()
+                .register(com.chaos.nation.client.ragdoll.RagdollPayload.ID,
+                        com.chaos.nation.client.ragdoll.RagdollPayload.CODEC);
+        ClientPlayNetworking.registerGlobalReceiver(
+                com.chaos.nation.client.ragdoll.RagdollPayload.ID, (payload, context) -> {
+                    byte[] frame = payload.frame();
+                    context.client().execute(() -> decodeRagdollFrame(frame));
+                });
+    }
+
+    /** 解码布娃娃表现帧：Start/State/Stop 分别喂给本地状态机。损坏包静默丢弃。 */
+    private void decodeRagdollFrame(byte[] frame) {
+        try {
+            com.chaos.nation.protocol.PacketCodec codec =
+                    new com.chaos.nation.protocol.PacketCodec();
+            com.chaos.nation.protocol.Packet packet = codec.decode(frame);
+            var store = com.chaos.nation.client.ragdoll.RagdollBridge.store();
+            if (packet instanceof com.chaos.nation.protocol.packets.RagdollPackets.Start s) {
+                store.onStart(s);
+            } else if (packet instanceof com.chaos.nation.protocol.packets.RagdollPackets.State s) {
+                store.onState(s);
+            } else if (packet instanceof com.chaos.nation.protocol.packets.RagdollPackets.Stop s) {
+                store.onStop(s);
+            }
+        } catch (RuntimeException ignored) {
+            // 损坏/不兼容包忽略，绝不让客户端崩溃。
+        }
     }
 
     /** 解码五套玩法帧，按消息类型分发到对应存储。 */

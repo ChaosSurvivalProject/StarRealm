@@ -37,6 +37,8 @@ public final class StarRealmProxy {
     private final VelocityModBridge modBridge;
     private final VelocityExpeditionBridge expeditionBridge;
     private final VelocityMarketBridge marketBridge;
+    /** 布娃娃物理代理侧透传组件（融合 ragdoll-reactions 工程）。 */
+    private final VelocityRagdollBridge ragdollBridge;
     /** PurpurFlow 代理侧跨服状态补偿组件（合并自 purpurflow 工程）。 */
     private final com.purpurflow.velocity.VelocityFlowPlugin flowPlugin;
 
@@ -49,6 +51,7 @@ public final class StarRealmProxy {
         this.modBridge = new VelocityModBridge(server, logger);
         this.expeditionBridge = new VelocityExpeditionBridge(server, logger);
         this.marketBridge = new VelocityMarketBridge(server, logger);
+        this.ragdollBridge = new VelocityRagdollBridge(server, logger);
         this.flowPlugin = new com.purpurflow.velocity.VelocityFlowPlugin(server, logger, this);
     }
 
@@ -59,13 +62,16 @@ public final class StarRealmProxy {
         server.getChannelRegistrar().register(VelocityModBridge.MOD_CHANNEL);
         server.getChannelRegistrar().register(VelocityExpeditionBridge.CHANNEL);
         server.getChannelRegistrar().register(VelocityMarketBridge.CHANNEL);
+        // 布娃娃物理：注册 starrealm:ragdoll 通道，保证后端下发的表现帧能透传到跨服客户端。
+        server.getChannelRegistrar().register(VelocityRagdollBridge.RAGDOLL_CHANNEL);
         server.getEventManager().register(this, chatBridge);
         server.getEventManager().register(this, modBridge);
         server.getEventManager().register(this, expeditionBridge);
         server.getEventManager().register(this, marketBridge);
+        server.getEventManager().register(this, ragdollBridge);
         // PurpurFlow 代理侧：注册 purpurflow:main 通道 + 跨服/重连状态补偿（旁路观察，不影响原生帧流）。
         flowPlugin.onProxyInitialization();
-        logger.info("[StarRealm] 跨服桥已启用（状态桥 + 聊天 + 模组去重 + 远征撮合 + 统一市场行情 + PurpurFlow补偿），通道={}/{}/{}/{}/{}, 数据目录={}",
+        logger.info("[StarRealm] 跨服桥已启用（状态桥 + 聊天 + 模组去重 + 远征撮合 + 统一市场行情 + 布娃娃透传 + PurpurFlow补偿），通道={}/{}/{}/{}/{}, 数据目录={}",
                 CHANNEL.getId(), VelocityChatBridge.CHAT_CHANNEL.getId(),
                 VelocityModBridge.MOD_CHANNEL.getId(), VelocityExpeditionBridge.CHANNEL.getId(),
                 VelocityMarketBridge.CHANNEL.getId(), dataDirectory);
@@ -92,11 +98,13 @@ public final class StarRealmProxy {
         server.getChannelRegistrar().unregister(VelocityModBridge.MOD_CHANNEL);
         server.getChannelRegistrar().unregister(VelocityExpeditionBridge.CHANNEL);
         server.getChannelRegistrar().unregister(VelocityMarketBridge.CHANNEL);
-        logger.info("[StarRealm] 跨服桥已关闭，状态 {} 条，聊天 {} 条（去重 {}），模组转发 {} 条，远征撮合 {} 场，市场行情 {} 条（丢弃旧报 {}）",
+        server.getChannelRegistrar().unregister(VelocityRagdollBridge.RAGDOLL_CHANNEL);
+        logger.info("[StarRealm] 跨服桥已关闭，状态 {} 条，聊天 {} 条（去重 {}），模组转发 {} 条，远征撮合 {} 场，市场行情 {} 条（丢弃旧报 {}），布娃娃透传 {} 帧",
                 registry.forwardedCount(), chatBridge.router().forwardedCount(),
                 chatBridge.router().droppedDuplicates(), modBridge.registry().relayCount(),
-                expeditionBridge.matchesMade(), marketBridge.board().mergeCount(),
-                marketBridge.board().staleDropped());
+                expeditionBridge.matchesMade(),                 marketBridge.board().mergeCount(),
+                marketBridge.board().staleDropped(),
+                ragdollBridge.forwardedCount());
     }
 
     /** 供后端插件消息处理器调用：合并状态并返回是否应继续转发。 */

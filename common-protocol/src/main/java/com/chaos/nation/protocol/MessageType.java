@@ -49,6 +49,10 @@ public enum MessageType {
   EXPEDITION_SIGNUP(0x6C),
   EXPEDITION_MATCH(0x6D),
   EXPEDITION_STATE(0x6E),
+  // 布娃娃物理消息族（0x4B-0x4D）：融合 ragdoll-reactions 后新增，服务端权威判定、客户端表现、代理透传。
+  RAGDOLL_START(0x4B),
+  RAGDOLL_STATE(0x4C),
+  RAGDOLL_STOP(0x4D),
   // 电台控制面消息族（0x40-0x47）：仅走现有 MC 连接，音频帧绝不进入本协议。
   RADIO_TUNE(0x40),
   RADIO_SUBSCRIBE(0x41),
