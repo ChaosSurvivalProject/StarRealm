@@ -39,6 +39,8 @@ public final class StarRealmProxy {
     private final VelocityMarketBridge marketBridge;
     /** 布娃娃物理代理侧透传组件（融合 ragdoll-reactions 工程）。 */
     private final VelocityRagdollBridge ragdollBridge;
+    /** 鲸鲸宠物代理侧透传 + VC端兑换码账本组件（内置大肥鱼 Q 版宠物）。 */
+    private final VelocityWhaleBridge whaleBridge;
     /** PurpurFlow 代理侧跨服状态补偿组件（合并自 purpurflow 工程）。 */
     private final com.purpurflow.velocity.VelocityFlowPlugin flowPlugin;
 
@@ -52,6 +54,8 @@ public final class StarRealmProxy {
         this.expeditionBridge = new VelocityExpeditionBridge(server, logger);
         this.marketBridge = new VelocityMarketBridge(server, logger);
         this.ragdollBridge = new VelocityRagdollBridge(server, logger);
+        // 鲸鲸：VC 端兑换码账本目录 plugins/starrealm/whale/codes，每日 8 枚。
+        this.whaleBridge = new VelocityWhaleBridge(server, logger, dataDirectory, 8);
         this.flowPlugin = new com.purpurflow.velocity.VelocityFlowPlugin(server, logger, this);
     }
 
@@ -64,11 +68,15 @@ public final class StarRealmProxy {
         server.getChannelRegistrar().register(VelocityMarketBridge.CHANNEL);
         // 布娃娃物理：注册 starrealm:ragdoll 通道，保证后端下发的表现帧能透传到跨服客户端。
         server.getChannelRegistrar().register(VelocityRagdollBridge.RAGDOLL_CHANNEL);
+        // 鲸鲸宠物：注册 starrealm:whale 透传通道 + 初始化 VC 端兑换码账本。
+        server.getChannelRegistrar().register(VelocityWhaleBridge.WHALE_CHANNEL);
+        whaleBridge.init();
         server.getEventManager().register(this, chatBridge);
         server.getEventManager().register(this, modBridge);
         server.getEventManager().register(this, expeditionBridge);
         server.getEventManager().register(this, marketBridge);
         server.getEventManager().register(this, ragdollBridge);
+        server.getEventManager().register(this, whaleBridge);
         // PurpurFlow 代理侧：注册 purpurflow:main 通道 + 跨服/重连状态补偿（旁路观察，不影响原生帧流）。
         flowPlugin.onProxyInitialization();
         logger.info("[StarRealm] 跨服桥已启用（状态桥 + 聊天 + 模组去重 + 远征撮合 + 统一市场行情 + 布娃娃透传 + PurpurFlow补偿），通道={}/{}/{}/{}/{}, 数据目录={}",
@@ -99,12 +107,13 @@ public final class StarRealmProxy {
         server.getChannelRegistrar().unregister(VelocityExpeditionBridge.CHANNEL);
         server.getChannelRegistrar().unregister(VelocityMarketBridge.CHANNEL);
         server.getChannelRegistrar().unregister(VelocityRagdollBridge.RAGDOLL_CHANNEL);
-        logger.info("[StarRealm] 跨服桥已关闭，状态 {} 条，聊天 {} 条（去重 {}），模组转发 {} 条，远征撮合 {} 场，市场行情 {} 条（丢弃旧报 {}），布娃娃透传 {} 帧",
+        server.getChannelRegistrar().unregister(VelocityWhaleBridge.WHALE_CHANNEL);
+        logger.info("[StarRealm] 跨服桥已关闭，状态 {} 条，聊天 {} 条（去重 {}），模组转发 {} 条，远征撮合 {} 场，市场行情 {} 条（丢弃旧报 {}），布娃娃透传 {} 帧，鲸鲸透传 {} 帧",
                 registry.forwardedCount(), chatBridge.router().forwardedCount(),
                 chatBridge.router().droppedDuplicates(), modBridge.registry().relayCount(),
                 expeditionBridge.matchesMade(),                 marketBridge.board().mergeCount(),
                 marketBridge.board().staleDropped(),
-                ragdollBridge.forwardedCount());
+                ragdollBridge.forwardedCount(), whaleBridge.forwardedCount());
     }
 
     /** 供后端插件消息处理器调用：合并状态并返回是否应继续转发。 */

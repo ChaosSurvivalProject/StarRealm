@@ -41,6 +41,9 @@ public final class ClientSettings {
     // v3.7 布娃娃物理开关：纯客户端表现偏好，受击后是否播放物理倒地摆动。
     private boolean ragdollEnabled = true;
 
+    // v3.8 鲸鲸宠物开关：纯客户端表现偏好，是否渲染鲸鲸（兑换/好感度由服务端权威）。
+    private boolean whaleEnabled = true;
+
     // --------------------------------------------------------------- 访问器
     public ClientQuality quality() { return quality; }
     public void quality(ClientQuality q) { this.quality = q == null ? this.quality : q; }
@@ -105,6 +108,12 @@ public final class ClientSettings {
     public void ragdollEnabled(boolean v) { this.ragdollEnabled = v; }
     /** 切换布娃娃物理表现，返回切换后的状态。 */
     public boolean toggleRagdoll() { ragdollEnabled = !ragdollEnabled; return ragdollEnabled; }
+
+    // --------------------------------------------------------------- 鲸鲸宠物
+    public boolean whaleEnabled() { return whaleEnabled; }
+    public void whaleEnabled(boolean v) { this.whaleEnabled = v; }
+    /** 切换鲸鲸表现，返回切换后的状态。 */
+    public boolean toggleWhale() { whaleEnabled = !whaleEnabled; return whaleEnabled; }
 
     /** 进入战斗模式前的 5 个 HUD 开关快照（内存态，不持久化）。 */
     private boolean[] combatBefore;
@@ -186,6 +195,7 @@ public final class ClientSettings {
         m.put("combatMode", Boolean.toString(combatMode));
         m.put("tabListEnabled", Boolean.toString(tabListEnabled));
         m.put("ragdollEnabled", Boolean.toString(ragdollEnabled));
+        m.put("whaleEnabled", Boolean.toString(whaleEnabled));
         StringBuilder sb = new StringBuilder("# StarRealm client settings\n");
         m.forEach((k, v) -> sb.append(k).append('=').append(v).append('\n'));
         return sb.toString();
@@ -227,6 +237,7 @@ public final class ClientSettings {
                     case "combatMode" -> combatMode = Boolean.parseBoolean(v);
                     case "tabListEnabled" -> tabListEnabled = Boolean.parseBoolean(v);
                     case "ragdollEnabled" -> ragdollEnabled = Boolean.parseBoolean(v);
+                    case "whaleEnabled" -> whaleEnabled = Boolean.parseBoolean(v);
                     default -> { /* 未知键忽略，向前兼容 */ }
                 }
             } catch (NumberFormatException ignored) {

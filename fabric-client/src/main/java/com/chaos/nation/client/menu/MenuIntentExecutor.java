@@ -87,6 +87,11 @@ public final class MenuIntentExecutor implements GlobalMenuScreen.IntentHandler 
                 System.out.println("[StarRealm] 布娃娃物理 " + (on ? "开启" : "关闭"));
                 commit();
             }
+            case "toggle_whale" -> {
+                boolean on = settings.toggleWhale();
+                System.out.println("[StarRealm] 鲸鲸宠物表现 " + (on ? "开启" : "关闭"));
+                commit();
+            }
             case "toggle_combat" -> {
                 boolean on = settings.toggleCombatMode();
                 ctx.hudStore().syncFromSettings();

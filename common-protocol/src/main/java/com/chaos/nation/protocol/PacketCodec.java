@@ -25,6 +25,7 @@ import com.chaos.nation.protocol.packets.RadioPackets;
 import com.chaos.nation.protocol.packets.RagdollPackets;
 import com.chaos.nation.protocol.packets.SeasonPackets;
 import com.chaos.nation.protocol.packets.SiegePackets;
+import com.chaos.nation.protocol.packets.WhalePackets;
 
 /**
  * 版本化包编解码：公共头 + 消息 ID + 负载 + 扩展块。 帧格式：[varint payloadLen][payload]，payload = [varint
@@ -391,6 +392,47 @@ public final class PacketCodec {
       w.writeString(q.playerUuid());
       w.writeLong(q.seq());
       w.writeVarInt(q.reason());
+    } else if (packet instanceof WhalePackets.State q) {
+      w.writeString(q.playerUuid());
+      w.writeString(q.playerName() == null ? "" : q.playerName());
+      w.writeBoolean(q.owned());
+      w.writeVarInt(q.affection());
+      w.writeVarInt(q.level());
+      w.writeVarInt(q.emotion());
+      w.writeVarInt(q.action());
+      w.writeInt(Float.floatToIntBits(q.posX()));
+      w.writeInt(Float.floatToIntBits(q.posY()));
+      w.writeInt(Float.floatToIntBits(q.posZ()));
+      w.writeInt(Float.floatToIntBits(q.yaw()));
+      w.writeLong(q.bondedAtUtc());
+      w.writeLong(q.version());
+    } else if (packet instanceof WhalePackets.Emote q) {
+      w.writeString(q.playerUuid());
+      w.writeVarInt(q.emotion());
+      w.writeVarInt(q.action());
+      w.writeLong(q.seq());
+    } else if (packet instanceof WhalePackets.Speak q) {
+      w.writeString(q.playerUuid());
+      w.writeString(q.text());
+      w.writeVarInt(q.emotion());
+      w.writeLong(q.seq());
+    } else if (packet instanceof WhalePackets.RedeemRequest q) {
+      w.writeString(q.playerUuid());
+      w.writeString(q.playerName());
+      w.writeString(q.code());
+    } else if (packet instanceof WhalePackets.RedeemResult q) {
+      w.writeString(q.playerUuid());
+      w.writeVarInt(q.result());
+      w.writeString(q.message());
+    } else if (packet instanceof WhalePackets.FeedRequest q) {
+      w.writeString(q.playerUuid());
+      w.writeVarInt(q.foodOrdinal());
+    } else if (packet instanceof WhalePackets.FeedResult q) {
+      w.writeString(q.playerUuid());
+      w.writeVarInt(q.result());
+      w.writeVarInt(q.affection());
+      w.writeVarInt(q.level());
+      w.writeString(q.message());
     } else if (packet instanceof RadioPackets.Tune q) {
       w.writeLong(q.stationId());
       w.writeInt(q.frequencyKhz());
@@ -723,8 +765,35 @@ public final class PacketCodec {
               Float.intBitsToFloat(r.readInt()),
               Float.intBitsToFloat(r.readInt()),
               Float.intBitsToFloat(r.readInt()));
-      case RAGDOLL_STOP ->
-          new RagdollPackets.Stop(h, r.readString(), r.readLong(), r.readVarInt());
+      case RAGDOLL_STOP -> new RagdollPackets.Stop(h, r.readString(), r.readLong(), r.readVarInt());
+      case WHALE_STATE ->
+          new WhalePackets.State(
+              h,
+              r.readString(),
+              r.readString(),
+              r.readBoolean(),
+              r.readVarInt(),
+              r.readVarInt(),
+              r.readVarInt(),
+              r.readVarInt(),
+              Float.intBitsToFloat(r.readInt()),
+              Float.intBitsToFloat(r.readInt()),
+              Float.intBitsToFloat(r.readInt()),
+              Float.intBitsToFloat(r.readInt()),
+              r.readLong(),
+              r.readLong());
+      case WHALE_EMOTE ->
+          new WhalePackets.Emote(h, r.readString(), r.readVarInt(), r.readVarInt(), r.readLong());
+      case WHALE_SPEAK ->
+          new WhalePackets.Speak(h, r.readString(), r.readString(), r.readVarInt(), r.readLong());
+      case WHALE_REDEEM_REQUEST ->
+          new WhalePackets.RedeemRequest(h, r.readString(), r.readString(), r.readString());
+      case WHALE_REDEEM_RESULT ->
+          new WhalePackets.RedeemResult(h, r.readString(), r.readVarInt(), r.readString());
+      case WHALE_FEED_REQUEST -> new WhalePackets.FeedRequest(h, r.readString(), r.readVarInt());
+      case WHALE_FEED_RESULT ->
+          new WhalePackets.FeedResult(
+              h, r.readString(), r.readVarInt(), r.readVarInt(), r.readVarInt(), r.readString());
       case RADIO_TUNE ->
           new RadioPackets.Tune(
               h, r.readLong(), r.readInt(), r.readVarInt(), r.readInt(), r.readInt());

@@ -6,7 +6,8 @@
     "MouseScrollMixin",
     "TabListMixin",
     "RagdollRenderStateMixin",
-    "RagdollEntityMixin"
+    "RagdollEntityMixin",
+    "WhaleCameraMixin"
   ],
   "injectors": {
     "defaultRequire": 1

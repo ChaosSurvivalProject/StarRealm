@@ -53,6 +53,14 @@ public enum MessageType {
   RAGDOLL_START(0x4B),
   RAGDOLL_STATE(0x4C),
   RAGDOLL_STOP(0x4D),
+  // 鲸鲸宠物消息族（0x4E-0x54）：大肥鱼 Q 版宠物，服务端权威状态/好感度/情感，客户端表现，代理透传；跨服数据库同步。
+  WHALE_STATE(0x4E),
+  WHALE_EMOTE(0x4F),
+  WHALE_SPEAK(0x50),
+  WHALE_REDEEM_REQUEST(0x51),
+  WHALE_REDEEM_RESULT(0x52),
+  WHALE_FEED_REQUEST(0x53),
+  WHALE_FEED_RESULT(0x54),
   // 电台控制面消息族（0x40-0x47）：仅走现有 MC 连接，音频帧绝不进入本协议。
   RADIO_TUNE(0x40),
   RADIO_SUBSCRIBE(0x41),
