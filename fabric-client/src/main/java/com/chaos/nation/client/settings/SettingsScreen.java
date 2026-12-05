@@ -45,6 +45,8 @@ public final class SettingsScreen extends Screen {
 
     private final ClientSettings settings;
     private final Consumer<ClientSettings> onChange;
+    /** 打开 HUD 布局编辑器的回调（由入口注入，避免本屏幕持有 Minecraft 状态）。 */
+    private final Runnable openHudLayout;
     private final List<SettingItem> items = new ArrayList<>();
     private final Map<ButtonWidget, SettingItem> buttons = new HashMap<>();
 
@@ -52,10 +54,12 @@ public final class SettingsScreen extends Screen {
     private int rowsPerPage = 1;
     private int panelX, panelY, panelW, panelH;
 
-    public SettingsScreen(ClientSettings settings, Consumer<ClientSettings> onChange) {
+    public SettingsScreen(ClientSettings settings, Consumer<ClientSettings> onChange,
+                          Runnable openHudLayout) {
         super(Text.literal("StarRealm 客户端设置"));
         this.settings = settings;
         this.onChange = onChange;
+        this.openHudLayout = openHudLayout;
         buildItems();
     }
 
@@ -64,7 +68,9 @@ public final class SettingsScreen extends Screen {
                 () -> { settings.cycleQuality(); commit(); }, false));
         items.add(item(() -> "布局：" + settings.layout().display(),
                 () -> { settings.cycleLayout(); commit(); }, false));
-        items.add(item(() -> "地图缩放：" + settings.zoom(),
+        items.add(item(() -> "HUD 位置：拖动自定义", () -> openHudLayout.run(), false));
+        items.add(item(() -> "重置 HUD 位置" + (settings.hasHudPositions() ? "（已自定义）" : ""),
+                () -> { settings.clearHudPositions(); commit(); }, false));        items.add(item(() -> "地图缩放：" + settings.zoom(),
                 () -> { settings.zoom(settings.zoom() >= 5 ? 1 : settings.zoom() + 1); commit(); }, false));
         items.add(item(() -> "性能监控(FPS/Ping)：" + onOff(settings.showPerf()),
                 () -> { settings.showPerf(!settings.showPerf()); commit(); }, false));

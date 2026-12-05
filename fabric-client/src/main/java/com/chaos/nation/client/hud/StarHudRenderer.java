@@ -81,9 +81,9 @@ public final class StarHudRenderer {
         ClientQuality quality = store.quality();
         int glass = quality.glassQuality();
 
-        // 2. 统一布局解析（纯函数，保证无重叠）。
-        HudLayout.Result layout = store.hud().arrange(
-                context.getScaledWindowWidth(), context.getScaledWindowHeight(), store.layoutSpecs());
+        // 2. 统一布局解析（纯函数，保证无重叠；带手动摆放的元素按玩家拖动的位置定位）。
+        HudLayout.Result layout = store.arrange(
+                context.getScaledWindowWidth(), context.getScaledWindowHeight());
         // v2.6.1 修复：此前这里每帧打印冲突日志造成刷屏。HudLayout 已在小屏自适应缩放，
         // 冲突属于极端情况，这里不再刷屏；布局层已保证放不下的元素进入 dropped。
 

@@ -1,5 +1,6 @@
 package com.chaos.nation.client.settings;
 
+import com.chaos.nation.core.hud.HudPin;
 import org.junit.jupiter.api.Test;
 
 import java.util.concurrent.atomic.AtomicLong;
@@ -126,6 +127,46 @@ class ClientSettingsTest {
         assertTrue(loaded.combatMode());
         assertEquals(2, loaded.favorites().size());
         assertTrue(loaded.favorites().contains("f.create"));
+    }
+
+    @Test
+    void hudPositionsRoundTripAndReset() {
+        ClientSettings s = new ClientSettings();
+        assertFalse(s.hasHudPositions());
+        assertNull(s.hudPosition("minimap"));
+        s.hudPosition("minimap", HudPin.of(0.25, 0.5));
+        s.hudPosition("info", HudPin.of(1.0, 0.0));
+        assertTrue(s.hasHudPositions());
+        assertEquals(0.25, s.hudPosition("minimap").xRatio(), 1e-9);
+
+        ClientSettings loaded = new ClientSettings();
+        loaded.load(s.serialize());
+        assertEquals(2, loaded.hudPositions().size());
+        assertEquals(0.5, loaded.hudPosition("minimap").yRatio(), 1e-9);
+        assertEquals(1.0, loaded.hudPosition("info").xRatio(), 1e-9);
+
+        loaded.hudPosition("minimap", null);
+        assertNull(loaded.hudPosition("minimap"), "单项复位回自动布局");
+        assertEquals(1, loaded.clearHudPositions());
+        assertFalse(loaded.hasHudPositions());
+    }
+
+    @Test
+    void corruptHudPositionLinesAreIgnored() {
+        ClientSettings s = new ClientSettings();
+        s.load("hudPos.minimap=oops\nhudPos.info=0.5,0.5\nhudPos.=0.1,0.1\n");
+        assertNull(s.hudPosition("minimap"));
+        assertNotNull(s.hudPosition("info"));
+        assertEquals(1, s.hudPositions().size());
+    }
+
+    @Test
+    void hudPositionsSerializeInStableOrder() {
+        ClientSettings s = new ClientSettings();
+        s.hudPosition("status", HudPin.of(0.1, 0.2));
+        s.hudPosition("chat", HudPin.of(0.3, 0.4));
+        String text = s.serialize();
+        assertTrue(text.indexOf("hudPos.chat=") < text.indexOf("hudPos.status="), "按 id 稳定排序");
     }
 
     @Test

@@ -1,7 +1,11 @@
 package com.chaos.nation.client.settings;
 
+import com.chaos.nation.core.hud.HudPin;
+
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.TreeMap;
 
 /**
  * 客户端本地偏好聚合（纯 Java，可单测，可序列化为键=值文本持久化）。
@@ -10,6 +14,9 @@ import java.util.Map;
  * {@code key=value} 行格式，避免引入 JSON 依赖，便于在本地 config 目录落盘。</p>
  */
 public final class ClientSettings {
+    /** 手动摆放位置的键前缀：{@code hudPos.<元素id>=x,y}。 */
+    private static final String HUD_POS_PREFIX = "hudPos.";
+
     private ClientQuality quality = ClientQuality.BALANCED;
     private LayoutPreset layout = LayoutPreset.STANDARD;
     private boolean showInfo = true;
@@ -34,6 +41,14 @@ public final class ClientSettings {
 
     // v2.7 客户端体验：战斗模式一键预设（一键收敛信息面板、突出性能/罗盘/小地图）。
     private boolean combatMode = false;
+
+    /**
+     * v2.8.0 HUD 自定义布局：元素 id → 手动摆放比例。
+     *
+     * <p>缺失表示该元素跟随 {@link LayoutPreset} 的自动堆叠；有值则按比例定位（见 HudPin）。
+     * 用 TreeMap 保证序列化顺序稳定，便于 diff。</p>
+     */
+    private final Map<String, HudPin> hudPositions = new TreeMap<>();
 
     // --------------------------------------------------------------- 访问器
     public ClientQuality quality() { return quality; }
@@ -87,6 +102,36 @@ public final class ClientSettings {
     // --------------------------------------------------------------- 战斗模式
     public boolean combatMode() { return combatMode; }
     public void combatMode(boolean v) { this.combatMode = v; }
+
+    // --------------------------------------------------------------- HUD 自定义布局
+    /** 全部手动摆放位置（只读，按元素 id 排序）。 */
+    public Map<String, HudPin> hudPositions() {
+        return Collections.unmodifiableMap(new TreeMap<>(hudPositions));
+    }
+
+    /** 单个元素的手动位置；null 表示跟随自动布局。 */
+    public HudPin hudPosition(String id) {
+        return id == null ? null : hudPositions.get(id);
+    }
+
+    /** 设定单个元素位置；传 null 复位为自动布局。 */
+    public void hudPosition(String id, HudPin pin) {
+        if (id == null || id.isBlank()) return;
+        if (pin == null) {
+            hudPositions.remove(id);
+        } else {
+            hudPositions.put(id, pin);
+        }
+    }
+
+    public boolean hasHudPositions() { return !hudPositions.isEmpty(); }
+
+    /** 复位全部元素位置，回到自动布局。返回被清除的条目数。 */
+    public int clearHudPositions() {
+        int removed = hudPositions.size();
+        hudPositions.clear();
+        return removed;
+    }
 
     /** 进入战斗模式前的 5 个 HUD 开关快照（内存态，不持久化）。 */
     private boolean[] combatBefore;
@@ -166,6 +211,8 @@ public final class ClientSettings {
         m.put("mobileLightTier", Integer.toString(mobileLightTier));
         m.put("favorites", String.join(",", favorites));
         m.put("combatMode", Boolean.toString(combatMode));
+        // HUD 手动位置：hudPos.<id>=x,y（TreeMap 保证按 id 稳定排序）。
+        hudPositions.forEach((id, pin) -> m.put(HUD_POS_PREFIX + id, pin.serialize()));
         StringBuilder sb = new StringBuilder("# StarRealm client settings\n");
         m.forEach((k, v) -> sb.append(k).append('=').append(v).append('\n'));
         return sb.toString();
@@ -174,6 +221,8 @@ public final class ClientSettings {
     /** 从键=值文本加载；缺失/非法项保留默认值，绝不抛异常。 */
     public void load(String text) {
         if (text == null || text.isBlank()) return;
+        // 全量加载语义：先清空手动位置，避免二次 load 残留旧坐标。
+        hudPositions.clear();
         for (String raw : text.split("\\R")) {
             String line = raw.trim();
             if (line.isEmpty() || line.startsWith("#")) continue;
@@ -205,7 +254,14 @@ public final class ClientSettings {
                         }
                     }
                     case "combatMode" -> combatMode = Boolean.parseBoolean(v);
-                    default -> { /* 未知键忽略，向前兼容 */ }
+                    default -> {
+                        // v2.8.0：HUD 手动位置，键形如 hudPos.minimap；其它未知键忽略（向前兼容）。
+                        if (k.startsWith(HUD_POS_PREFIX)) {
+                            HudPin pin = HudPin.parse(v);
+                            String id = k.substring(HUD_POS_PREFIX.length());
+                            if (pin != null && !id.isBlank()) hudPositions.put(id, pin);
+                        }
+                    }
                 }
             } catch (NumberFormatException ignored) {
                 // 单项损坏不影响其他偏好。

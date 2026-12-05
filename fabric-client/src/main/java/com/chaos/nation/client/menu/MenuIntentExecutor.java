@@ -26,6 +26,8 @@ public final class MenuIntentExecutor implements GlobalMenuScreen.IntentHandler 
         ClientSettingsStore settingsStore();
         RedrawThrottle throttle();
         Consumer<ClientSettings> changeCallback();
+        /** 打开 HUD 布局编辑器（拖动自定义位置）。 */
+        void openHudLayoutEditor();
     }
 
     private final Context ctx;
@@ -69,9 +71,11 @@ public final class MenuIntentExecutor implements GlobalMenuScreen.IntentHandler 
         switch (action) {
             case "open_settings" -> {
                 if (client.currentScreen == null) {
-                    client.setScreen(new SettingsScreen(settings, ctx.changeCallback()));
+                    client.setScreen(new SettingsScreen(settings, ctx.changeCallback(),
+                            ctx::openHudLayoutEditor));
                 }
             }
+            case "hud_layout" -> ctx.openHudLayoutEditor();
             case "toggle_hud" -> {
                 settings.hudEnabled(!settings.hudEnabled());
                 commit();

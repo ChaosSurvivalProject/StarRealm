@@ -1,7 +1,10 @@
 package com.chaos.nation.client.hud;
 
+import com.chaos.nation.client.settings.ClientSettings;
 import com.chaos.nation.core.hud.HudAnchor;
+import com.chaos.nation.core.hud.HudElementSpec;
 import com.chaos.nation.core.hud.HudLayout;
+import com.chaos.nation.core.hud.HudPin;
 import com.chaos.nation.protocol.ErrorCode;
 import com.chaos.nation.protocol.MessageHeader;
 import com.chaos.nation.protocol.MessageType;
@@ -93,6 +96,41 @@ class HudClientStoreTest {
         assertFalse(r.has("chat"));
         assertTrue(r.has("minimap"));
         assertTrue(r.clean());
+    }
+
+    @Test
+    void manualPositionOverridesAutoLayout() {
+        ClientSettings settings = new ClientSettings();
+        settings.hudPosition("minimap", HudPin.of(0.5, 0.5));
+        HudClientStore store = new HudClientStore();
+        store.bindSettings(settings);
+        HudLayout.Result r = store.arrange(1280, 720);
+        assertTrue(r.rect("minimap").x() > 100, "小地图不再贴左上角");
+        assertTrue(r.rect("minimap").within(1280, 720));
+        assertTrue(r.clean());
+    }
+
+    @Test
+    void layoutEditingForcesAllElementsVisible() {
+        ClientSettings settings = new ClientSettings();
+        settings.showInfo(false);
+        settings.showChat(false);
+        settings.showPerf(false);
+        settings.hudEnabled(false);
+        HudClientStore store = new HudClientStore();
+        store.bindSettings(settings);
+        assertFalse(store.enabled());
+
+        store.setLayoutEditing(true);
+        assertTrue(store.enabled(), "编辑模式忽略整套 HUD 开关");
+        assertTrue(store.showInfo());
+        assertTrue(store.showPerf());
+        assertTrue(store.layoutSpecs().stream().allMatch(HudElementSpec::enabled));
+        assertTrue(store.arrange(1280, 720).has("perf"));
+
+        store.setLayoutEditing(false);
+        assertFalse(store.showInfo(), "退出编辑后恢复用户开关");
+        assertFalse(store.layoutSpecs().stream().allMatch(HudElementSpec::enabled));
     }
 
     @Test

@@ -13,6 +13,7 @@
   "key.starrealm.toggle_mobile_lights": "Toggle Mobile Lights (Torch/Glowing Entities)",
   "key.starrealm.open_menu": "Open Global Menu (click to act)",
   "key.starrealm.toggle_combat": "Combat Mode (one-click HUD preset)",
+  "key.starrealm.hud_layout": "Edit HUD Layout (drag elements)",
   "category.starrealm.hud": "StarRealm HUD",
   "category.starrealm.map": "StarRealm Map",
   "screen.starrealm.markers": "Waypoint Manager",

@@ -2,6 +2,7 @@ package com.chaos.nation.core.hud;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 
 /**
  * HUD 领域门面：把时钟/历法/罗盘/布局/动画统一编排，供客户端适配层一行调用。
@@ -60,6 +61,15 @@ public final class HudService {
   public HudLayout.Result arrange(
       int screenWidth, int screenHeight, Collection<HudElementSpec> specs) {
     return layout.resolve(screenWidth, screenHeight, specs);
+  }
+
+  /** 解析布局并应用玩家手动摆放的位置（无 pin 的元素照旧自动堆叠）。 */
+  public HudLayout.Result arrange(
+      int screenWidth,
+      int screenHeight,
+      Collection<HudElementSpec> specs,
+      Map<String, HudPin> pins) {
+    return layout.resolve(screenWidth, screenHeight, specs, pins);
   }
 
   /** 触发一个通知动画（自动互斥，同组旧动画被抢占）。 */

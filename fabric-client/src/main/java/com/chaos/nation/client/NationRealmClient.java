@@ -88,6 +88,10 @@ public final class NationRealmClient implements ClientModInitializer {
     public static final KeyBinding TOGGLE_COMBAT = new KeyBinding(
             "key.starrealm.toggle_combat", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_C,
             KeyCategories.HUD);
+    /** K 键：HUD 布局编辑（拖动各元素位置）。 */
+    public static final KeyBinding EDIT_HUD_LAYOUT = new KeyBinding(
+            "key.starrealm.hud_layout", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_K,
+            KeyCategories.HUD);
 
     @Override
     public void onInitializeClient() {
@@ -104,6 +108,7 @@ public final class NationRealmClient implements ClientModInitializer {
         KeyBindingHelper.registerKeyBinding(TOGGLE_MOBILE_LIGHTS);
         KeyBindingHelper.registerKeyBinding(OPEN_MENU);
         KeyBindingHelper.registerKeyBinding(TOGGLE_COMBAT);
+        KeyBindingHelper.registerKeyBinding(EDIT_HUD_LAYOUT);
         network.register();
 
         // PurpurFlow 信息流优化：注册 purpurflow:main 通道、握手与本地镜像（无界面，不影响地图/HUD）。
@@ -166,6 +171,16 @@ public final class NationRealmClient implements ClientModInitializer {
         };
         ScrollBridge.install(settings, store, applySettings);
 
+        // v2.8.0：HUD 自定义布局。编辑器里用同一个渲染器画预览（所见即所得），
+        // 因此主 HUD 回调在编辑器打开时让位，避免同一帧画两遍。
+        final com.chaos.nation.client.hud.HudLayoutEditorScreen.Preview hudPreview =
+                (context, deltaMs) -> com.chaos.nation.client.hud.StarHudRenderer.render(
+                        context, hudStore, SimpleMinimapClient.session(), overlay,
+                        network.chat(), network.gameplay(), stats, throttle, deltaMs);
+        final Runnable openHudEditor = () -> mc.setScreen(
+                new com.chaos.nation.client.hud.HudLayoutEditorScreen(
+                        settings, applySettings, hudStore, hudPreview));
+
         // v2.6.0：全局菜单意图执行器（命令直发服务端 + 客户端动作复用设置逻辑）。
         com.chaos.nation.client.menu.MenuIntentExecutor menuExecutor =
                 new com.chaos.nation.client.menu.MenuIntentExecutor(
@@ -180,6 +195,9 @@ public final class NationRealmClient implements ClientModInitializer {
                             @Override public java.util.function.Consumer<ClientSettings> changeCallback() {
                                 return applySettings;
                             }
+                            @Override public void openHudLayoutEditor() {
+                                openHudEditor.run();
+                            }
                         });
 
         // 统一 HUD 渲染入口：单一回调，磨砂玻璃面板 + 画质分级 + 分时重绘。
@@ -193,6 +211,10 @@ public final class NationRealmClient implements ClientModInitializer {
             net.minecraft.client.MinecraftClient hudClient = net.minecraft.client.MinecraftClient.getInstance();
             graphics.onFrame(stats.fps(),
                     hudClient.world == null ? 6000L : hudClient.world.getTime());
+            // 布局编辑器自绘预览，这里让位，避免同一帧把 HUD 画两遍（统计仍照常更新）。
+            if (mc.currentScreen instanceof com.chaos.nation.client.hud.HudLayoutEditorScreen) {
+                return;
+            }
             com.chaos.nation.client.hud.StarHudRenderer.render(
                     context, hudStore, SimpleMinimapClient.session(), overlay,
                     network.chat(), network.gameplay(), stats, throttle, deltaMs);
@@ -280,7 +302,11 @@ public final class NationRealmClient implements ClientModInitializer {
                 storeIO.save(settings);
             }
             if (OPEN_SETTINGS.wasPressed() && client.currentScreen == null) {
-                client.setScreen(new SettingsScreen(settings, applySettings));
+                client.setScreen(new SettingsScreen(settings, applySettings, openHudEditor));
+            }
+            // v2.8.0：K 键进入 HUD 布局编辑（拖动各元素位置）。
+            if (EDIT_HUD_LAYOUT.wasPressed() && client.currentScreen == null && client.player != null) {
+                openHudEditor.run();
             }
             // v2.6.0：N 键打开全局菜单（仅单人/联机世界中，避免在主菜单误触）。
             if (OPEN_MENU.wasPressed() && client.currentScreen == null && client.player != null) {

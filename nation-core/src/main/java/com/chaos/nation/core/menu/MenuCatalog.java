@@ -311,6 +311,7 @@ public final class MenuCatalog {
         "client",
         List.of(
             client("client.settings", "客户端设置", "打开画质/HUD/图形/光源设置面板", "open_settings"),
+            client("client.hud_layout", "HUD 布局", "拖动调整各 HUD 元素的位置", "hud_layout"),
             client("client.hud", "显示/隐藏 HUD", "切换整套 HUD", "toggle_hud"),
             client("client.combat", "战斗模式", "一键收敛信息/聊天、突出性能/罗盘/小地图", "toggle_combat"),
             client("client.quality", "切换画质", "性能→平衡→高清→极致", "cycle_quality"),

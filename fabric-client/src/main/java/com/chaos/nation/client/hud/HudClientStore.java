@@ -24,6 +24,12 @@ public final class HudClientStore {
     private boolean showMinimap = true;
     private boolean reducedMotion;
 
+    /**
+     * 布局编辑模式（v2.8.0）：编辑时强制显示全部元素并忽略开关，玩家才能拖动被关掉的元素。
+     * 由布局编辑器进入/退出时切换，不持久化。
+     */
+    private boolean layoutEditing;
+
     // 服务端权威联动数据
     private String factionTag = "";
     private String skillSummary = "";
@@ -46,18 +52,21 @@ public final class HudClientStore {
     public HudService hud() { return hud; }
 
     // --------------------------------------------------------------- 开关
-    public boolean enabled() { return enabled; }
+    public boolean enabled() { return layoutEditing || enabled; }
     public void enabled(boolean v) { this.enabled = v; if (!v) hud.animations().stopAll(); }
-    public boolean showInfo() { return showInfo; }
+    public boolean showInfo() { return layoutEditing || showInfo; }
     public void showInfo(boolean v) { this.showInfo = v; }
-    public boolean showCompass() { return showCompass; }
+    public boolean showCompass() { return layoutEditing || showCompass; }
     public void showCompass(boolean v) { this.showCompass = v; }
-    public boolean showChat() { return showChat; }
+    public boolean showChat() { return layoutEditing || showChat; }
     public void showChat(boolean v) { this.showChat = v; }
-    public boolean showMinimap() { return showMinimap; }
+    public boolean showMinimap() { return layoutEditing || showMinimap; }
     public void showMinimap(boolean v) { this.showMinimap = v; }
     public boolean reducedMotion() { return reducedMotion; }
     public void reducedMotion(boolean v) { this.reducedMotion = v; }
+
+    /** 布局编辑模式开关（编辑器进入时打开、退出时关闭）。 */
+    public void setLayoutEditing(boolean v) { this.layoutEditing = v; }
 
     /** 一键切换整个 HUD（H 键）。返回切换后的状态。 */
     public boolean toggle() { enabled(!enabled); return enabled; }
@@ -170,13 +179,17 @@ public final class HudClientStore {
     }
 
     /** 是否显示性能监控面板。 */
-    public boolean showPerf() { return settings != null && settings.showPerf(); }
+    public boolean showPerf() { return layoutEditing || (settings != null && settings.showPerf()); }
 
     /**
      * 按布局预设 + 开关生成布局规格（关闭的组件 enabled=false，不参与布局、不会占位冲突）。
      * 优先使用绑定偏好里的开关；未绑定时回退到内置字段（保持旧测试行为）。
+     * 布局编辑模式下全部元素强制启用，方便拖动被关掉的元素。
      */
     public List<HudElementSpec> layoutSpecs() {
+        if (layoutEditing) {
+            return layoutPreset().specs(true, true, true, true, true, true, true);
+        }
         boolean perf = showPerf();
         if (settings == null) {
             return LayoutPreset.STANDARD.specs(showMinimap, showCompass, showInfo,
@@ -184,6 +197,16 @@ public final class HudClientStore {
         }
         return settings.layout().specs(settings.showMinimap(), settings.showCompass(),
                 settings.showInfo(), settings.showChat(), true, settings.hudEnabled(), perf);
+    }
+
+    /** 手动摆放位置（元素 id → 比例）；未绑定设置时为空，全部走自动布局。 */
+    public java.util.Map<String, HudPin> layoutPins() {
+        return settings == null ? java.util.Map.of() : settings.hudPositions();
+    }
+
+    /** 解析当前屏幕尺寸下的 HUD 布局（含手动摆放），渲染器与布局编辑器共用同一入口。 */
+    public HudLayout.Result arrange(int screenWidth, int screenHeight) {
+        return hud.arrange(screenWidth, screenHeight, layoutSpecs(), layoutPins());
     }
 
     /** 推进所有动画（渲染器每帧调用一次）。 */
