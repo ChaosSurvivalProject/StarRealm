@@ -138,10 +138,15 @@ public final class HudClientStore {
     }
 
     // --------------------------------------------------------------- 快照与布局
-    /** 用本地世界数据 + 联动数据构造信息面板快照。 */
-    public HudSnapshot buildSnapshot(long rawTick, long fullTime, String biome,
+    /**
+     * 用本地世界数据 + 联动数据构造信息面板快照。
+     *
+     * @param timeOfDay {@code world.getTimeOfDay()}：时钟、昼夜、日期三者同源。{@code /time add} 只改它，
+     *     季节插件也跟它翻页，因此 HUD 日期与存档日历同步。
+     */
+    public HudSnapshot buildSnapshot(long timeOfDay, String biome,
                                      int x, int y, int z, float yaw) {
-        HudSnapshot s = hud.snapshot(rawTick, fullTime, biome, x, y, z, yaw);
+        HudSnapshot s = hud.snapshot(timeOfDay, biome, x, y, z, yaw);
         if (!factionTag.isEmpty()) s.put("faction", "阵营 " + factionTag, "gold");
         if (!skillSummary.isEmpty()) s.put("skill", "技能 " + skillSummary, "light_purple");
         if (!achievementRank.isEmpty()) s.put("ach", "成就 " + achievementRank, "gold");

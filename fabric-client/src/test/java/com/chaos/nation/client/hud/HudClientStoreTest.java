@@ -5,6 +5,7 @@ import com.chaos.nation.core.hud.HudAnchor;
 import com.chaos.nation.core.hud.HudElementSpec;
 import com.chaos.nation.core.hud.HudLayout;
 import com.chaos.nation.core.hud.HudPin;
+import com.chaos.nation.core.hud.HudSnapshot;
 import com.chaos.nation.protocol.ErrorCode;
 import com.chaos.nation.protocol.MessageHeader;
 import com.chaos.nation.protocol.MessageType;
@@ -45,7 +46,7 @@ class HudClientStoreTest {
     void snapshotIncludesLinkedFields() {
         HudClientStore store = new HudClientStore();
         store.applyState(state(1, "#7", true));
-        var snap = store.buildSnapshot(6000, 24000, "plains", 10, 64, 20, 180);
+        var snap = store.buildSnapshot(6000, "plains", 10, 64, 20, 180);
         assertTrue(snap.lines().stream().anyMatch(l -> l.key().equals("faction")));
         assertTrue(snap.lines().stream().anyMatch(l -> l.key().equals("ach")));
         assertTrue(snap.lines().stream().anyMatch(l -> l.key().equals("red")));
@@ -131,6 +132,27 @@ class HudClientStoreTest {
         store.setLayoutEditing(false);
         assertFalse(store.showInfo(), "退出编辑后恢复用户开关");
         assertFalse(store.layoutSpecs().stream().allMatch(HudElementSpec::enabled));
+    }
+
+    @Test
+    void dateAdvancesWhenTimeOfDayIncreases() {
+        HudClientStore store = new HudClientStore();
+        // /time add 1d 只改 getTimeOfDay()：时钟与日期必须一起翻页，否则和季节插件越差越远。
+        var day1 = store.buildSnapshot(23999, "plains", 0, 64, 0, 0);
+        assertEquals("时间 05:59 · 日出", lineText(day1, "time"));
+        assertEquals("历法 0001-01-01 冬季", lineText(day1, "date"));
+
+        var day2 = store.buildSnapshot(23999 + 24_000L, "plains", 0, 64, 0, 0);
+        assertEquals("时间 05:59 · 日出", lineText(day2, "time"));
+        assertEquals("历法 0001-01-02 冬季", lineText(day2, "date"));
+    }
+
+    private static String lineText(HudSnapshot snapshot, String key) {
+        return snapshot.lines().stream()
+                .filter(l -> l.key().equals(key))
+                .findFirst()
+                .orElseThrow()
+                .text();
     }
 
     @Test

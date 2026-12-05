@@ -98,9 +98,10 @@ public final class StarHudRenderer {
         HudRect infoRect = layout.rect("info");
         if (infoRect != null && store.showInfo() && !conflicts(layout, "info")) {
             if (throttle == null || throttle.due(RedrawThrottle.INFO)) {
-                long rawTick = client.world.getTime();
+                // 时钟/昼夜/日期三者同源取 getTimeOfDay()：/time add 1d 只改它，季节插件与 HUD 一起翻页。
+                long timeOfDay = client.world.getTimeOfDay();
                 String biome = biomeName(client, player);
-                HudSnapshot snap = store.buildSnapshot(rawTick, rawTick, biome,
+                HudSnapshot snap = store.buildSnapshot(timeOfDay, biome,
                         player.getBlockX(), player.getBlockY(), player.getBlockZ(), player.getYaw());
                 textCache.info = snapshotLines(snap, glass);
             }

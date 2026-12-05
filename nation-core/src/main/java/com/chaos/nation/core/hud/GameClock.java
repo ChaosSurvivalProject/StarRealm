@@ -25,9 +25,15 @@ public final class GameClock {
     return String.format("%02d:%02d", hour, minute);
   }
 
-  /** 世界天数（从 1 开始，取自 fullTime）。 */
-  public static long worldDay(long fullTime) {
-    return Math.max(1L, fullTime / DAY_TICKS + 1L);
+  /**
+   * 世界天数（从 1 开始），取自 {@code timeOfDay}。
+   *
+   * <p>必须用 {@code getTimeOfDay()} 而不是世界年龄 {@code getTime()}：{@code /time add 1d} 只增加 {@code
+   * timeOfDay}（已查证 TimeCommand.executeAdd 调用 setTimeOfDay），世界年龄不变；季节插件跟随 前者翻页，HUD 也必须用前者才能同步。注意
+   * {@code /time set <固定值>} 会把时钟重置，此时日期随 时钟回到第 1 天——与季节插件"跟随世界时间"的行为一致（它同样按当天天数推进）。
+   */
+  public static long worldDay(long timeOfDay) {
+    return Math.max(1L, timeOfDay / DAY_TICKS + 1L);
   }
 
   /** 昼夜阶段（左闭右开的 tick 区间判定）。 */

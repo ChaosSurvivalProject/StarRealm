@@ -207,10 +207,11 @@ public final class NationRealmClient implements ClientModInitializer {
             long deltaMs = lastFrameMs[0] < 0 ? 16L : Math.min(100L, now - lastFrameMs[0]);
             lastFrameMs[0] = now;
             stats.onFrame();
-            // 每帧喂入 FPS 与世界 tick：驱动动态分辨率 + 昼夜光照。
+            // 每帧喂入 FPS 与当天时刻：驱动动态分辨率 + 昼夜光照。
+            // 用 getTimeOfDay() 而不是 getTime()（世界年龄），否则 /time set 或时间冻结后色调会和天空脱节。
             net.minecraft.client.MinecraftClient hudClient = net.minecraft.client.MinecraftClient.getInstance();
             graphics.onFrame(stats.fps(),
-                    hudClient.world == null ? 6000L : hudClient.world.getTime());
+                    hudClient.world == null ? 6000L : hudClient.world.getTimeOfDay());
             // 布局编辑器自绘预览，这里让位，避免同一帧把 HUD 画两遍（统计仍照常更新）。
             if (mc.currentScreen instanceof com.chaos.nation.client.hud.HudLayoutEditorScreen) {
                 return;

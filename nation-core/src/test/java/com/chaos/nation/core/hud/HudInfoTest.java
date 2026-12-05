@@ -54,6 +54,28 @@ class HudInfoTest {
   }
 
   @Test
+  void snapshotDateAdvancesWithTimeAdd() {
+    // /time add 1d 只增加 timeOfDay（世界年龄不变）；时钟、昼夜、日期必须一起翻页。
+    // 23999 tick = 首日 05:59；+24000 = 次日 05:59，日期同时从 1/1 翻到 1/2。
+    HudService hud = new HudService(1);
+    HudSnapshot day1 = hud.snapshot(23999, "平原", 0, 64, 0, 0);
+    assertEquals("时间 05:59 · 日出", textOf(day1, "time"));
+    assertEquals("历法 0001-01-01 冬季", textOf(day1, "date"));
+
+    HudSnapshot day2 = hud.snapshot(23999 + 24_000L, "平原", 0, 64, 0, 0);
+    assertEquals("时间 05:59 · 日出", textOf(day2, "time"));
+    assertEquals("历法 0001-01-02 冬季", textOf(day2, "date"), "/time add 1d 后日期必须 +1");
+  }
+
+  private static String textOf(HudSnapshot snapshot, String key) {
+    return snapshot.lines().stream()
+        .filter(l -> l.key().equals(key))
+        .findFirst()
+        .orElseThrow()
+        .text();
+  }
+
+  @Test
   void compassMapping() {
     assertEquals(CompassReading.Direction.S, new CompassReading(0).direction());
     assertEquals(CompassReading.Direction.W, new CompassReading(90).direction());

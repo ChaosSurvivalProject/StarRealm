@@ -54,7 +54,8 @@
 
 ## 信息算法（移植自 InfoHUD，可单测）
 
-- `GameClock`：tick → `HH:MM`（tick 0=06:00）、世界天数、四段昼夜（日出/白天/日落/黑夜）。
+- `GameClock`：`timeOfDay`（`world.getTimeOfDay()`）→ `HH:MM`（tick 0=06:00）、四段昼夜与**世界天数**。三者必须同源：已查证 1.21.11 `TimeCommand.executeAdd` 的 `/time add 1d` 只调用 `setTimeOfDay(+24000)`，世界年龄 `getTime()` 不变；季节插件（跟随世界时间）与 HUD 因此都按 `timeOfDay` 翻页，用 `getTime()` 算日期会出现"/time add 后季节插件日期 +1 而 HUD 不动"的漂移。
+- ⚠️ **两套日历的绝对值仍不同源**：信息面板"历法 yyyy-MM-dd 季节"是客户端按 `timeOfDay` 的格里高利投影，而 AeternumSeasons 等季节插件用自己持久化的年/月/季节定义。修复保证的是**翻页节奏同步**（加减天数一致），不保证显示的"第几年几月"数字相同；后者属服务端权威，客户端不猜。
 - `WorldCalendar`：世界天数 → 年/月/日 + 四季（公历含闰年），`yyyy-MM-dd`。
 - `CompassReading`：yaw → bearing → 八方位中文名 + 0~1 进度。
 - `DamageBar`：受击血条生命周期（存活 60 tick、死亡 20 tick、血量格式化、到期隐藏）。

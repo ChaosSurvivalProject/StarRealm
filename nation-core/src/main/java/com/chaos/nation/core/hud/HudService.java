@@ -34,12 +34,17 @@ public final class HudService {
     return animations;
   }
 
-  /** 生成当前世界状态的 HUD 快照（不含联动项，联动项由适配层补充）。 */
-  public HudSnapshot snapshot(
-      long rawTick, long fullTime, String biome, int x, int y, int z, float yaw) {
-    String time = GameClock.gameTime(rawTick);
-    String phase = GameClock.label(GameClock.phase(rawTick));
-    long worldDay = GameClock.worldDay(fullTime);
+  /**
+   * 生成当前世界状态的 HUD 快照（不含联动项，联动项由适配层补充）。
+   *
+   * <p>时钟、昼夜、日期三者全部取自同一个 {@code timeOfDay}：{@code /time set} 和 {@code /time add} 改的都是 {@code
+   * getTimeOfDay()}（已查证 TimeCommand 字节码），季节插件与天空也跟着它走。用世界年龄 {@code getTime()} 算日期会导致 {@code /time
+   * add 1d} 后季节插件翻页而 HUD 不动。
+   */
+  public HudSnapshot snapshot(long timeOfDay, String biome, int x, int y, int z, float yaw) {
+    String time = GameClock.gameTime(timeOfDay);
+    String phase = GameClock.label(GameClock.phase(timeOfDay));
+    long worldDay = GameClock.worldDay(timeOfDay);
     WorldCalendar.Date date = calendar.resolve(worldDay);
     return HudSnapshot.standard(
         time,
