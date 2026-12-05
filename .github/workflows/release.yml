@@ -10,7 +10,7 @@ permissions:
 jobs:
   release:
     # 仅正式 tag 触发；fork 上的敏感任务不会运行（无 secrets 且 tag 受保护）。
-    if: github.repository == 'ChaosSurvivalProject/nation-realm'
+    if: github.repository == 'ChaosSurvivalProject/StarRealm'
     runs-on: ubuntu-latest
     # GitHub Actions 禁止在 if 中直接引用 secrets 上下文（会导致工作流校验失败、0 jobs）。
     # 先提升到 job 级 env，再在步骤 if 中用 env.* 判断。令牌仅来自 secrets，绝不打印。
@@ -30,12 +30,12 @@ jobs:
       - name: Generate checksums
         run: |
           cd purpur-plugin/build/libs
-          sha256sum nation-realm.jar > SHA256SUMS.txt
+          sha256sum starrealm.jar > SHA256SUMS.txt
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3
         with:
           files: |
-            purpur-plugin/build/libs/nation-realm.jar
+            purpur-plugin/build/libs/starrealm.jar
             purpur-plugin/build/libs/SHA256SUMS.txt
           generate_release_notes: true
           body: |

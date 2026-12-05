@@ -112,8 +112,10 @@ public final class NationPlugin extends JavaPlugin {
   private com.chaos.nation.plugin.npc.NpcManager npcManager;
   private BukkitTask npcThinkTask;
   private BukkitTask worldEventTask;
+
   /** PurpurFlow 双端信息流优化组件（合并自 purpurflow 工程）。 */
   private com.purpurflow.server.PurpurFlowBridge purpurFlow;
+
   private final Set<Long> announcedWorldEvents = new HashSet<>();
   private final ProtocolCapability capability = new ProtocolCapability();
 
@@ -763,7 +765,8 @@ public final class NationPlugin extends JavaPlugin {
                 + " 协议能力="
                 + capability.summary()
                 + " 阵营玩法=已启用"
-                + " PurpurFlow=" + (purpurFlow.active() ? "启用" : "降级"));
+                + " PurpurFlow="
+                + (purpurFlow.active() ? "启用" : "降级"));
   }
 
   @Override
