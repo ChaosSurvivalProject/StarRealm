@@ -14,7 +14,7 @@
 
 | 版本 | 发布说明 | 校验和 | GitHub Release |
 |:---|:---|:---|:---|
-| **v3.8.0** | [RELEASE_NOTES.md](v3.8.0/RELEASE_NOTES.md) | 见 Release 附件 | [v3.8.0](https://github.com/ChaosSurvivalProject/StarRealm/releases/tag/v3.8.0) |
+| **v3.8.0** | [RELEASE_NOTES.md](v3.8.0/RELEASE_NOTES.md) | [SHA256SUMS.txt](v3.8.0/SHA256SUMS.txt) | [v3.8.0](https://github.com/ChaosSurvivalProject/StarRealm/releases/tag/v3.8.0) |
 | v1.2.0 | [RELEASE_NOTES.md](v1.2.0/RELEASE_NOTES.md) | [SHA256SUMS.txt](v1.2.0/SHA256SUMS.txt) | [v1.2.0](https://github.com/ChaosSurvivalProject/StarRealm/releases/tag/v1.2.0) |
 | v1.1.0 | [RELEASE_NOTES.md](v1.1.0/RELEASE_NOTES.md) | [SHA256SUMS.txt](v1.1.0/SHA256SUMS.txt) | [v1.1.0](https://github.com/ChaosSurvivalProject/StarRealm/releases/tag/v1.1.0) |
 | v1.0.0 | [RELEASE_NOTES.md](v1.0.0/RELEASE_NOTES.md) | [SHA256SUMS.txt](v1.0.0/SHA256SUMS.txt) | [v1.0.0](https://github.com/ChaosSurvivalProject/StarRealm/releases/tag/v1.0.0) |
