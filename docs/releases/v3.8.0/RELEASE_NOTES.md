@@ -45,7 +45,7 @@
 - **协议**（`common-protocol`）：新增 `WHALE_STATE`(0x4E)、`WHALE_EMOTE`(0x4F)、`WHALE_SPEAK`(0x50)、
   `WHALE_REDEEM_REQUEST/RESULT`(0x51/0x52)、`WHALE_FEED_REQUEST/RESULT`(0x53/0x54)，均带完整编解码与往返测试。
 - **代理**（`velocity-proxy`）：`VelocityWhaleBridge` 注册 `starrealm:whale` 通道透传，不参与任何判定。
-- **客户端**（`fabric-client`）：`WhaleModel` / `WhaleRenderer` / `WhaleClientStore` / `WhalePayload` / `WhaleCameraCapture`，
+- **客户端**（`fabric-client`）：`WhaleModel` / `WhaleRenderer` / `WhaleClientStore` / `WhalePayload`，
   64×64 自绘像素贴图（`whale.png`），平滑跟随与插值动画；全局菜单新增 **🐋 鲸鲸** 分组。
 - **配置**：`whale.yml`（`enabled` / `memory.enabled` / `codes-per-day` 默认 8 / `speak-interval-seconds`）。
 - **开关**：N 菜单 → 🐋 鲸鲸 → 显示/隐藏鲸鲸（纯本地表现，不影响服务端数据）。
