@@ -32,5 +32,5 @@ Thumbs.db
 fabric-client/run/
 fabric-client/.gradle/
 
-# 生成物 jars 通过 GitHub Release 分发，不进源码库（覆盖 release/、release_v110/、release_v120/ 等）
-release*/*.jar
+# 生成物 jars 通过 GitHub Release 分发，不进源码库（发布说明归档在 docs/releases/<版本>/）
+docs/releases/**/*.jar

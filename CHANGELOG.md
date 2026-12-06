@@ -2,6 +2,24 @@
 
 All notable changes to this project.
 
+## [3.8.0] - 2026-12-06
+
+### Added — 鲸鲸宠物 · 布娃娃物理 · PurpurFlow 网络层（三端同步）
+> 一并包含未单独发版的 v3.7.0（布娃娃 + TAB 开关）与 v3.5.0（PurpurFlow 网络层）。
+> 完整发布说明见 [docs/releases/v3.8.0/RELEASE_NOTES.md](docs/releases/v3.8.0/RELEASE_NOTES.md)。
+
+- **鲸鲸宠物**：内置大肥鱼 Q 版形象，服务端权威好感度（0–1000，五档）/情感/兑换码（一次性 24h）/喂食冷却/记忆写库，
+  客户端渲染跟随；白米饭由成熟小麦掉「生米」熔炉烧炼获得；数据落 `V4__whale.sql` 三张表跨服同源。
+- **布娃娃物理**：`RAGDOLL_START/STATE/STOP` 三消息，服务端按伤害/摔落/白名单判定并下发冲量，客户端本地 Verlet 演算，
+  代理透传；`ragdoll.yml` 可调阈值/时长/冷却，普通 PvP 扣血默认不触发。
+- **TAB 玩家列表开关**：客户端本地开关，关闭后按住 Tab 不再弹出玩家列表。
+- **PurpurFlow 网络层**：自定义帧编解码 + 背压 + 限流 + 去重 + 重连补偿 + 字典同步，以组件形式内嵌三端（不新增插件/端口）。
+- **HUD 自定义布局**：`K` 键拖动编辑，位置按比例落库跨分辨率自适应；时钟/昼夜/日期统一取 `timeOfDay`。
+- **协议**：次版本 1.2 → 1.3，新增 0x4B–0x54 两个消息族（布娃娃 3 条、鲸鲸 7 条）。
+- **数据库**：新增 `V4__whale.sql`（`whale_pet` / `whale_redeem_code` / `whale_memory`）。
+- **命令**：`/ragdoll [trigger|stop|status]`、`/whale [status|redeem|rice|codes|grant]`。
+- **发布归档**：发布说明统一收进 `docs/releases/<版本>/`，GitHub Release 正文取自该文件。
+
 ## [3.4.0] - 2026-12-04
 
 ### Added — 配置驱动的 AI 供应商开关（开箱即用 + 自定义 API + 断网兜底）

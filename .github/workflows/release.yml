@@ -23,23 +23,59 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v6
-      - name: Verify tag matches version
-        run: echo "TAG=${GITHUB_REF#refs/tags/}"; grep -q "${GITHUB_REF#refs/tags/v}" gradle.properties || true
-      - name: Build signed release artifacts
-        run: ./gradlew build --no-daemon
-      - name: Generate checksums
+
+      # 发布说明单一事实源：docs/releases/<tag>/RELEASE_NOTES.md（见 docs/releases/README.md）。
+      - name: Resolve release notes
         run: |
-          cd purpur-plugin/build/libs
-          sha256sum starrealm.jar > SHA256SUMS.txt
+          TAG="${GITHUB_REF#refs/tags/}"
+          NOTES="docs/releases/${TAG}/RELEASE_NOTES.md"
+          if [ -f "$NOTES" ]; then
+            echo "使用仓库内发布说明: $NOTES"
+            cp "$NOTES" release-notes.md
+          else
+            echo "::warning::未找到 $NOTES，回退到最小说明"
+            {
+              echo "## ${TAG}"
+              echo ""
+              echo "本版本未在仓库内留发布说明（\`docs/releases/${TAG}/RELEASE_NOTES.md\`）。"
+              echo "变更见下方自动生成的提交列表。"
+            } > release-notes.md
+          fi
+          head -5 release-notes.md
+
+      - name: Build server artifacts
+        run: ./gradlew build --no-daemon
+
+      # 代理与客户端是独立构建（各自的 settings/gradlew），任一失败不影响服务端发布。
+      - name: Build proxy (best effort)
+        continue-on-error: true
+        run: cd velocity-proxy && ./gradlew build --no-daemon
+
+      - name: Build client (best effort)
+        continue-on-error: true
+        run: cd fabric-client && ./gradlew build --no-daemon
+
+      - name: Collect artifacts and checksums
+        run: |
+          mkdir -p dist
+          cp purpur-plugin/build/libs/starrealm.jar dist/
+          if [ -f velocity-proxy/build/libs/starrealm-velocity.jar ]; then
+            cp velocity-proxy/build/libs/starrealm-velocity.jar dist/
+          fi
+          for jar in fabric-client/build/libs/starrealm-fabric-*.jar; do
+            [ -f "$jar" ] && cp "$jar" dist/
+          done
+          cd dist
+          sha256sum starrealm*.jar > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3
         with:
-          files: |
-            purpur-plugin/build/libs/starrealm.jar
-            purpur-plugin/build/libs/SHA256SUMS.txt
-          generate_release_notes: true
-          body: |
-            发布说明须列出：Minecraft 1.21.1 / Java 21 / Purpur 构建 / Fabric Loader / 协议版本 / 数据库版本 / 破坏性变化 / 迁移步骤。
+          files: dist/*
+          body_path: release-notes.md
+          generate_release_notes: false
+
       # 外部发布（Hangar / Modrinth）只在有 secret 时执行，失败不得泄露令牌。
       - name: Publish to Hangar (optional)
         if: ${{ env.HANGAR_TOKEN != '' }}

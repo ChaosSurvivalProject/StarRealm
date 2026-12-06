@@ -161,7 +161,7 @@ cd velocity-proxy && ./gradlew build --no-daemon
 
 ## 文档
 
-[架构](docs/ARCHITECTURE.md) · [协议](docs/PROTOCOL.md) · [数据库](docs/DATABASE.md) · [经济](docs/ECONOMY.md) · [领土](docs/TERRITORY.md) · [NPC 与 AI](docs/NPC_AI.md) · **[AI NPC 性格/记忆/故障转移](docs/AI_NPC.md)** · [阵营玩法](docs/FACTIONS.md) · [死亡播报](docs/DEATH.md) · [技能与成就](docs/PROGRESSION.md) · [精修 HUD](docs/HUD.md) · [地形生成](docs/WORLDGEN.md) · [图形增强](docs/GRAPHICS.md) · [移动光源](docs/MOBILE_LIGHTS.md) · **[鲸鲸宠物](docs/WHALE.md)** · [管理](docs/ADMIN.md) · [玩家指南](docs/PLAYER_GUIDE.md) · **[按键与指令速查表](docs/KEYS_AND_COMMANDS.md)**
+[架构](docs/ARCHITECTURE.md) · [协议](docs/PROTOCOL.md) · [数据库](docs/DATABASE.md) · [经济](docs/ECONOMY.md) · [领土](docs/TERRITORY.md) · [NPC 与 AI](docs/NPC_AI.md) · **[AI NPC 性格/记忆/故障转移](docs/AI_NPC.md)** · [阵营玩法](docs/FACTIONS.md) · [死亡播报](docs/DEATH.md) · [技能与成就](docs/PROGRESSION.md) · [精修 HUD](docs/HUD.md) · [地形生成](docs/WORLDGEN.md) · [图形增强](docs/GRAPHICS.md) · [移动光源](docs/MOBILE_LIGHTS.md) · **[鲸鲸宠物](docs/WHALE.md)** · [管理](docs/ADMIN.md) · [玩家指南](docs/PLAYER_GUIDE.md) · **[按键与指令速查表](docs/KEYS_AND_COMMANDS.md)** · **[发布记录](docs/releases/README.md)**
 
 ## 许可
 
