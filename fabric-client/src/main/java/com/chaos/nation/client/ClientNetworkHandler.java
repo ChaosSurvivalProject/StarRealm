@@ -134,6 +134,96 @@ public final class ClientNetworkHandler {
             byte[] frame = payload.frame();
             context.client().execute(() -> decodeGameplayFrame(frame));
         });
+        // 注册布娃娃物理 S2C payload（服务端权威判定 → 客户端本地 Verlet 表现）。
+        net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry.playS2C()
+                .register(com.chaos.nation.client.ragdoll.RagdollPayload.ID,
+                        com.chaos.nation.client.ragdoll.RagdollPayload.CODEC);
+        ClientPlayNetworking.registerGlobalReceiver(
+                com.chaos.nation.client.ragdoll.RagdollPayload.ID, (payload, context) -> {
+                    byte[] frame = payload.frame();
+                    context.client().execute(() -> decodeRagdollFrame(frame));
+                });
+        // 注册鲸鲸宠物 S2C/C2S payload（服务端权威状态下发 + 客户端兑换/喂食意图上行）。
+        net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry.playS2C()
+                .register(com.chaos.nation.client.whale.WhalePayload.ID,
+                        com.chaos.nation.client.whale.WhalePayload.CODEC);
+        net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry.playC2S()
+                .register(com.chaos.nation.client.whale.WhalePayload.ID,
+                        com.chaos.nation.client.whale.WhalePayload.CODEC);
+        ClientPlayNetworking.registerGlobalReceiver(
+                com.chaos.nation.client.whale.WhalePayload.ID, (payload, context) -> {
+                    byte[] frame = payload.frame();
+                    context.client().execute(() -> decodeWhaleFrame(frame));
+                });
+    }
+
+    /** 解码鲸鲸帧：State/Emote/Speak/FeedResult 喂给本地表现层；Result 显示提示。 */
+    private void decodeWhaleFrame(byte[] frame) {
+        try {
+            com.chaos.nation.protocol.PacketCodec codec =
+                    new com.chaos.nation.protocol.PacketCodec();
+            com.chaos.nation.protocol.Packet packet = codec.decode(frame);
+            var store = com.chaos.nation.client.whale.WhaleBridge.store();
+            if (packet instanceof com.chaos.nation.protocol.packets.WhalePackets.State s) {
+                store.applyState(s);
+            } else if (packet instanceof com.chaos.nation.protocol.packets.WhalePackets.Emote e) {
+                store.applyEmote(e);
+            } else if (packet instanceof com.chaos.nation.protocol.packets.WhalePackets.Speak s) {
+                store.applySpeak(s);
+                // 鲸鲸只会说"鲸鲸"：显示在聊天栏（本期不接 AI 对话）。
+                String txt = s.text();
+                if (txt != null && !txt.isEmpty()) {
+                    String mood = switch (s.emotion()) {
+                        case 2 -> "♪"; case 3 -> "♥"; case 5 -> "…"; case 4 -> "zZ"; default -> "～";
+                    };
+                    showWhaleToast("鲸鲸" + mood + " " + txt);
+                }
+            } else if (packet instanceof com.chaos.nation.protocol.packets.WhalePackets.FeedResult r) {
+                store.applyFeed(r);
+                showWhaleToast(r.message());
+            } else if (packet instanceof com.chaos.nation.protocol.packets.WhalePackets.RedeemResult r) {
+                showWhaleToast(r.message());
+            }
+        } catch (RuntimeException ignored) {
+            // 损坏/不兼容包忽略，绝不让客户端崩溃。
+        }
+    }
+
+    private void showWhaleToast(String message) {
+        net.minecraft.client.MinecraftClient mc = net.minecraft.client.MinecraftClient.getInstance();
+        if (mc.player != null && message != null && !message.isEmpty()) {
+            mc.player.sendMessage(net.minecraft.text.Text.literal("§b[鲸鲸] " + message), false);
+        }
+    }
+
+    /** 上行鲸鲸意图包（兑换/喂食）到服务端。 */
+    public void sendWhaleIntent(com.chaos.nation.protocol.Packet packet) {
+        try {
+            byte[] frame = new com.chaos.nation.protocol.PacketCodec().encode(packet);
+            net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(
+                    new com.chaos.nation.client.whale.WhalePayload(frame));
+        } catch (RuntimeException ignored) {
+            // 服务端未装对应通道时静默。
+        }
+    }
+
+    /** 解码布娃娃表现帧：Start/State/Stop 分别喂给本地状态机。损坏包静默丢弃。 */
+    private void decodeRagdollFrame(byte[] frame) {
+        try {
+            com.chaos.nation.protocol.PacketCodec codec =
+                    new com.chaos.nation.protocol.PacketCodec();
+            com.chaos.nation.protocol.Packet packet = codec.decode(frame);
+            var store = com.chaos.nation.client.ragdoll.RagdollBridge.store();
+            if (packet instanceof com.chaos.nation.protocol.packets.RagdollPackets.Start s) {
+                store.onStart(s);
+            } else if (packet instanceof com.chaos.nation.protocol.packets.RagdollPackets.State s) {
+                store.onState(s);
+            } else if (packet instanceof com.chaos.nation.protocol.packets.RagdollPackets.Stop s) {
+                store.onStop(s);
+            }
+        } catch (RuntimeException ignored) {
+            // 损坏/不兼容包忽略，绝不让客户端崩溃。
+        }
     }
 
     /** 解码五套玩法帧，按消息类型分发到对应存储。 */

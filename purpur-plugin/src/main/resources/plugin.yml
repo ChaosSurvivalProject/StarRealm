@@ -121,6 +121,16 @@ commands:
     usage: /mount [list|unlock|summon|feed|upgrade]
     aliases: [mounts]
     permission: starrealm.use
+  ragdoll:
+    description: 布娃娃物理（受击倒地摆动，服务端权威判定/客户端表现）
+    usage: /ragdoll [trigger <玩家>|stop <玩家>|status|help]
+    aliases: [rag]
+    permission: starrealm.use
+  whale:
+    description: 鲸鲸宠物（大肥鱼Q版，兑换码领养/好感度/白米饭/跨服同步）
+    usage: /whale [status|redeem <码>|rice|codes|grant [玩家]|help]
+    aliases: [jingjing]
+    permission: starrealm.use
 permissions:
   starrealm.use:
     description: 使用 /nation 与 /f

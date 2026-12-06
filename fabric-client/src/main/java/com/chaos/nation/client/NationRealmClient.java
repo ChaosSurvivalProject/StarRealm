@@ -170,6 +170,23 @@ public final class NationRealmClient implements ClientModInitializer {
             mobileLights.syncSettings(settingsChanged);
         };
         ScrollBridge.install(settings, store, applySettings);
+        // v3.6.0：玩家列表(TAB)显示桥，供 mixin 读取本地开关。
+        com.chaos.nation.client.TabListBridge.install(settings);
+        // v3.7.0：布娃娃物理客户端桥（安装设置 + 状态机供 mixin/网络层访问）。
+        com.chaos.nation.client.ragdoll.RagdollBridge.install(settings);
+        // v3.8.0：鲸鲸宠物客户端桥（安装设置 + 表现 store）。
+        com.chaos.nation.client.whale.WhaleBridge.install(settings);
+
+        // v3.8.0：鲸鲸世界渲染器（AFTER_ENTITIES 阶段提交 Q 版模型，服务端权威状态下发）。
+        final com.chaos.nation.client.whale.WhaleRenderer whaleRenderer =
+                new com.chaos.nation.client.whale.WhaleRenderer(
+                        com.chaos.nation.client.whale.WhaleBridge.store());
+        try {
+            net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents.AFTER_ENTITIES.register(
+                    whaleRenderer::render);
+        } catch (Throwable t) {
+            System.out.println("[StarRealm] 鲸鲸渲染器注册失败，已跳过: " + t.getMessage());
+        }
 
         // v2.8.0：HUD 自定义布局。编辑器里用同一个渲染器画预览（所见即所得），
         // 因此主 HUD 回调在编辑器打开时让位，避免同一帧画两遍。
@@ -223,6 +240,15 @@ public final class NationRealmClient implements ClientModInitializer {
 
         // 按键处理：视图/色盲/HUD/画质/设置/性能/缩放。
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            // v3.7.0：推进本地布娃娃物理（固定步长；无活动布娃娃时几乎零开销）。
+            if (client.world != null) {
+                com.chaos.nation.client.ragdoll.RagdollBridge.store().tick(1.0f / 60.0f);
+                // v3.8.0：推进鲸鲸插值/动画/叫声字幕（无宠物时几乎零开销）。
+                com.chaos.nation.client.whale.WhaleBridge.store().tick(1.0f / 60.0f);
+            } else if (com.chaos.nation.client.whale.WhaleBridge.store().owned()) {
+                // 退出世界清理鲸鲸状态，避免下次进服从旧位置飞过来。
+                com.chaos.nation.client.whale.WhaleBridge.store().clear();
+            }
             // StarRealm 是多人整合包，原版“砍树/合成”教程无意义，且教程 toast 会浮在
             // 自定义菜单/设置界面上方遮挡按钮。进世界后一次性把教程设为 NONE，退世界重置。
             if (client.world == null) {
@@ -327,6 +353,7 @@ public final class NationRealmClient implements ClientModInitializer {
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
             store.setStatus("已断开");
             hudStore.reset();
+            com.chaos.nation.client.ragdoll.RagdollBridge.store().clearAll();
             storeIO.save(settings);
         });
 

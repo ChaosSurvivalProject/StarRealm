@@ -20,6 +20,8 @@ dependencies {
     // PurpurFlow 合并：代理侧状态补偿组件依赖 com.purpurflow.common.*。
     // velocity-proxy 为独立构建，用文件依赖引用主工程已构建的 common-protocol jar。
     compileOnly(files("../common-protocol/build/libs/common-protocol-0.1.0-SNAPSHOT.jar"))
+    // 鲸鲸宠物：VC 端兑换码账本依赖 nation-core 的 WhaleCodeBook/WhaleRedeemCode。
+    compileOnly(files("../nation-core/build/libs/nation-core-0.1.0-SNAPSHOT.jar"))
 
     testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:1.11.4")
@@ -40,6 +42,7 @@ tasks.named<com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar>("shadowJ
     // 把 common-protocol（含合并进来的 com.purpurflow.common）打进代理 jar，
     // 否则 Velocity 运行时加载 VelocityFlowPlugin 会 NoClassDefFoundError。
     from(zipTree("../common-protocol/build/libs/common-protocol-0.1.0-SNAPSHOT.jar"))
+    from(zipTree("../nation-core/build/libs/nation-core-0.1.0-SNAPSHOT.jar"))
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
     exclude("META-INF/*.SF", "META-INF/*.DSA", "META-INF/*.RSA")
 }

@@ -313,6 +313,13 @@ public final class MenuCatalog {
             client("client.settings", "客户端设置", "打开画质/HUD/图形/光源设置面板", "open_settings"),
             client("client.hud_layout", "HUD 布局", "拖动调整各 HUD 元素的位置", "hud_layout"),
             client("client.hud", "显示/隐藏 HUD", "切换整套 HUD", "toggle_hud"),
+            client(
+                "client.tablist",
+                "显示/隐藏 TAB 玩家列表",
+                "关闭后按住 Tab 不再弹出玩家列表（本地即时生效，跨服一致）",
+                "toggle_tablist"),
+            client(
+                "client.ragdoll", "显示/隐藏布娃娃物理", "关闭后受击不再播放物理倒地摆动（本地即时生效，跨服一致）", "toggle_ragdoll"),
             client("client.combat", "战斗模式", "一键收敛信息/聊天、突出性能/罗盘/小地图", "toggle_combat"),
             client("client.quality", "切换画质", "性能→平衡→高清→极致", "cycle_quality"),
             client("client.perf", "性能监控", "切换 FPS/Ping 显示", "toggle_perf"),
@@ -325,8 +332,18 @@ public final class MenuCatalog {
             client("client.zoom_in", "放大地图", "放大地图缩放级别", "zoom_in"),
             client("client.zoom_out", "缩小地图", "缩小地图缩放级别", "zoom_out")));
 
+    // 鲸鲸宠物（内置大肥鱼 Q 版宠物）：兑换/好感度/白米饭由服务端权威，客户端开关本地即时生效。
+    grouped.put(
+        "whale",
+        List.of(
+            client("client.whale", "显示/隐藏鲸鲸", "关闭后不再渲染鲸鲸宠物（本地即时生效，跨服一致）", "toggle_whale"),
+            cmd("whale.status", "我的鲸鲸", "查看鲸鲸亲密度与好感度", "whale status"),
+            cmd("whale.rice", "领取白米饭", "领一份白米饭喂鲸鲸（也可破坏成熟小麦/熔炉烧炼获得）", "whale rice"),
+            cmd("whale.redeem", "兑换鲸鲸", "用兑换码领养鲸鲸（一次性/24小时有效），聊天输入 /whale redeem <码>", "whale")));
+
     List<MenuCategory> result = new ArrayList<>();
     result.add(new MenuCategory("client", "⚙ 客户端", "画质、HUD、地图与图形（无需输入指令）", grouped.get("client")));
+    result.add(new MenuCategory("whale", "🐋 鲸鲸", "大肥鱼 Q 版宠物：兑换、好感度与白米饭", grouped.get("whale")));
     result.add(new MenuCategory("faction", "⚔ 阵营", "创建、加入、领地与外交", grouped.get("faction")));
     result.add(new MenuCategory("nation", "🏛 国家", "国家注册与区块归属", grouped.get("nation")));
     result.add(new MenuCategory("economy", "💰 经济", "金库、分红与资源点", grouped.get("economy")));
