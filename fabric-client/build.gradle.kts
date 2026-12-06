@@ -1,5 +1,7 @@
 plugins {
-    // Loom 1.7.x 兼容 Gradle 8.10；如需 Loom 1.10+ 请将 Gradle Wrapper 升级至 8.12+。
+    // 保持 Loom 1.14.10：GeckoLib 5.4.3 也正是用 Loom 1.14.10 构建的。
+    // Loom 会拒绝重映射「用更新 Loom 构建」的 mod；而 Loom 1.15+ 需要 JVM 25，
+    // 本项目与 CI 均锁定 Java 21，故钉在 5.4.3 而非最新版。
     id("fabric-loom") version "1.14.10"
     java
 }
@@ -9,13 +11,25 @@ plugins {
 version = "1.0.0"
 group = "com.chaos.nation"
 
-repositories { mavenCentral() }
+repositories {
+    mavenCentral()
+    // GeckoLib（Bedrock 几何 + 骨骼动画渲染库）
+    maven { url = uri("https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/") }
+}
+
+// 5.4.3 是最后一个用 Loom 1.14.10 构建的版本（5.4.4+ 需要 Loom 1.15/JVM 25）。
+val geckolibVersion = "5.4.3"
 
 dependencies {
     minecraft("com.mojang:minecraft:1.21.11")
     mappings("net.fabricmc:yarn:1.21.11+build.6:v2")
     modImplementation("net.fabricmc:fabric-loader:0.19.5")
     modImplementation("net.fabricmc.fabric-api:fabric-api:0.141.6+1.21.11")
+
+    // 鲸鲸模型是 GeckoLib 格式（逐面 UV + Bedrock 骨骼动画），原版 ModelPart 表达不了。
+    // 用 include 内嵌进本 mod 的 jar，玩家只需装 StarRealm 一个 mod。
+    modImplementation("software.bernie.geckolib:geckolib-fabric-1.21.11:$geckolibVersion")
+    include("software.bernie.geckolib:geckolib-fabric-1.21.11:$geckolibVersion")
 
     // 复用纯 Java 协议模块与领域层（本地构建产物，避免发布期私服）
     implementation(files("../common-protocol/build/libs/common-protocol-0.1.0-SNAPSHOT.jar"))

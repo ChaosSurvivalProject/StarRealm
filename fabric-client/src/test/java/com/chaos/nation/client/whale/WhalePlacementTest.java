@@ -21,12 +21,11 @@ class WhalePlacementTest {
     }
 
     @Test
-    @DisplayName("抬升后模型底部贴地、顶部在 1 格处")
+    @DisplayName("抬升后模型脚底贴地、头顶在 1 格处")
     void groundLiftPutsModelOnTheGround() {
-        // worldY = -SCALE * modelY + lift（模型 Y 轴向下，需翻转）
-        float bottom = -WhalePlacement.SCALE * WhalePlacement.MODEL_BOTTOM
-                + WhalePlacement.groundLiftBlocks();
-        float top = -WhalePlacement.SCALE * WhalePlacement.MODEL_TOP
+        // worldY = SCALE * modelY + lift（该模型 Y 轴向上，无翻转）
+        float bottom = WhalePlacement.SCALE * 0f + WhalePlacement.groundLiftBlocks();
+        float top = WhalePlacement.SCALE * WhalePlacement.MODEL_HEIGHT
                 + WhalePlacement.groundLiftBlocks();
 
         assertThat(bottom).isCloseTo(0.0f, within(1e-6f));
@@ -34,9 +33,9 @@ class WhalePlacementTest {
     }
 
     @Test
-    @DisplayName("抬升必须是正的，不能把模型推到地下")
-    void groundLiftIsPositive() {
-        assertThat(WhalePlacement.groundLiftBlocks()).isGreaterThan(0f);
+    @DisplayName("抬升不得为负，否则模型会沉到地下")
+    void groundLiftIsNotNegative() {
+        assertThat(WhalePlacement.groundLiftBlocks()).isGreaterThanOrEqualTo(0f);
     }
 
     @Test
