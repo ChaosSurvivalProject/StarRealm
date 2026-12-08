@@ -56,6 +56,23 @@ class EconomyServiceTest {
   }
 
   @Test
+  void harvest_seasonMultiplier_scalesYieldAndConserves() {
+    // 繁荣季 ×2 / 稀缺季 ×0.5：倍率只改产出金额，借贷同步、守恒不受影响。
+    long siteA = eco.addSite(ResourceSite.Kind.ORE, 2, 2, 7L, clock.get());
+    var boom = eco.harvest(siteA, "p1", 7L, 2.0);
+    assertEquals(EconomyService.Result.OK, boom.result());
+    assertEquals(Money.of(40), boom.amount(), "20 分 ×2 = 40");
+    assertEquals(Money.of(40), eco.treasuryBalance(7L));
+    assertTrue(eco.conservationOk(), "带倍率也必须守恒");
+
+    clock.addAndGet(3_000L);
+    long siteB = eco.addSite(ResourceSite.Kind.ORE, 3, 3, 8L, clock.get());
+    var scarce = eco.harvest(siteB, "p2", 8L, 0.5);
+    assertEquals(Money.of(10), scarce.amount(), "20 分 ×0.5 = 10");
+    assertTrue(eco.conservationOk());
+  }
+
+  @Test
   void dividend_transfersAndConserves() {
     long site = eco.addSite(ResourceSite.Kind.ORE, 1, 1, 7L, clock.get());
     eco.harvest(site, "p1", 7L);
@@ -65,6 +82,28 @@ class EconomyServiceTest {
     assertEquals(Money.of(4), payout); // 40 * 10%
     assertEquals(Money.of(4), eco.walletBalance("p1"));
     assertEquals(before.minus(payout), eco.treasuryBalance(7L));
+    assertTrue(eco.conservationOk());
+  }
+
+  @Test
+  void dividend_contributionWeight_rewardsMoreAndCaps() {
+    assertEquals(1.0, EconomyService.contributionWeight(0));
+    assertEquals(1.5, EconomyService.contributionWeight(100));
+    assertEquals(2.0, EconomyService.contributionWeight(200));
+    assertEquals(
+        EconomyService.MAX_DIVIDEND_WEIGHT,
+        EconomyService.contributionWeight(9999),
+        "贡献再高也封顶 2 倍，杜绝套空金库");
+
+    // 金库 40 分：贡献 100（×1.5）→ 40*0.1*1.5 = 6 分。
+    long site = eco.addSite(ResourceSite.Kind.ORE, 4, 4, 7L, clock.get());
+    eco.harvest(site, "p1", 7L);
+    eco.harvest(site, "p2", 7L);
+    assertEquals(Money.of(6), eco.dividend(7L, "p1", 1.5));
+    // 剩余 34 分：×2 封顶 → 34*0.1*2 = 6 分（long 截断）。
+    assertEquals(Money.of(6), eco.dividend(7L, "p2", 2.0));
+    assertEquals(Money.of(6), eco.walletBalance("p1"));
+    assertEquals(Money.of(6), eco.walletBalance("p2"));
     assertTrue(eco.conservationOk());
   }
 

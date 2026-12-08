@@ -220,6 +220,8 @@ public final class NationPlugin extends JavaPlugin {
 
     // 阵营任务（玩法③）：共享任务池 + 日常/周常 + 贡献度，领奖入阵营金库。
     quests = new QuestManager(this, factions, economy);
+    // 贡献度决定分红权重（文档承诺但此前未接线）：让 /econ dividend 按任务贡献多劳多得。
+    economy.setContributionProvider(uuid -> quests.quests().contributionOf(uuid));
     getServer().getPluginManager().registerEvents(new QuestProgressListener(quests), this);
     var questCommand = getCommand("quest");
     if (questCommand != null) {
@@ -230,6 +232,9 @@ public final class NationPlugin extends JavaPlugin {
 
     // 赛季荣耀（玩法④）：积分聚合 + 排行榜 + 周期结算发奖。
     season = new SeasonManager(this, economy);
+    // 赛季主题倍率真正接入玩法：采集产出 ×economyMultiplier、技能经验 ×xpMultiplier。
+    // 此前 SeasonTheme 定义了倍率且单测覆盖，但经济/经验适配层从未调用，主题说明对玩家无效。
+    economy.setThemeSupplier(season::currentTheme);
     var seasonCommand = getCommand("season");
     if (seasonCommand != null) {
       SeasonCommand scd = new SeasonCommand(season);
@@ -271,6 +276,8 @@ public final class NationPlugin extends JavaPlugin {
     org.bukkit.configuration.file.YamlConfiguration progressYaml =
         org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(progressFile);
     progression = new ProgressionManager(this, new ProgressConfig(progressYaml));
+    // 赛季主题经验倍率（探索季×2 等）接入技能经验发放。
+    if (season != null) progression.setThemeSupplier(season::currentTheme);
     progression.enable();
 
     // HUD 联动（融合 InfoHUD 并精修）：服务端权威下发阵营/技能/成就/红名到 Fabric 客户端。

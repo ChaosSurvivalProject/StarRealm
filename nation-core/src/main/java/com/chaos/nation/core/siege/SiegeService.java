@@ -60,6 +60,7 @@ public final class SiegeService {
   private final Map<Long, Siege> sieges = new LinkedHashMap<>();
   private final Map<String, Long> activeByChunk = new HashMap<>(); // chunkKey -> siegeId
   private final Set<KillKey> countedKills = new HashSet<>();
+  private final Set<Long> concludedIds = new HashSet<>(); // 已结算战斗，防止重复结算
   private final LongSupplier clock;
   private final long scheduleDelayMs;
   private final long durationMs;
@@ -180,15 +181,25 @@ public final class SiegeService {
     return true;
   }
 
-  /** 结算：结束后判定胜方。攻方进度 > 500 且攻方分 > 守方分则攻方胜并变更归属。 */
+  /**
+   * 结算：结束后判定胜方。攻方进度 > 500 且攻方分 > 守方分则攻方胜并变更归属。
+   *
+   * <p>幂等：同一战斗只会成功结算一次（适配层每 tick 调用），重复调用返回 empty，避免归属反复变更与结算广播刷屏。
+   */
   public synchronized Optional<Conclude> conclude(long siegeId) {
     Siege s = sieges.get(siegeId);
     if (s == null || s.phase() != Phase.FINISHED) return Optional.empty();
+    if (!concludedIds.add(siegeId)) return Optional.empty(); // 已结算，跳过
     boolean attackerWins = s.progressPermille() > 500 && s.attackerScore() > s.defenderScore();
     long winner = attackerWins ? s.attackerFactionId() : s.defenderFactionId();
     activeByChunk.remove(chunkKey(s.chunkX(), s.chunkZ()));
     return Optional.of(
         new Conclude(siegeId, winner, attackerWins, s.attackerScore(), s.defenderScore()));
+  }
+
+  /** 该战斗是否已结算（供查询与测试）。 */
+  public boolean isConcluded(long siegeId) {
+    return concludedIds.contains(siegeId);
   }
 
   private Siege with(Siege s, Phase phase, int atk, int def, long version) {

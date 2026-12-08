@@ -103,8 +103,18 @@ public final class EconomyService {
     return id;
   }
 
-  /** 采集：校验归属/储量/冷却，扣储量，复式记账产出进金库。 */
-  public synchronized HarvestOutcome harvest(long siteId, String playerUuid, long factionId) {
+  /** 采集：校验归属/储量/冷却，扣储量，复式记账产出进金库（无倍率，等价于 1.0）。 */
+  public HarvestOutcome harvest(long siteId, String playerUuid, long factionId) {
+    return harvest(siteId, playerUuid, factionId, 1.0);
+  }
+
+  /**
+   * 采集（带产出倍率）：供赛季主题叠加经济修正（繁荣季×2 / 稀缺季×0.5 等）。
+   *
+   * <p>倍率只影响本次产出金额（借贷双方同步调整，守恒不受影响），不改变储量扣减与冷却。 倍率钳制为非负；结果至少 1 单位（产出为正时）避免主题修正后出现 0 收入。
+   */
+  public synchronized HarvestOutcome harvest(
+      long siteId, String playerUuid, long factionId, double yieldMultiplier) {
     ResourceSite site = sites.get(siteId);
     if (site == null) return new HarvestOutcome(Result.SITE_NOT_FOUND, Money.ZERO, 0, 0);
     if (site.ownerFactionId() != factionId) {
@@ -119,6 +129,12 @@ public final class EconomyService {
     if (last != null && now - last < harvestCooldownMs) {
       return new HarvestOutcome(Result.HARVEST_COOLDOWN, Money.ZERO, 0, site.remaining());
     }
+    // 赛季主题倍率只改本次产出金额，借贷双方同步，守恒不受影响。
+    double mult = Math.max(0.0, yieldMultiplier);
+    Money effectiveYield =
+        harvestYield.units() <= 0
+            ? Money.ZERO
+            : Money.of(Math.max(1L, Math.round(harvestYield.units() * mult)));
     // 先记账再扣储量：记账失败时储量分毫未动，无需回滚再生时间戳。
     // 复式记账：外部产出(负=贷方来源) -> 金库(正=借方)。总额守恒。
     String treasury = treasuryAccount(factionId);
@@ -129,8 +145,8 @@ public final class EconomyService {
               "harvest:" + siteId + ":" + playerUuid + ":" + now,
               "资源点采集 " + site.kind().display(),
               List.of(
-                  new Ledger.Entry(treasury, harvestYield, site.kind().display() + "产出"),
-                  new Ledger.Entry("EXTERNAL", Money.of(-harvestYield.units()), "自然资源产出")),
+                  new Ledger.Entry(treasury, effectiveYield, site.kind().display() + "产出"),
+                  new Ledger.Entry("EXTERNAL", Money.of(-effectiveYield.units()), "自然资源产出")),
               now);
     } catch (RuntimeException e) {
       return new HarvestOutcome(Result.INVALID_ARGUMENT, Money.ZERO, 0, site.remaining());
@@ -138,13 +154,33 @@ public final class EconomyService {
     // 记账成功后扣储量（前面已校验 remaining >= harvestUnits，此处必成功）。
     site.harvest(harvestUnits);
     lastHarvestMs.put(key, now);
-    return new HarvestOutcome(Result.OK, harvestYield, journalId, site.remaining());
+    return new HarvestOutcome(Result.OK, effectiveYield, journalId, site.remaining());
   }
 
-  /** 金库分红：按余额 * 比例转给成员钱包（复式记账，守恒）。 */
-  public synchronized Money dividend(long factionId, String playerUuid) {
+  /** 金库分红（基准权重 1.0）：按余额 * 比例转给成员钱包（复式记账，守恒）。 */
+  public Money dividend(long factionId, String playerUuid) {
+    return dividend(factionId, playerUuid, 1.0);
+  }
+
+  /** 分红权重硬上限：贡献再高最多拿基准的 2 倍，杜绝少数人套空金库。 */
+  public static final double MAX_DIVIDEND_WEIGHT = 2.0;
+
+  /**
+   * 贡献度换分红权重：基准 1.0，每 100 贡献点 +0.5，封顶 {@link #MAX_DIVIDEND_WEIGHT}。
+   *
+   * <p>让"多劳多得"落地（此前文档声称贡献决定分红权重，但代码是固定比例平分）， 同时硬上限防止贡献刷子套空金库。
+   */
+  public static double contributionWeight(int contribution) {
+    if (contribution <= 0) return 1.0;
+    return Math.min(MAX_DIVIDEND_WEIGHT, 1.0 + contribution / 200.0);
+  }
+
+  /** 金库分红（带贡献权重）：按 余额 × 比例 × 权重 转给成员钱包，复式记账守恒。 权重钳制到 [1.0, MAX_DIVIDEND_WEIGHT]；金额仍不超过金库余额，不会超发。 */
+  public synchronized Money dividend(long factionId, String playerUuid, double weight) {
     Money balance = treasuryBalance(factionId);
-    long units = (long) (balance.units() * dividendRate);
+    double w = Math.max(1.0, Math.min(MAX_DIVIDEND_WEIGHT, weight));
+    long units = (long) (balance.units() * dividendRate * w);
+    units = Math.min(units, balance.units()); // 永不超过金库余额
     if (units <= 0) return Money.ZERO;
     Money amount = Money.of(units);
     try {

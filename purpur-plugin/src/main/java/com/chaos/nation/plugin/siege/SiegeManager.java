@@ -41,17 +41,23 @@ public final class SiegeManager {
     return result;
   }
 
-  /** 每 tick 推进阶段、广播战况、结算已结束战斗。返回本次结算数。 */
+  /** 每 tick 推进阶段、广播战况、结算已结束战斗。返回本次真实结算数。 */
   public int tick() {
     sieges.tickPhases();
+    int settled = 0;
     for (SiegeService.Siege s : sieges.all()) {
-      if (s.phase() != SiegeService.Phase.FINISHED) broadcastState(s);
+      if (s.phase() != SiegeService.Phase.FINISHED) {
+        broadcastState(s);
+        continue;
+      }
+      if (sieges.isConcluded(s.id())) continue; // 已结算，跳过避免重复广播
       Optional<SiegeService.Conclude> c = sieges.conclude(s.id());
       if (c.isPresent()) {
         conclude(c.get());
+        settled++;
       }
     }
-    return 0;
+    return settled;
   }
 
   private void conclude(SiegeService.Conclude c) {

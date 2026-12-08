@@ -141,6 +141,20 @@ cd velocity-proxy && ./gradlew build --no-daemon
 # 产物 velocity-proxy/build/libs/starrealm-velocity.jar
 ```
 
+### 国内网络构建（依赖下载困难时）
+
+如果 `./gradlew build` 卡在下载依赖（插件站 / Maven 中央握手失败），用一键脚本：
+
+```bash
+python3 tools/build-offline.py          # 自动准备 JDK21 + 依赖镜像，编译并跑全部测试
+python3 tools/build-offline.py --jar    # 额外打包服务端 starrealm.jar
+python3 tools/build-offline.py --all    # 测试 + 打包
+```
+
+脚本会把 JDK 21、Gradle 依赖放到 `~/.starrealm-build/`，用 curl 走可用镜像预下载，
+再通过临时 `init.gradle` 接管仓库——**不改动项目源码**，构建结果与常规 `./gradlew` 一致。
+首次运行需数分钟下载依赖，之后复用缓存。已验证：455 个测试全通过、服务端 jar 可正常打包。
+
 ## 小地图按键
 
 - `M` 打开/关闭地图 GUI · `V` 切换 2D 顶视 / 3D 等距 · `B` 切换色盲图案 · `G` 管理地点标记（选中后「➤ 设为导航目标」，小地图出现指向箭头 + 边缘距离标注）

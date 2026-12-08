@@ -2,6 +2,33 @@
 
 All notable changes to this project.
 
+## [3.9.0] - 2026-12-08
+
+### Changed — 服务端玩法平衡与丰富化（仅星穹国度插件）
+本次聚焦"原有玩法如何更平衡、更丰富"，修复 4 处**文档承诺但代码未真正生效**的问题，全部落在 `nation-core` 领域层 + `purpur-plugin` 适配层，纯 Java 可单测、向后兼容。
+
+- **据点战结算幂等**：`SiegeService.conclude` 此前对已 FINISHED 的战斗每 tick 都重复返回结算，导致归属反复变更、`SIEGE_RESULT` 广播刷屏。现加 `concludedIds` 幂等标记，一场战斗只结算一次；`SiegeManager.tick` 返回真实结算数并跳过已结算战斗。
+- **赛季主题倍率真正接入玩法**：`SeasonTheme` 的 `economyMultiplier`/`xpMultiplier` 此前只定义、单测覆盖，但采集与技能经验**从未调用**——繁荣季产出翻倍、探索季经验翻倍等主题说明对玩家无效。现通过 setter 注入主题提供者：采集产出 ×经济倍率（`EconomyService.harvest` 新增带倍率重载，借贷同步、守恒不受影响），技能经验 ×经验倍率。未接线时默认标准赛季，行为不变。
+- **赛季奖励离线补发**：此前结算只发给在线玩家，离线者的称号与金库奖励**永久丢失**。新增纯 Java `SeasonRewardMailbox`（离线暂存、上线 FIFO 补发、一次性清空防重复），`SeasonManager` 结算时离线入邮箱、进服时 `deliverPending` 补发。
+- **贡献度加权分红**：文档称"贡献度决定分红权重"，但此前 `dividend` 是固定比例平分。现新增 `contributionWeight`（每 100 贡献 +0.5，硬上限 2 倍防套空金库）与带权重 `dividend` 重载（金额不超金库余额、守恒）；`/econ dividend` 接线任务贡献度并展示加成倍率，多劳多得。
+
+### Tests
+- 新增/扩展单测：据点战结算幂等、采集倍率与守恒、贡献权重与分红守恒、赛季奖励邮箱 FIFO/一次性取回。
+- 全模块测试通过，服务端 `starrealm.jar` 可正常打包。
+
+## [Unreleased] - 2026-12-08
+
+### Fixed — 国内网络可编译 + 构建验证
+- **一键构建脚本** `tools/build-offline.py`：自动准备 JDK 21 / Gradle 8.14.2 / 依赖镜像，
+  用 curl 走可用镜像预下载依赖、临时 init.gradle 接管仓库，不改动源码即可在国内受限网络下编译。
+  用法：`python3 tools/build-offline.py [--jar|--all]`。
+- **TLS 适配**：脚本自动为 JDK 强制 TLSv1.2，规避部分国内代理节点不支持 TLSv1.3 导致的握手失败。
+- **移除僵尸依赖**：`nation-core` 删除未使用的 testcontainers 依赖（项目未用容器化测试，迁移校验走 CI MySQL service 直连），
+  减少无用传递依赖下载。
+- **注释修正**：`ProtocolVersion.canSendTo` 的 Javadoc 与实际语义对齐（低次版本可安全发给高次版本）。
+- **实测验证**：全项目 419 个单元测试全部通过（0 失败），5 个服务端模块编译通过，
+  `starrealm.jar` 打包成功（7.9 MB / 3788 文件）。
+
 ## [3.8.0] - 2026-12-06
 
 ### Added — 鲸鲸宠物 · 布娃娃物理 · PurpurFlow 网络层（三端同步）

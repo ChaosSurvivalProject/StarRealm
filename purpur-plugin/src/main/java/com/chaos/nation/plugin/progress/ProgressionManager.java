@@ -29,6 +29,16 @@ public final class ProgressionManager {
   /** 红名判定钩子（由 NationPlugin 注入死亡子系统的规则），可为空。 */
   private java.util.function.Predicate<UUID> redNameCheck;
 
+  /** 当前赛季主题提供者（由 NationPlugin 注入），默认标准赛季，未接线时行为不变。 */
+  private java.util.function.Supplier<com.chaos.nation.core.season.SeasonTheme> themeSupplier =
+      () -> com.chaos.nation.core.season.SeasonTheme.STANDARD;
+
+  /** 注入赛季主题提供者（NationPlugin 在 season 就绪后调用）。 */
+  public void setThemeSupplier(
+      java.util.function.Supplier<com.chaos.nation.core.season.SeasonTheme> themeSupplier) {
+    if (themeSupplier != null) this.themeSupplier = themeSupplier;
+  }
+
   public void setRedNameCheck(java.util.function.Predicate<UUID> check) {
     this.redNameCheck = check;
   }
@@ -98,7 +108,8 @@ public final class ProgressionManager {
   /** 发放经验（可附带成就触发）。返回是否升级，供监听器播报。 */
   public XpGain grantXp(Player player, XpEvent event) {
     if (!config.enabled()) return new XpGain(event.skill(), 0, 0, 0, 0);
-    long base = config.xp(event);
+    // 赛季主题倍率：探索季经验翻倍等，由 SeasonTheme.applyXp 统一钳制（非负、四舍五入）。
+    long base = themeSupplier.get().applyXp(config.xp(event));
     XpGain gain = skills.grant(player.getUniqueId(), event.skill(), base);
     if (gain.leveledUp()) {
       player.sendMessage(

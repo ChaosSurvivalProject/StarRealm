@@ -31,8 +31,14 @@ public final class EconomyCommand implements CommandExecutor, org.bukkit.command
     switch (sub) {
       case "balance" -> player.sendMessage("§6[阵营金库] §f" + manager.balanceText(factionId));
       case "dividend" -> {
-        var payout = manager.economy().dividend(factionId, player.getUniqueId().toString());
-        player.sendMessage(payout.isZero() ? "§7金库暂无可分红余额。" : "§a分红到账: " + payout + " 元");
+        var payout = manager.dividendWeighted(player, factionId);
+        int contribution = manager.contributionOf(player);
+        double weight =
+            com.chaos.nation.core.economy.EconomyService.contributionWeight(contribution);
+        player.sendMessage(
+            payout.isZero()
+                ? "§7金库暂无可分红余额。"
+                : "§a分红到账: " + payout + " 元 §7(贡献加成 ×" + String.format("%.2f", weight) + ")");
       }
       case "site" -> {
         Long siteId = manager.siteAt(player.getChunk().getX(), player.getChunk().getZ());

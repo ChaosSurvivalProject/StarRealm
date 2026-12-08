@@ -104,6 +104,20 @@ class SiegeServiceTest {
     assertFalse(sieges.recordKill(id, "a1", "d1", true), "SCHEDULED 阶段不计分");
   }
 
+  @Test
+  void conclude_isIdempotent() {
+    long id = declareOk(9, 9);
+    clock.set(1_100L);
+    sieges.tickPhases();
+    clock.set(2_100L);
+    sieges.tickPhases();
+    var first = sieges.conclude(id);
+    assertTrue(first.isPresent(), "首次结算成功");
+    assertTrue(sieges.isConcluded(id));
+    var second = sieges.conclude(id);
+    assertTrue(second.isEmpty(), "重复结算返回 empty，避免归属反复变更/广播刷屏");
+  }
+
   private long declareOk(int x, int z) {
     assertEquals(SiegeService.Result.OK, sieges.declare(7L, 8L, x, z));
     return sieges.activeSiegeAt(x, z);

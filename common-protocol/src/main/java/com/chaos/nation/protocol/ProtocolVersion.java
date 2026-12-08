@@ -37,7 +37,12 @@ public final class ProtocolVersion {
     return other != null && this.major == other.major;
   }
 
-  /** 次版本更高的一方可以安全地向更低一方发送（未知字段会被跳过）。 */
+  /**
+   * 判断本端能否安全地向 peer 发送数据包。
+   *
+   * <p>次版本更高的一方解析能力更强，能够跳过未知字段；次版本较低的一方无法解析新字段。 因此只有当本端次版本不高于对端时才可以安全发送，即 {@code this.minor <=
+   * peer.minor}。
+   */
   public boolean canSendTo(ProtocolVersion peer) {
     return compatibleWith(peer) && this.minor <= peer.minor;
   }

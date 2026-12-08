@@ -1,6 +1,7 @@
 package com.chaos.nation.plugin.season;
 
 import com.chaos.nation.core.domain.Money;
+import com.chaos.nation.core.season.SeasonRewardMailbox;
 import com.chaos.nation.core.season.SeasonService;
 import com.chaos.nation.core.season.SeasonTheme;
 import com.chaos.nation.plugin.economy.EconomyManager;
@@ -21,6 +22,9 @@ public final class SeasonManager {
   private final PacketCodec codec = new PacketCodec();
   private final AtomicLong seq = new AtomicLong();
   private final AtomicLong version = new AtomicLong(1);
+
+  /** 离线玩家的结算奖励暂存，上线补发（此前离线直接丢失）。 */
+  private final SeasonRewardMailbox mailbox = new SeasonRewardMailbox();
 
   public SeasonManager(JavaPlugin plugin, EconomyManager economy) {
     this.plugin = plugin;
@@ -43,8 +47,9 @@ public final class SeasonManager {
     seasons.addScore(playerUuid, source, adjusted);
   }
 
-  /** 进服下发赛季状态 + 排行榜。 */
+  /** 进服：先补发离线期间积压的赛季奖励，再下发赛季状态 + 排行榜。 */
   public void sendTo(Player player) {
+    deliverPending(player);
     try {
       var h =
           new MessageHeader(
@@ -101,46 +106,66 @@ public final class SeasonManager {
     }
   }
 
-  /** 周期结算：每期一次，发奖入金库 + 协议 Reward + 称号广播。返回结算数。 */
+  /** 周期结算：每期一次，发奖入金库 + 协议 Reward + 称号广播。离线的奖励暂存邮箱，上线补发。返回结算数。 */
   public int settleIfNeeded() {
     var settlements = seasons.settleIfNeeded();
     if (settlements.isEmpty()) return 0;
     version.incrementAndGet();
     for (var s : settlements) {
-      // 奖励入玩家所在阵营金库（若已加入阵营），否则跳过金额仅给称号。
       var player = Bukkit.getPlayer(java.util.UUID.fromString(s.playerUuid()));
-      if (player != null) {
-        long factionId = economy.factionIdOf(player);
-        if (factionId != 0 && s.rewardUnits() > 0) {
-          economy.economy().creditExternal(factionId, Money.of(s.rewardUnits()), "赛季奖励");
-        }
-        try {
-          var h =
-              new MessageHeader(
-                  MessageType.SEASON_REWARD,
-                  seq.incrementAndGet(),
-                  System.currentTimeMillis(),
-                  0L,
-                  ErrorCode.OK);
-          player.sendPluginMessage(
-              plugin,
-              CHANNEL,
-              codec.encode(
-                  new SeasonPackets.Reward(
-                      h, s.seasonNumber(), s.rank(), s.title(), s.rewardUnits())));
-        } catch (Exception ignored) {
-        }
-        player.sendMessage(
-            "§6[赛季结算] §f第 "
-                + s.seasonNumber()
-                + " 赛季 第 "
-                + s.rank()
-                + " 名 — 称号「"
-                + s.title()
-                + "」");
+      if (player != null && player.isOnline()) {
+        deliver(s, player);
+      } else {
+        // 离线玩家奖励不再永久丢失：暂存，下次进服补发。
+        mailbox.enqueue(s);
       }
     }
     return settlements.size();
+  }
+
+  /** 上线补发离线期间积压的全部结算奖励。 */
+  private void deliverPending(Player player) {
+    for (var s : mailbox.drain(player.getUniqueId().toString())) {
+      deliver(s, player);
+    }
+  }
+
+  /** 发放单份结算奖励：金库入账 + 协议 Reward + 称号提示。 */
+  private void deliver(SeasonService.Settlement s, Player player) {
+    // 奖励入玩家所在阵营金库（若已加入阵营），否则跳过金额仅给称号。
+    long factionId = economy.factionIdOf(player);
+    if (factionId != 0 && s.rewardUnits() > 0) {
+      economy.economy().creditExternal(factionId, Money.of(s.rewardUnits()), "赛季奖励");
+    }
+    try {
+      var h =
+          new MessageHeader(
+              MessageType.SEASON_REWARD,
+              seq.incrementAndGet(),
+              System.currentTimeMillis(),
+              0L,
+              ErrorCode.OK);
+      player.sendPluginMessage(
+          plugin,
+          CHANNEL,
+          codec.encode(
+              new SeasonPackets.Reward(h, s.seasonNumber(), s.rank(), s.title(), s.rewardUnits())));
+    } catch (Exception ignored) {
+    }
+    player.sendMessage(
+        "§6[赛季结算] §f第 "
+            + s.seasonNumber()
+            + " 赛季 第 "
+            + s.rank()
+            + " 名 — 称号「"
+            + s.title()
+            + "」"
+            + (factionId == 0 ? " §7（未加入阵营，仅记录称号）" : ""));
+  }
+
+  /** 待领奖励数（供运维/自查）。 */
+  public int pendingRewardCount() {
+    return mailbox.pendingCount();
   }
 
   /** 广播赛季状态给所有在线玩家（供排名变化刷新）。 */

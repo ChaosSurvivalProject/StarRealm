@@ -8,9 +8,9 @@ dependencies {
     api(project(":common-protocol"))
 
     testImplementation(libs.bundles.test)
-    testImplementation(libs.testcontainers.junit)
-    testImplementation(libs.testcontainers.mysql)
     // 集成测试通过 CI 的 MySQL service 直连校验迁移；驱动仅测试期可见，不进生产依赖。
+    // 注：testcontainers 依赖已移除——项目未使用容器化测试，迁移校验走 CI MySQL service 直连，
+    // 移除可减少无用的传递依赖下载（尤其离线/受限网络环境）。
     testRuntimeOnly(libs.mysql.connector)
 }
 
