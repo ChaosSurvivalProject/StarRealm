@@ -44,6 +44,8 @@ public final class SiegeManager {
   /** 每 tick 推进阶段、广播战况、结算已结束战斗。返回本次真实结算数。 */
   public int tick() {
     sieges.tickPhases();
+    // v3.8.1 人数差修正：为每场进行中的战斗注入攻守双方在线人数。
+    refreshPresence();
     int settled = 0;
     for (SiegeService.Siege s : sieges.all()) {
       if (s.phase() != SiegeService.Phase.FINISHED) {
@@ -116,6 +118,27 @@ public final class SiegeManager {
       broadcastState(s);
       return;
     }
+  }
+
+  /** 统计各阵营在线人数并注入到进行中的战斗（人数差修正得分）。 */
+  private void refreshPresence() {
+    java.util.Map<Long, Integer> onlineByFaction = new java.util.HashMap<>();
+    for (Player p : Bukkit.getOnlinePlayers()) {
+      long f = factions.factionIdOf(p.getUniqueId().toString());
+      if (f > 0) onlineByFaction.merge(f, 1, Integer::sum);
+    }
+    for (SiegeService.Siege s : sieges.all()) {
+      if (s.phase() != SiegeService.Phase.ACTIVE) continue;
+      int atk = onlineByFaction.getOrDefault(s.attackerFactionId(), 0);
+      int def = onlineByFaction.getOrDefault(s.defenderFactionId(), 0);
+      sieges.setPresence(s.id(), atk, def);
+    }
+  }
+
+  /** v3.8.1 配置：中立缓冲时长（毫秒）+ 人数差最大修正幅度。 */
+  public void configureBalance(long neutralBufferMs, double presenceFactorMax) {
+    sieges.setNeutralBufferMs(neutralBufferMs);
+    sieges.setPresenceFactorMax(presenceFactorMax);
   }
 
   private void broadcastDeclare(SiegeService.Siege s) {

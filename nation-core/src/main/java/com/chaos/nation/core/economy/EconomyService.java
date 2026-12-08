@@ -1,9 +1,11 @@
 package com.chaos.nation.core.economy;
 
 import com.chaos.nation.core.domain.Money;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -48,6 +50,28 @@ public final class EconomyService {
   private final Money harvestYield; // 单次产出金额
   private final double dividendRate; // 分红比例（金库余额 * 比例）
   private long nextSiteId = 1;
+
+  // ---- v3.8.1 经济调节参数（可变，适配层/config 注入；默认值保持旧行为） ----
+  /** 赛季税率：金库超免税额部分按比例征收，转入系统账户（流通量回收）。默认 0（不征收）。 */
+  private volatile double seasonTaxRate = 0.0;
+
+  /** 赛季税免税额：金库余额不超过此值时免税（单位：元）。 */
+  private volatile long taxExemptionUnits = 0L;
+
+  /** 区块热力统计窗口（毫秒）。 */
+  private volatile long heatWindowMs = 60_000L;
+
+  /** 每采集一次衰减比例，累计到最低倍率。默认 0（关闭热力衰减，保持旧行为）。 */
+  private volatile double heatDecayPerHarvest = 0.0;
+
+  /** 区块热度最低产出倍率（下限钳制）。 */
+  private volatile double heatMinMultiplier = 0.2;
+
+  /** 区块 -> 时间窗内的采集时间戳队列，用于热度衰减。 */
+  private final Map<String, Deque<Long>> chunkHarvests = new HashMap<>();
+
+  /** 系统税收账户（模拟回收/流通量调节，守恒仍成立：金库 -> 系统账户）。 */
+  public static final String SYSTEM_TAX_ACCOUNT = "SYSTEM:TAX";
 
   public EconomyService(
       LongSupplier clock,
@@ -129,8 +153,9 @@ public final class EconomyService {
     if (last != null && now - last < harvestCooldownMs) {
       return new HarvestOutcome(Result.HARVEST_COOLDOWN, Money.ZERO, 0, site.remaining());
     }
-    // 赛季主题倍率只改本次产出金额，借贷双方同步，守恒不受影响。
-    double mult = Math.max(0.0, yieldMultiplier);
+    // 赛季主题倍率 × 区块热度衰减，只改本次产出金额，借贷双方同步，守恒不受影响。
+    double mult =
+        Math.max(0.0, yieldMultiplier) * heatMultiplier(site.chunkX(), site.chunkZ(), now);
     Money effectiveYield =
         harvestYield.units() <= 0
             ? Money.ZERO
@@ -154,7 +179,109 @@ public final class EconomyService {
     // 记账成功后扣储量（前面已校验 remaining >= harvestUnits，此处必成功）。
     site.harvest(harvestUnits);
     lastHarvestMs.put(key, now);
+    recordHeat(site.chunkX(), site.chunkZ(), now);
     return new HarvestOutcome(Result.OK, effectiveYield, journalId, site.remaining());
+  }
+
+  // ---------------------------------------------------------------- v3.8.1 经济调节
+
+  /**
+   * 区块热度倍率：同一区块在时间窗内被采集越频繁，产出越低（防止刷子集中薅同一区块）。
+   *
+   * <p>倍率 = max(heatMinMultiplier, 1 - 次数 × heatDecayPerHarvest)，非负钳制。 关闭热力衰减（默认 decay=0）时恒返回
+   * 1.0，旧行为不变。
+   */
+  public synchronized double heatMultiplier(int chunkX, int chunkZ, long nowMs) {
+    if (heatDecayPerHarvest <= 0) return 1.0;
+    pruneHeat(chunkKey(chunkX, chunkZ), nowMs);
+    Deque<Long> times = chunkHarvests.get(chunkKey(chunkX, chunkZ));
+    int count = times == null ? 0 : times.size();
+    return Math.max(heatMinMultiplier, 1.0 - count * heatDecayPerHarvest);
+  }
+
+  /** 区块当前热度计数（供命令/调试展示）。 */
+  public synchronized int heatCount(int chunkX, int chunkZ, long nowMs) {
+    pruneHeat(chunkKey(chunkX, chunkZ), nowMs);
+    Deque<Long> times = chunkHarvests.get(chunkKey(chunkX, chunkZ));
+    return times == null ? 0 : times.size();
+  }
+
+  private String chunkKey(int chunkX, int chunkZ) {
+    return chunkX + ":" + chunkZ;
+  }
+
+  private void recordHeat(int chunkX, int chunkZ, long nowMs) {
+    if (heatDecayPerHarvest <= 0) return;
+    String key = chunkKey(chunkX, chunkZ);
+    pruneHeat(key, nowMs);
+    chunkHarvests.computeIfAbsent(key, k -> new ArrayDeque<>()).addLast(nowMs);
+  }
+
+  private void pruneHeat(String key, long nowMs) {
+    Deque<Long> times = chunkHarvests.get(key);
+    if (times == null) return;
+    while (!times.isEmpty() && nowMs - times.peekFirst() >= heatWindowMs) times.pollFirst();
+    if (times.isEmpty()) chunkHarvests.remove(key);
+  }
+
+  /**
+   * 赛季税：对金库超过免税额的部分按比例征收，转入系统账户（老服金币沉淀调节）。
+   *
+   * <p>复式记账：金库 -> SYSTEM:TAX，总额守恒（钱在系统账户而非蒸发），可供后续运营回收/再投放。 返回本次征收金额；税率<=0 或无余额时返回 ZERO。
+   */
+  public synchronized Money levySeasonTax(long factionId) {
+    if (seasonTaxRate <= 0) return Money.ZERO;
+    Money balance = treasuryBalance(factionId);
+    long taxable = balance.units() - taxExemptionUnits;
+    if (taxable <= 0) return Money.ZERO;
+    long units = (long) Math.floor(taxable * Math.min(1.0, seasonTaxRate));
+    if (units <= 0) return Money.ZERO;
+    Money amount = Money.of(units);
+    long now = clock.getAsLong();
+    try {
+      ledger.post(
+          "season-tax:" + factionId + ":" + now,
+          "赛季流通量调节税",
+          List.of(
+              new Ledger.Entry(SYSTEM_TAX_ACCOUNT, amount, "赛季税回收"),
+              new Ledger.Entry(treasuryAccount(factionId), Money.of(-units), "赛季税征收")),
+          now);
+    } catch (RuntimeException ignored) {
+      return Money.ZERO;
+    }
+    return amount;
+  }
+
+  public Money systemTaxBalance() {
+    return ledger.balanceOf(SYSTEM_TAX_ACCOUNT);
+  }
+
+  public void setSeasonTaxRate(double rate) {
+    this.seasonTaxRate = Math.max(0.0, Math.min(1.0, rate));
+  }
+
+  public void setTaxExemptionUnits(long units) {
+    this.taxExemptionUnits = Math.max(0L, units);
+  }
+
+  public void setHeatWindowMs(long ms) {
+    this.heatWindowMs = Math.max(1L, ms);
+  }
+
+  public void setHeatDecayPerHarvest(double decay) {
+    this.heatDecayPerHarvest = Math.max(0.0, Math.min(1.0, decay));
+  }
+
+  public void setHeatMinMultiplier(double min) {
+    this.heatMinMultiplier = Math.max(0.0, Math.min(1.0, min));
+  }
+
+  public double seasonTaxRate() {
+    return seasonTaxRate;
+  }
+
+  public double heatDecayPerHarvest() {
+    return heatDecayPerHarvest;
   }
 
   /** 金库分红（基准权重 1.0）：按余额 * 比例转给成员钱包（复式记账，守恒）。 */

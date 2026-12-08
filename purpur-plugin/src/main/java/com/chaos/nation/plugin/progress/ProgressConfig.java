@@ -39,10 +39,17 @@ public final class ProgressConfig {
             "skills.multiplier",
             curveType == com.chaos.nation.core.skills.XpCurve.LINEAR ? 20 : 0.1);
     int cap = cfg.getInt("skills.level-cap", 100);
-    this.curve = new CurveConfig(curveType, multiplier, base, cap);
+    // v3.8.1 经验软上限 + 声望解锁：默认不启用（soft-cap-level = level-cap），保持旧行为。
+    int softCap = cfg.getInt("skills.soft-cap-level", cap);
+    int repTier = cfg.getInt("skills.soft-cap-reputation-tier", 4);
+    this.curve = CurveConfig.softCap(curveType, multiplier, base, cap, softCap, repTier);
 
     double global = cfg.getDouble("perks.global-multiplier", 1.0);
     long maxGrant = cfg.getLong("perks.max-xp-per-grant", 5000);
+    // v3.8.1 主/副分层倍率：主技能 perk、副技能生活加成。默认 1.25/1.1（defaults 一致）。
+    double primaryMult = cfg.getDouble("perks.primary-multiplier", 1.25);
+    double secondaryMult = cfg.getDouble("perks.secondary-multiplier", 1.1);
+    int primaryAbility = cfg.getInt("perks.primary-ability-bonus-seconds", 30);
     Map<SkillType, Double> skillMult = new EnumMap<>(SkillType.class);
     var sec = cfg.getConfigurationSection("perks.skill-multiplier");
     if (sec != null) {
@@ -51,7 +58,9 @@ public final class ProgressConfig {
         if (t != null) skillMult.put(t, sec.getDouble(key, 1.0));
       }
     }
-    this.perks = new PerkRules(global, skillMult, 0, 0, maxGrant);
+    this.perks =
+        new PerkRules(
+            global, skillMult, 0, 0, maxGrant, primaryMult, secondaryMult, primaryAbility);
 
     for (XpEvent e : XpEvent.values()) {
       xpRewards.put(e, cfg.getLong("xp." + e.key(), e.defaultXp()));

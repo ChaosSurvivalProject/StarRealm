@@ -48,6 +48,11 @@ commands:
     usage: /econ [balance|dividend|site|sites|help]
     aliases: [economy, treasury]
     permission: starrealm.use
+  creative:
+    description: 星穹国度创意玩法（船票/商队/悬赏/区块记忆/国运/时间债/NPC记忆）
+    usage: /creative [ticket|bounty|caravan|memory|fortune|time|npc|help]
+    aliases: [create, ideas]
+    permission: starrealm.use
   nation:
     description: 国家系统主命令
     usage: /nation [sub]

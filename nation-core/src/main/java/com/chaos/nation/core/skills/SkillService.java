@@ -30,6 +30,11 @@ public final class SkillService {
     return book(playerId).grant(type, rawXp, perks, curve);
   }
 
+  /** 带声望解锁标记的发放（软上限突破）。 */
+  public XpGain grant(UUID playerId, SkillType type, long rawXp, boolean reputationUnlocked) {
+    return book(playerId).grant(type, rawXp, perks, curve, reputationUnlocked);
+  }
+
   public PerkRules perks() {
     return perks;
   }

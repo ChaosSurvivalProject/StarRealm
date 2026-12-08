@@ -27,6 +27,12 @@ public final class SkillBook {
     return profile(type).grant(rawXp, perks, curve);
   }
 
+  /** 带声望解锁标记的发放：软上限突破由声望档位决定。 */
+  public XpGain grant(
+      SkillType type, long rawXp, PerkRules perks, CurveConfig curve, boolean reputationUnlocked) {
+    return profile(type).grant(rawXp, perks, curve, reputationUnlocked);
+  }
+
   /** 玩家总战力分（各技能等级之和），供成就/排行使用。 */
   public int totalPower() {
     int sum = 0;

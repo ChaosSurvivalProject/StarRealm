@@ -17,6 +17,7 @@ import com.chaos.nation.plugin.chat.ChatBridge;
 import com.chaos.nation.plugin.command.AuctionCommand;
 import com.chaos.nation.plugin.command.ChatCommand;
 import com.chaos.nation.plugin.command.CityCommand;
+import com.chaos.nation.plugin.command.CreativeCommand;
 import com.chaos.nation.plugin.command.EconomyCommand;
 import com.chaos.nation.plugin.command.ExpeditionCommand;
 import com.chaos.nation.plugin.command.FactionCommand;
@@ -122,6 +123,12 @@ public final class NationPlugin extends JavaPlugin {
   /** 鲸鲸宠物服务端权威组件（内置大肥鱼 Q 版宠物，跨服数据库同步）。 */
   private com.chaos.nation.plugin.whale.WhaleBridge whale;
 
+  /** v3.8.1 创意玩法聚合（船票/商队/悬赏/区块记忆/共鸣/国运/时间债/NPC记忆）。 */
+  private com.chaos.nation.plugin.creative.CreativeManager creative;
+
+  /** v3.8.1 赛季税定时任务。 */
+  private BukkitTask seasonTaxTask;
+
   private final Set<Long> announcedWorldEvents = new HashSet<>();
   private final ProtocolCapability capability = new ProtocolCapability();
 
@@ -190,6 +197,13 @@ public final class NationPlugin extends JavaPlugin {
 
     // 资源经济（玩法①）：复式记账金库 + 资源点产出守恒 + 反刷 + 分红。
     economy = new EconomyManager(this, factions, EconomyService.defaults());
+    // v3.8.1 经济调节：赛季税（流通量调节）+ 区块热力图反刷。默认关闭，可用 config.yml 打开。
+    economy.configureTuning(
+        getConfig().getDouble("economy.season-tax-rate", 0.0),
+        getConfig().getLong("economy.tax-exemption-units", 0L),
+        getConfig().getLong("economy.heat-window-ms", 60_000L),
+        getConfig().getDouble("economy.heat-decay-per-harvest", 0.0),
+        getConfig().getDouble("economy.heat-min-multiplier", 0.2));
     getServer().getMessenger().registerOutgoingPluginChannel(this, EconomyManager.CHANNEL);
     getServer().getPluginManager().registerEvents(new ResourceHarvestListener(economy), this);
     var econCommand = getCommand("econ");
@@ -207,6 +221,10 @@ public final class NationPlugin extends JavaPlugin {
 
     // 据点攻防（玩法②）：宣战/计时/击杀计分/结算归属。
     siege = new SiegeManager(this, factions, economy, SiegeService.defaults());
+    // v3.8.1 平衡：占领后中立缓冲 10 分钟（防车轮战）+ 人数差最大修正 0.5（防偷家）。
+    siege.configureBalance(
+        getConfig().getLong("siege.neutral-buffer-ms", 600_000L),
+        getConfig().getDouble("siege.presence-factor-max", 0.5));
     siege.setTerritoryService(claims.territory());
     getServer().getPluginManager().registerEvents(new SiegeKillListener(siege), this);
     var siegeCommand = getCommand("siege");
@@ -232,9 +250,24 @@ public final class NationPlugin extends JavaPlugin {
 
     // 赛季荣耀（玩法④）：积分聚合 + 排行榜 + 周期结算发奖。
     season = new SeasonManager(this, economy);
+    // v3.8.1 赛季评分：权重预设（STANDARD/PVP/BUILD）+ 保留成就分（保长期号价值）。
+    season.configureScoring(
+        getConfig().getString("season.score-preset", "STANDARD"),
+        getConfig().getBoolean("season.keep-achievement-points", true));
     // 赛季主题倍率真正接入玩法：采集产出 ×economyMultiplier、技能经验 ×xpMultiplier。
     // 此前 SeasonTheme 定义了倍率且单测覆盖，但经济/经验适配层从未调用，主题说明对玩家无效。
     economy.setThemeSupplier(season::currentTheme);
+    // v3.8.1 赛季税：每 10 分钟对所有已知阵营金库征收流通量调节税。
+    seasonTaxTask =
+        getServer()
+            .getScheduler()
+            .runTaskTimerAsynchronously(
+                this,
+                () ->
+                    economy.levySeasonTaxForAll(
+                        factions.allFactions().stream().map(f -> f.id()).toList()),
+                20L * 600L,
+                20L * 600L);
     var seasonCommand = getCommand("season");
     if (seasonCommand != null) {
       SeasonCommand scd = new SeasonCommand(season);
@@ -278,6 +311,11 @@ public final class NationPlugin extends JavaPlugin {
     progression = new ProgressionManager(this, new ProgressConfig(progressYaml));
     // 赛季主题经验倍率（探索季×2 等）接入技能经验发放。
     if (season != null) progression.setThemeSupplier(season::currentTheme);
+    // v3.8.1 软上限+声望解锁：声望最高档位达到配置要求才允许突破软上限。
+    // 用 lambda 延迟引用 reputation（在其后初始化）。
+    final String repPowerKey = getConfig().getString("skills.soft-cap-reputation-power", "town");
+    progression.setReputationTierProvider(
+        id -> reputation == null ? 0 : reputation.tier(id.toString(), repPowerKey).ordinal());
     progression.enable();
 
     // HUD 联动（融合 InfoHUD 并精修）：服务端权威下发阵营/技能/成就/红名到 Fabric 客户端。
@@ -363,6 +401,14 @@ public final class NationPlugin extends JavaPlugin {
       TreatyCommand tc = new TreatyCommand(treaties, factions);
       treatyCommand.setExecutor(tc);
       treatyCommand.setTabCompleter(tc);
+    }
+    // v3.8.1 创意玩法：聚合 8 个领域服务 + /creative 命令入口。
+    creative = new com.chaos.nation.plugin.creative.CreativeManager();
+    var creativeCommand = getCommand("creative");
+    if (creativeCommand != null) {
+      CreativeCommand cc = new CreativeCommand(creative, factions);
+      creativeCommand.setExecutor(cc);
+      creativeCommand.setTabCompleter(cc);
     }
     // 条约过期检查：每分钟一次。
     getServer()
@@ -856,6 +902,7 @@ public final class NationPlugin extends JavaPlugin {
     if (economyTask != null) economyTask.cancel();
     if (siegeTask != null) siegeTask.cancel();
     if (seasonTask != null) seasonTask.cancel();
+    if (seasonTaxTask != null) seasonTaxTask.cancel();
     if (expeditionTask != null) expeditionTask.cancel();
     if (flushTask != null) flushTask.cancel();
     if (playtimeTask != null) playtimeTask.cancel();

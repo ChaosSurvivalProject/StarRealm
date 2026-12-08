@@ -33,10 +33,18 @@ public final class ProgressionManager {
   private java.util.function.Supplier<com.chaos.nation.core.season.SeasonTheme> themeSupplier =
       () -> com.chaos.nation.core.season.SeasonTheme.STANDARD;
 
+  /** v3.8.1 经验软上限的声望解锁判定（由 NationPlugin 注入）：返回该玩家的声望档位序号。 */
+  private java.util.function.ToIntFunction<UUID> reputationTierProvider = id -> 0;
+
   /** 注入赛季主题提供者（NationPlugin 在 season 就绪后调用）。 */
   public void setThemeSupplier(
       java.util.function.Supplier<com.chaos.nation.core.season.SeasonTheme> themeSupplier) {
     if (themeSupplier != null) this.themeSupplier = themeSupplier;
+  }
+
+  /** 注入声望档位提供者（NationPlugin 在 reputation 就绪后调用），用于软上限解锁。 */
+  public void setReputationTierProvider(java.util.function.ToIntFunction<UUID> provider) {
+    if (provider != null) this.reputationTierProvider = provider;
   }
 
   public void setRedNameCheck(java.util.function.Predicate<UUID> check) {
@@ -110,7 +118,12 @@ public final class ProgressionManager {
     if (!config.enabled()) return new XpGain(event.skill(), 0, 0, 0, 0);
     // 赛季主题倍率：探索季经验翻倍等，由 SeasonTheme.applyXp 统一钳制（非负、四舍五入）。
     long base = themeSupplier.get().applyXp(config.xp(event));
-    XpGain gain = skills.grant(player.getUniqueId(), event.skill(), base);
+    // v3.8.1 软上限+声望解锁：声望档位 >= 配置解锁档位时允许突破软上限继续冲级。
+    boolean unlocked =
+        config.curve().softCapEnabled()
+            && reputationTierProvider.applyAsInt(player.getUniqueId())
+                >= config.curve().reputationTierRequired();
+    XpGain gain = skills.grant(player.getUniqueId(), event.skill(), base, unlocked);
     if (gain.leveledUp()) {
       player.sendMessage(
           miniMessage.deserialize(

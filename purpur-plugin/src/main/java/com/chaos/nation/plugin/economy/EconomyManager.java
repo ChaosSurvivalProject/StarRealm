@@ -59,6 +59,27 @@ public final class EconomyManager {
     if (provider != null) this.contributionProvider = provider;
   }
 
+  /** v3.8.1 经济调节：注入赛季税率/免税额/区块热力参数（NationPlugin 从 config 读取）。 */
+  public void configureTuning(
+      double seasonTaxRate,
+      long taxExemptionUnits,
+      long heatWindowMs,
+      double heatDecayPerHarvest,
+      double heatMinMultiplier) {
+    economy.setSeasonTaxRate(seasonTaxRate);
+    economy.setTaxExemptionUnits(taxExemptionUnits);
+    economy.setHeatWindowMs(heatWindowMs);
+    economy.setHeatDecayPerHarvest(heatDecayPerHarvest);
+    economy.setHeatMinMultiplier(heatMinMultiplier);
+  }
+
+  /** 对所有已知阵营征收赛季税，返回征收总额（供定时任务是/否广播）。 */
+  public long levySeasonTaxForAll(java.util.Collection<Long> factionIds) {
+    long total = 0L;
+    for (Long id : factionIds) total += economy.levySeasonTax(id).units();
+    return total;
+  }
+
   /** 玩家当前任务贡献度（供命令展示分红权重）。 */
   public int contributionOf(Player player) {
     return contributionProvider.applyAsInt(player.getUniqueId().toString());

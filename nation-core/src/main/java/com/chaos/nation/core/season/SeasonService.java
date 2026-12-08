@@ -43,11 +43,18 @@ public final class SeasonService {
   private final long epochMs;
   private volatile int settledSeason = -1; // 已结算到的赛季号
 
+  /** 六类积分权重（默认全 1.0，旧行为）。按服务器类型调整：PvP 服抬 SIEGE，建筑服抬 TERRITORY/EXPEDITION。 */
+  private final Map<ScoreSource, Double> weights = new java.util.EnumMap<>(ScoreSource.class);
+
+  /** 赛季末是否保留成就分（长期号价值）。默认 false（全清，旧行为）。 */
+  private volatile boolean keepAchievementPoints = false;
+
   public SeasonService(LongSupplier clock, long seasonLengthMs, long epochMs) {
     if (seasonLengthMs <= 0) throw new IllegalArgumentException("赛季长度必须为正");
     this.clock = Objects.requireNonNull(clock, "clock");
     this.seasonLengthMs = seasonLengthMs;
     this.epochMs = epochMs;
+    for (ScoreSource s : ScoreSource.values()) weights.put(s, 1.0);
   }
 
   public static SeasonService defaults() {
@@ -73,12 +80,21 @@ public final class SeasonService {
         .merge(source, points, Long::sum);
   }
 
+  /** 加权总分（六类积分按 weight 缩放后求和），排行榜与名次均以此为准。 */
   public long totalScore(String playerUuid) {
     Map<ScoreSource, Long> m = scores.get(playerUuid);
     if (m == null) return 0;
     long sum = 0;
-    for (long v : m.values()) sum += v;
+    for (Map.Entry<ScoreSource, Long> e : m.entrySet()) {
+      sum += Math.round(e.getValue() * weights.getOrDefault(e.getKey(), 1.0));
+    }
     return sum;
+  }
+
+  /** 某玩家某来源的原始分（未加权）。 */
+  public long rawScore(String playerUuid, ScoreSource source) {
+    Map<ScoreSource, Long> m = scores.get(playerUuid);
+    return m == null ? 0 : m.getOrDefault(source, 0L);
   }
 
   /** 玩家当前名次（1 起，并列按 uuid 字典序稳定排序）。 */
@@ -119,9 +135,67 @@ public final class SeasonService {
       long reward = rewardFor(rank);
       out.add(new Settlement(season, e.playerUuid(), rank, titleFor(rank), reward));
     }
-    // 新赛季积分清零。
-    scores.clear();
+    // 新赛季积分清零：可保留成就分（保长期号价值，不清空成就点）。
+    if (keepAchievementPoints) {
+      for (Map.Entry<String, Map<ScoreSource, Long>> e : scores.entrySet()) {
+        Long ach = e.getValue().get(ScoreSource.ACHIEVEMENT);
+        e.getValue().clear();
+        if (ach != null && ach > 0) e.getValue().put(ScoreSource.ACHIEVEMENT, ach);
+      }
+    } else {
+      scores.clear();
+    }
     return Collections.unmodifiableList(out);
+  }
+
+  /** 设置某来源权重（>=0，钳制）。 */
+  public void setWeight(ScoreSource source, double weight) {
+    if (source != null) weights.put(source, Math.max(0.0, weight));
+  }
+
+  public double weight(ScoreSource source) {
+    return weights.getOrDefault(source, 1.0);
+  }
+
+  /** 一键应用服务器类型的权重预设。 */
+  public void applyPreset(Preset preset) {
+    if (preset == null) return;
+    for (Map.Entry<ScoreSource, Double> e : preset.weights.entrySet()) {
+      weights.put(e.getKey(), e.getValue());
+    }
+  }
+
+  public void setKeepAchievementPoints(boolean keep) {
+    this.keepAchievementPoints = keep;
+  }
+
+  public boolean keepAchievementPoints() {
+    return keepAchievementPoints;
+  }
+
+  /** 权重预设：PvP 服 / 建筑服 / 标准。 */
+  public enum Preset {
+    STANDARD(Map.of()),
+    PVP(
+        Map.of(
+            ScoreSource.SIEGE, 2.0,
+            ScoreSource.TERRITORY, 0.5,
+            ScoreSource.ECONOMY, 0.5)),
+    BUILD(
+        Map.of(
+            ScoreSource.TERRITORY, 2.0,
+            ScoreSource.EXPEDITION, 1.5,
+            ScoreSource.SIEGE, 0.5));
+
+    private final Map<ScoreSource, Double> weights;
+
+    Preset(Map<ScoreSource, Double> weights) {
+      this.weights = weights;
+    }
+
+    public Map<ScoreSource, Double> weights() {
+      return weights;
+    }
   }
 
   private long rewardFor(int rank) {

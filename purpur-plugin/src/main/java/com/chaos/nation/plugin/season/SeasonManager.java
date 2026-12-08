@@ -36,6 +36,17 @@ public final class SeasonManager {
     return seasons;
   }
 
+  /** v3.8.1 赛季配置：权重预设（STANDARD/PVP/BUILD）+ 是否保留成就分。 */
+  public void configureScoring(String presetName, boolean keepAchievements) {
+    try {
+      seasons.applyPreset(
+          SeasonService.Preset.valueOf(presetName.toUpperCase(java.util.Locale.ROOT)));
+    } catch (Exception ignored) {
+      // 未知预设回退标准。
+    }
+    seasons.setKeepAchievementPoints(keepAchievements);
+  }
+
   /** 当前赛季主题（按赛季号确定性轮换）。 */
   public SeasonTheme currentTheme() {
     return SeasonTheme.forSeason(seasons.currentSeason());

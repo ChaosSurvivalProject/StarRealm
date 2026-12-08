@@ -30,7 +30,8 @@ public final class SiegeService {
     NOT_SCHEDULED,
     NOT_ACTIVE,
     INVALID_ARGUMENT,
-    SIEGE_NOT_FOUND
+    SIEGE_NOT_FOUND,
+    NEUTRAL_BUFFER // 占领后中立缓冲期内不可再宣（防大公会车轮战）
   }
 
   public record Siege(
@@ -61,12 +62,16 @@ public final class SiegeService {
   private final Map<String, Long> activeByChunk = new HashMap<>(); // chunkKey -> siegeId
   private final Set<KillKey> countedKills = new HashSet<>();
   private final Set<Long> concludedIds = new HashSet<>(); // 已结算战斗，防止重复结算
+  private final Map<String, Long> lastConcludedMs = new HashMap<>(); // chunkKey -> 上次结算时间（中立缓冲）
+  private final Map<Long, int[]> siegePresence = new HashMap<>(); // siegeId -> [攻方在线, 守方在线]
   private final LongSupplier clock;
   private final long scheduleDelayMs;
   private final long durationMs;
   private final int killScore;
   private final int scorePerPermille;
   private final long idempotencyWindowMs;
+  private volatile long neutralBufferMs = 0L; // 占领后中立缓冲（毫秒），默认 0（关闭，旧行为）
+  private volatile double presenceFactorMax = 0.5; // 人数差对击杀分的最大修正幅度
   private long nextId = 1;
 
   public SiegeService(
@@ -110,6 +115,11 @@ public final class SiegeService {
       if (s != null && s.phase() != Phase.FINISHED) return Result.ALREADY_SIEGING;
     }
     long now = clock.getAsLong();
+    // 中立缓冲：占领结算后一段时间内，任何阵营不可对该区块再宣战。
+    Long lastEnd = lastConcludedMs.get(key);
+    if (neutralBufferMs > 0 && lastEnd != null && now - lastEnd < neutralBufferMs) {
+      return Result.NEUTRAL_BUFFER;
+    }
     long id = nextId++;
     Siege siege =
         new Siege(
@@ -160,8 +170,13 @@ public final class SiegeService {
     // 清理旧窗口（有界内存）
     countedKills.removeIf(k -> k.window < window - 2);
 
-    int atk = s.attackerScore() + (attackerIsAttackerSide ? killScore : 0);
-    int def = s.defenderScore() + (attackerIsAttackerSide ? 0 : killScore);
+    // 人数差修正：人多的一方单次击杀得分按 presenceFactor 缩放（人少方反而获得加成），
+    // 防止大公会靠人数碾压、也避免 1 人偷家（人数归零时按中性处理）。
+    int scored =
+        Math.max(
+            1, (int) Math.round(killScore * killPresenceFactor(siegeId, attackerIsAttackerSide)));
+    int atk = s.attackerScore() + (attackerIsAttackerSide ? scored : 0);
+    int def = s.defenderScore() + (attackerIsAttackerSide ? 0 : scored);
     int progress = clampPermille((atk - def) * scorePerPermille);
     sieges.put(
         siegeId,
@@ -192,7 +207,10 @@ public final class SiegeService {
     if (!concludedIds.add(siegeId)) return Optional.empty(); // 已结算，跳过
     boolean attackerWins = s.progressPermille() > 500 && s.attackerScore() > s.defenderScore();
     long winner = attackerWins ? s.attackerFactionId() : s.defenderFactionId();
-    activeByChunk.remove(chunkKey(s.chunkX(), s.chunkZ()));
+    String key = chunkKey(s.chunkX(), s.chunkZ());
+    activeByChunk.remove(key);
+    lastConcludedMs.put(key, clock.getAsLong());
+    siegePresence.remove(siegeId);
     return Optional.of(
         new Conclude(siegeId, winner, attackerWins, s.attackerScore(), s.defenderScore()));
   }
@@ -200,6 +218,58 @@ public final class SiegeService {
   /** 该战斗是否已结算（供查询与测试）。 */
   public boolean isConcluded(long siegeId) {
     return concludedIds.contains(siegeId);
+  }
+
+  /**
+   * 人数差系数：击杀方在线人数相对对方越少，单次得分越高（最高 1+presenceFactorMax）， 越多则越低（最低 1-presenceFactorMax）。防止 1
+   * 人偷家与大公会车轮碾压。
+   */
+  private double killPresenceFactor(long siegeId, boolean killerIsAttackerSide) {
+    int[] p = siegePresence.get(siegeId);
+    if (p == null || presenceFactorMax <= 0) return 1.0;
+    int attackerOnline = Math.max(0, p[0]);
+    int defenderOnline = Math.max(0, p[1]);
+    int self = killerIsAttackerSide ? attackerOnline : defenderOnline;
+    int other = killerIsAttackerSide ? defenderOnline : attackerOnline;
+    if (self <= 0 && other <= 0) return 1.0;
+    double ratio = (double) other / Math.max(1, self);
+    if (ratio <= 1.0) {
+      // 对方人少：击杀方人多，得分打折（下限 1-max）
+      return Math.max(1.0 - presenceFactorMax, ratio);
+    }
+    // 对方人多：击杀方人少，得分加成（上限 1+max）
+    return Math.min(1.0 + presenceFactorMax, ratio);
+  }
+
+  /** 注入某场战斗的实时在线人数 [攻方, 守方]，由适配层每次 tick 更新。 */
+  public void setPresence(long siegeId, int attackerOnline, int defenderOnline) {
+    siegePresence.put(
+        siegeId, new int[] {Math.max(0, attackerOnline), Math.max(0, defenderOnline)});
+  }
+
+  public int[] presence(long siegeId) {
+    int[] p = siegePresence.get(siegeId);
+    return p == null ? new int[] {0, 0} : p.clone();
+  }
+
+  /** 配置中立缓冲时长（毫秒）。默认 10 分钟由适配层设置。 */
+  public void setNeutralBufferMs(long ms) {
+    this.neutralBufferMs = Math.max(0L, ms);
+  }
+
+  public long neutralBufferMs() {
+    return neutralBufferMs;
+  }
+
+  /** 某区块距离可再次宣战剩余的缓冲毫秒（0 表示可宣）。 */
+  public long remainingNeutralBufferMs(int chunkX, int chunkZ, long nowMs) {
+    Long lastEnd = lastConcludedMs.get(chunkKey(chunkX, chunkZ));
+    if (lastEnd == null || neutralBufferMs <= 0) return 0L;
+    return Math.max(0L, neutralBufferMs - (nowMs - lastEnd));
+  }
+
+  public void setPresenceFactorMax(double max) {
+    this.presenceFactorMax = Math.max(0.0, Math.min(1.0, max));
   }
 
   private Siege with(Siege s, Phase phase, int atk, int def, long version) {

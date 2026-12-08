@@ -117,3 +117,35 @@ world-gen:
   deviation-weight: 0.5       # 寻路偏离直线惩罚权重
   water-weight: 12.0          # 寻路水深惩罚权重
   bridge-min-depth: 2         # 判定架桥的最小水深
+
+# ============================================================================
+# v3.8.1 玩法平衡与丰富化（仅星穹国度插件，服务端权威）
+# 以下开关均带安全默认值——不改配置时行为与旧版一致。
+# ============================================================================
+
+# 经济：赛季税/流通量调节 + 区块热力图反刷。
+economy:
+  season-tax-rate: 0.0            # 赛季税率 0~1，对金库超免税额部分征收；0=关闭（默认）
+  tax-exemption-units: 0          # 免税额（元），金库余额不超过此值不征税
+  heat-window-ms: 60000           # 区块热力统计窗口（毫秒）
+  heat-decay-per-harvest: 0.0     # 每次采集的产出衰减比例，0=关闭；建议 0.05~0.2
+  heat-min-multiplier: 0.2        # 区块热度最低产出倍率（下限钳制）
+
+# 据点：中立缓冲 + 人数差修正。
+siege:
+  neutral-buffer-ms: 600000       # 占领后中立缓冲时长（毫秒），默认 10 分钟；0=关闭
+  presence-factor-max: 0.5        # 人数差对击杀得分的最大修正幅度 0~1；0=关闭
+
+# 赛季：六类积分权重预设 + 成就点保留。
+season:
+  score-preset: STANDARD          # 权重预设：STANDARD / PVP（抬战斗分）/ BUILD（抬探索/领土分）
+  keep-achievement-points: true   # 赛季末保留成就分、只清积分榜（保长期号价值）
+
+# 技能：6主+8副分层 + 经验软上限/声望解锁（写在 progress.yml 的 skills.* 下）。
+# progress.yml 新增键：
+#   skills.soft-cap-level: 100        # 软上限等级，= level-cap 时关闭（默认）
+#   skills.soft-cap-reputation-tier: 4 # 解锁后段冲级所需声望档位（0=HATED ... 5=REVERED）
+#   skills.soft-cap-reputation-power: town # 声望势力 key
+#   perks.primary-multiplier: 1.25    # 主技能经验倍率
+#   perks.secondary-multiplier: 1.1   # 副技能生活加成倍率
+#   perks.primary-ability-bonus-seconds: 30 # 主技能能力时长加成
